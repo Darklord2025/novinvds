@@ -1,3 +1,7 @@
+import HostingFixedOptions from "@/components/user-panel/HostingFixedOptions";
+import HostingFixedSummary from "@/components/user-panel/HostingFixedSummary";
+import { hostingAddonEstimate, hostingResources } from "../../../supabase/functions/_shared/hosting-order";
+import { validDomain } from "@/lib/panel-model";
 import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -43,7 +47,9 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
     hostingPlans.find((p) => p.id === params.get("plan")) || hostingPlans[0];
   const [planId, setPlanId] = useState<string>(custom ? "custom" : preset.id),
     [dc, setDc] = useState(""),
-    [period, setPeriod] = useState("monthly"),
+    [period, setPeriod] = useState<"monthly" | "yearly">("monthly"),
+    [domain, setDomain] = useState(""),
+    [addons, setAddons] = useState<string[]>([]),
     [hours, setHours] = useState(730),
     [workload, setWorkload] = useState(
       profile.includes("wordpress")
@@ -57,20 +63,23 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
   const [drafts, setDrafts] = useState<
     Partial<Record<keyof HostingResources, string>>
   >({});
-  const selected = hostingPlans.find((p) => p.id === planId),
-    editable = custom || planId === "custom",
-    current = trial ? hostingTrial : resources;
+  const selected = hostingPlans.find((p) => p.id === planId) ?? hostingPlans[0];
+  const editable = custom;
+  const fixed = !trial && !custom;
+  const current = trial ? hostingTrial : fixed ? hostingResources(selected) : resources;
   const valid =
     validHostingResources(current) &&
     Number.isFinite(hours) &&
     hours >= 0 &&
-    hours <= 744;
+    hours <= 744 &&
+    (!fixed || !domain.trim() || validDomain(domain));
   const monthly = !valid
     ? 0
     : editable
       ? hostingEstimate(current, location, usage ? hours : 730)
-      : selected?.[location] || 0;
-  const total = trial ? 0 : monthly * (period === "yearly" && !usage ? 12 : 1);
+      : selected[location];
+  const months = period === "yearly" && !usage ? 12 : 1;
+  const total = trial ? 0 : monthly * months + (fixed ? hostingAddonEstimate(addons, months) : 0);
   const billing = trial ? "trial" : usage ? "usage" : period;
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -101,7 +110,7 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
       type: "hosting",
       name: editable
         ? s("هاست سفارشی", "Custom hosting")
-        : s(selected!.fa, selected!.en),
+        : s(selected.fa, selected.en),
       price: total,
       period: usage
         ? s("برآورد ماهانهٔ مصرف", "Monthly usage estimate")
@@ -119,6 +128,7 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
       ],
       meta: {
         catalogId: editable ? "custom" : planId,
+        ...(fixed ? { domain: domain.trim(), addons } : {}),
         location,
         country,
         datacenterId: dc,
@@ -132,7 +142,6 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
         inventoryVerified: false,
       },
     });
-    navigate(panelOrderHref("cart"));
   }
   const fields = [
     ["cpu", s("پردازندهٔ مجازی", "Virtual CPU"), 1, 8, 1, "vCPU", Cpu],
@@ -157,7 +166,7 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
       LayoutGrid,
     ],
   ] as const;
-  const costLines = valid
+  const costLines = editable && valid
     ? hostingCostLines(current, location, usage ? hours : 730)
     : [];
   return (
@@ -189,9 +198,9 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
                 value={planId}
                 onChange={(e) => {
                   setPlanId(e.target.value);
-                  setDrafts({});
-                  const p = hostingPlans.find((p) => p.id === e.target.value);
-                  if (p) setResources({ ...p });
+                  setDomain("");
+                  setAddons([]);
+                  setError("");
                 }}
               >
                 {hostingPlans.map((p) => (
@@ -199,9 +208,6 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
                     {s(p.fa, p.en)}
                   </option>
                 ))}
-                <option value="custom">
-                  {s("منابع سفارشی", "Custom resources")}
-                </option>
               </select>
             </label>
           )}
@@ -264,7 +270,7 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
               <select
                 aria-label={s("دورهٔ پرداخت", "Billing period")}
                 value={period}
-                onChange={(e) => setPeriod(e.target.value)}
+                onChange={(e) => setPeriod(e.target.value === "yearly" ? "yearly" : "monthly")}
               >
                 <option value="monthly">{s("ماهانه", "Monthly")}</option>
                 <option value="yearly">{s("سالانه", "Yearly")}</option>
@@ -290,7 +296,7 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
                     min={min}
                     max={max}
                     step={step}
-                    value={current[key]}
+                    value={Number.isFinite(current[key]) ? current[key] : min}
                     onChange={(e) => {
                       setResources({
                         ...current,
@@ -343,12 +349,12 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
             />
           </label>
         )}
+        {fixed && <HostingFixedOptions domain={domain} addons={addons} onDomain={setDomain} onAddons={setAddons} />}
         {!valid && (
           <p role="alert" className="text-sm text-red-600">
-            {s(
-              "منابع باید در محدودهٔ مجاز باشند و ساعت بین صفر تا ۷۴۴ باشد.",
-              "Resources must be within the allowed limits, with hours between 0 and 744.",
-            )}
+            {fixed ? s("دامنه را بدون پروتکل و مسیر وارد کنید.", "Enter the domain without a scheme or path.")
+              : s("منابع باید در محدودهٔ مجاز باشند و ساعت بین صفر تا ۷۴۴ باشد.",
+                "Resources must be within the allowed limits, with hours between 0 and 744.")}
           </p>
         )}
         <p className="nv-reference-note">
@@ -382,9 +388,10 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
                 ? s("سالانه", "Yearly")
                 : s("ماهانه", "Monthly")}
         </p>
-        {!trial && (
+        {fixed && <HostingFixedSummary plan={selected} region={location} months={months} addons={addons} />}
+        {editable && (
           <div className="nv-cost-breakdown">
-            {(editable ? costLines : [{ key: "plan", total: monthly }]).map(
+            {costLines.map(
               (line) => (
                 <div key={line.key}>
                   <span>
@@ -421,7 +428,7 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
             )}
           </div>
         )}
-        <div className="nv-price">
+        {!fixed && <div className="nv-price">
           {trial
             ? s("بدون هزینهٔ تست", "No trial charge")
             : valid
@@ -438,8 +445,8 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
                   "Initial estimate; tax shown on the proforma",
                 )}
           </small>
-        </div>
-        <button type="submit" className="nv-button" disabled={!valid}>
+        </div>}
+        <button type="submit" className="nv-button" disabled={!valid || !validDatacenter(country, dc)}>
           {trial
             ? s("ورود و درخواست تست", "Sign in & request trial")
             : s("ادامهٔ سفارش", "Continue order")}

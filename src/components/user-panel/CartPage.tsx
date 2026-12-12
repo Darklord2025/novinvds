@@ -1,3 +1,4 @@
+import {SettlementSummary} from "./DebtOverview";
 import { usePanelCopy } from "./PanelPrimitives";
 import { usePanelData } from "@/contexts/PanelDataContext";
 import LegacyLocale from "@/components/LegacyLocale";
@@ -43,9 +44,9 @@ const CartPage: React.FC<CartPageProps> = ({
   onCheckout,
   onBrowseServices,
 }) => {
-  const { items, removeItem, updateQuantity, reward, setReward } = useCart();
+  const { items, count, removeItem, updateQuantity, reward, setReward } = useCart();
   const { money, s, n } = usePanelCopy();
-  const { action } = usePanelData();
+  const { action,data } = usePanelData();
   const [discountMessage, setDiscountMessage] = useState("");
 
   const [discountCode, setDiscountCode] = useState(reward?.code || "");
@@ -131,7 +132,7 @@ const CartPage: React.FC<CartPageProps> = ({
       case "dedicated":
         return s("سرور اختصاصی", "Dedicated server");
       default:
-        return type;
+        return type==="addon"?s("افزونه","Add-on"):type;
     }
   };
 
@@ -149,7 +150,7 @@ const CartPage: React.FC<CartPageProps> = ({
                 <h1 className="text-2xl font-bold">سبد خرید</h1>
                 <p className="text-muted-foreground text-sm">
                   {items.length > 0
-                    ? `${toPersianDigits(items.length.toString())} آیتم در سبد خرید`
+                    ? n(count)+" "+s("آیتم در سبد خرید","items in your cart")
                     : "سبد خرید شما خالی است"}
                 </p>
               </div>
@@ -236,6 +237,7 @@ const CartPage: React.FC<CartPageProps> = ({
                           {/* Quantity */}
                           <div className="flex items-center gap-2">
                             <button
+                              disabled={!!item.meta?.serverIdentity}
                               aria-label={
                                 s("کاهش تعداد ", "Decrease quantity ") +
                                 item.name
@@ -246,9 +248,10 @@ const CartPage: React.FC<CartPageProps> = ({
                               <Minus size={14} />
                             </button>
                             <span className="w-8 text-center font-bold">
-                              {toPersianDigits(item.quantity.toString())}
+                              {n(item.quantity)}
                             </span>
                             <button
+                              disabled={!!item.meta?.serverIdentity}
                               aria-label={
                                 s("افزایش تعداد ", "Increase quantity ") +
                                 item.name
@@ -381,8 +384,8 @@ const CartPage: React.FC<CartPageProps> = ({
                       <span className="text-primary">{money(total)}</span>
                     </div>
 
-                    <Button
-                      onClick={onCheckout}
+                    <SettlementSummary order={total}/>
+                      <Button disabled={data.credit?.restricted} onClick={onCheckout}
                       className="w-full py-6 bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/90 hover:to-indigo-700"
                     >
                       <CreditCard className="w-5 h-5 ml-2" />

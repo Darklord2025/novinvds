@@ -1,3 +1,4 @@
+import { isApprovedLocation } from "../../supabase/functions/_shared/multilocation-inventory";
 import { countries, datacenters, type Country } from "./datacenters";
 import { locations } from "./vpsCatalog";
 import type { PublicVariant, PublicFamily } from "./publicCatalog";
@@ -92,7 +93,11 @@ export function countriesForOffers(items: PublicVariant[], mode: string) {
     const fixed = offerCountry(v);
     if (fixed) ids.add(fixed);
     else if (v.family === "vps")
-      for (const l of locations) ids.add(vpsLocationCountry(l.id));
+      for (const l of locations) {
+        if (mode === "multilocation" && !isApprovedLocation(l.id)) continue;
+        if ((mode === "linux" || mode === "windows") && vpsLocationCountry(l.id) === "ir") continue;
+        ids.add(vpsLocationCountry(l.id));
+      }
   }
   return locationCountries.filter((c) => ids.has(c.id));
 }
@@ -101,6 +106,7 @@ export function choicesForCountry(
   mode: string,
   country: string,
 ) {
+  if (!countriesForOffers(items, mode).some(row => row.id === country)) return [];
   const rows = items.filter((v) => offerMode(v) === mode),
     exact = rows.filter((v) => offerCountry(v) === country);
   return exact.length

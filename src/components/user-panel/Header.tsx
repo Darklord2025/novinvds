@@ -3,7 +3,7 @@ import CurrencyControl from "@/components/CurrencyControl";
 import HeaderMenus from "./HeaderMenus";
 import { usePanelData } from "@/contexts/PanelDataContext";
 import React, { useState } from "react";
-import { Menu, Clock, Sun, Moon, Search } from "lucide-react";
+import { Award, Menu, Clock, Sun, Moon, Search } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,10 +22,14 @@ export default function Header({
   sessionTimeLeft?: string;
 }) {
   const { data, preview } = usePanelData();
-  const { s, n } = usePanelCopy(),
+  const { s, n, fa } = usePanelCopy(),
     { theme, toggleTheme } = useTheme(),
     navigate = useNavigate();
   const [query, setQuery] = useState("");
+  const club=data.loyalty;
+  const clubLabel=s("باشگاه مشتریان","Customer club");
+  const clubLevel=club?.level.title[fa?"fa":"en"];
+  const clubSummary=club && [clubLabel,clubLevel,n(club.balance)+" "+s("امتیاز","points")].join(" · ");
   const search = (e: React.FormEvent) => {
     e.preventDefault();
     const q = query.toLowerCase();
@@ -83,7 +87,7 @@ export default function Header({
       </form>
       <div className="flex flex-wrap justify-end gap-1 items-center ms-auto">
         <span
-          className="flex items-center gap-1 text-xs rounded-lg bg-blue-500/10 text-blue-600 p-2 tabular-nums"
+          className="flex items-center gap-1 text-xs rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-300 p-2 tabular-nums"
           aria-label={s("زمان نشست", "Session time")}
         >
           <Clock size={14} />
@@ -100,6 +104,14 @@ export default function Header({
         >
           {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
         </Button>
+        {club && <Button variant="ghost" size="sm" onClick={()=>onNavigate?.("loyalty")}
+          aria-label={clubSummary} title={clubSummary}
+          aria-current={activeTab==="loyalty"?"page":undefined}
+          className="gap-1 px-2 text-violet-700 dark:text-violet-300">
+          <Award size={17} aria-hidden />
+          <span className="hidden sm:inline">{clubLevel}</span>
+          <bdi className="tabular-nums">{n(club.balance)}</bdi>
+        </Button>}
         <HeaderMenus
           activeTab={activeTab}
           onNavigate={onNavigate}

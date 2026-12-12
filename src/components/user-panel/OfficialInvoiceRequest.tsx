@@ -1,164 +1,59 @@
-import { normalizeDigits } from "@/lib/localized-number";
-import React, { useState } from "react";
+import { useState } from "react";
 import { usePanelData } from "@/contexts/PanelDataContext";
-import { officialDetailsValid, type AccountProfile } from "@/lib/panel-model";
 import { usePanelCopy } from "./PanelPrimitives";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-export default function OfficialInvoiceRequest({
-  invoiceId,
-  open,
-  onClose,
-}: {
-  invoiceId: string;
-  open: boolean;
-  onClose: () => void;
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { InvoiceDocument } from "./InvoiceDocument";
+import InvoiceActions from "./InvoiceActions";
+import type { InvoiceData } from "@/lib/billing";
+
+export default function OfficialInvoiceRequest({invoiceId,open,onClose,onProfile}: {
+  invoiceId:string; open:boolean; onClose:()=>void; onProfile?:()=>void;
 }) {
-  const { data, action, preview, createTicket } = usePanelData();
+  const { data, action } = usePanelData();
   const { s } = usePanelCopy();
-  const [profile, setProfile] = useState<AccountProfile>(data.profile),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false),
-    [done, setDone] = useState("");
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!officialDetailsValid(profile)) {
-      setError(
-        s(
-          "اطلاعات هویتی، کد پستی و نشانی را کامل کنید.",
-          "Complete your identity, postal code and address.",
-        ),
-      );
-      return;
-    }
-    setBusy(true);
+  const invoice=data.invoices.find(item=>item.id===invoiceId);
+  const [status,setStatus]=useState("");
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [document,setDocument]=useState<InvoiceData|null>(null);
+  const profileRequired=status==="profile-required" ||
+    (invoice?.officialStatus!=="issued" && (data.profile.kind!=="company" || invoice?.buyer?.kind!=="company"));
+  async function prepare() {
+    if (busy) return;
+    setBusy(true); setError("");
     try {
-      const r = await action("official-invoice", { invoiceId, profile });
-      if (preview) {
-        const t = await createTicket(
-          s("درخواست فاکتور رسمی ", "Official invoice request ") + invoiceId,
-          "billing",
-          s("درخواست پیش‌نمایش برای فاکتور ", "Preview request for invoice ") +
-            invoiceId,
-        );
-        setDone(
-          s("درخواست نمونه با تیکت شماره ", "Preview request with ticket ") +
-            t.number,
-        );
-      } else
-        setDone(
-          s("درخواست ثبت شد. شماره تیکت: ", "Request submitted. Ticket: ") +
-            r.ticketNumber,
-        );
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+      const result=await action("official-invoice",{invoiceId});
+      setStatus(result.state);
+      setDocument(result.document || null);
+    } catch {
+      setError(s("دریافت سند انجام نشد. دوباره تلاش کنید.","The document could not be retrieved. Please retry."));
+    } finally {setBusy(false);}
   }
-  const fields: [keyof AccountProfile, string, string][] = [
-    ["name", "نام و نام خانوادگی", "Full name"],
-    ...(profile.kind === "company"
-      ? ([
-          ["company", "نام شرکت", "Company"],
-          ["economicCode", "کد اقتصادی", "Economic code"],
-          ["registrationNumber", "شماره ثبت", "Registration number"],
-        ] as [keyof AccountProfile, string, string][])
-      : []),
-    [
-      "nationalId",
-      profile.kind === "company" ? "شناسه ملی شرکت" : "کد ملی",
-      profile.kind === "company" ? "Company national ID" : "National ID",
-    ],
-    ["postalCode", "کد پستی", "Postal code"],
-    ["address", "نشانی کامل", "Full address"],
-  ];
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(v) => {
-        if (!v) onClose();
-      }}
-    >
-      <DialogContent className="max-w-xl max-h-[90dvh] overflow-auto">
-        <DialogHeader>
-          <DialogTitle>
-            {s("درخواست فاکتور رسمی", "Request an official invoice")}
-          </DialogTitle>
-          <DialogDescription>
-            {s(
-              "درخواست در امور مالی و به شکل یک تیکت پیگیری می‌شود. سند نهایی پس از تایید و پرداخت صادر می‌شود.",
-              "A billing ticket tracks your request. The final document requires verification and payment.",
-            )}
-          </DialogDescription>
-        </DialogHeader>
-        {done ? (
-          <>
-            <p
-              role="status"
-              className="rounded-xl bg-emerald-500/10 text-emerald-600 p-4"
-            >
-              {done}
-            </p>
-            <Button onClick={onClose}>{s("بستن", "Close")}</Button>
-          </>
-        ) : (
-          <form onSubmit={submit} className="space-y-4">
-            <p className="text-sm">
-              {profile.kind === "company"
-                ? s(
-                    "فاکتور حقوقی مطابق حساب تاییدشده",
-                    "Company invoice for your verified account",
-                  )
-                : s(
-                    "فاکتور حقیقی مطابق نوع حساب",
-                    "Individual invoice for your account",
-                  )}
-            </p>
-            <div className="grid sm:grid-cols-2 gap-3">
-              {fields.map(([key, fa, en]) => (
-                <Label key={key}>
-                  {s(fa, en)}
-                  <Input
-                    required={key !== "registrationNumber"}
-                    value={String(profile[key])}
-                    onChange={(e) =>
-                      setProfile((p) => ({
-                        ...p,
-                        [key]: [
-                          "nationalId",
-                          "postalCode",
-                          "economicCode",
-                          "registrationNumber",
-                        ].includes(key)
-                          ? normalizeDigits(e.target.value)
-                          : e.target.value,
-                      }))
-                    }
-                  />
-                </Label>
-              ))}
-            </div>
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-            <Button disabled={busy} className="w-full">
-              {s(
-                "ثبت درخواست و ایجاد تیکت",
-                "Submit request and create ticket",
-              )}
-            </Button>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
+  return <Dialog open={open} onOpenChange={value=>{if(!value)onClose();}}>
+    <DialogContent className={(document?"max-w-4xl":"max-w-xl")+" max-h-[92dvh] overflow-y-auto"}>
+      <DialogHeader>
+        <DialogTitle>{s("فاکتور رسمی حقوقی","Company official invoice")}</DialogTitle>
+        <DialogDescription>{s(
+          "سند با مشخصات حقوقی تأییدشده و مبالغ ثبت‌شده آماده می‌شود. در این مسیر تیکتی ساخته نمی‌شود.",
+          "This workflow uses approved company details and recorded amounts. It does not create a ticket.")}</DialogDescription>
+      </DialogHeader>
+      {profileRequired ? <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">{s(
+          "برای این سند به حساب حقوقی و مشخصات حقوقی تأییدشده در زمان صدور صورتحساب نیاز است. اطلاعات حساب را در تنظیمات بررسی کنید.",
+          "This document requires a company account and approved company details at invoice issuance. Review Account Settings.")}</p>
+        {onProfile && <Button variant="outline" type="button" onClick={onProfile}>{s("تنظیمات حساب","Account settings")}</Button>}
+      </div> : document ? <div className="space-y-4">
+        {status==="draft" && <p role="status" className="text-sm text-muted-foreground">{s(
+          "فقط پیش‌نویس آماده است. صدور رسمی به پرداخت تأییدشده، مشخصات فروشنده و تأیید سامانه مالی نیاز دارد.",
+          "The draft is ready. Final issuance requires verified payment, seller details and finance-system confirmation.")}</p>}
+        <InvoiceDocument invoice={document} />
+        <InvoiceActions invoice={document} />
+      </div> : <Button type="button" disabled={busy || !invoice || invoice.status==="Cancelled"} onClick={prepare}>
+        {busy ? s("در حال دریافت…","Preparing…") : invoice?.officialStatus==="issued"
+          ? s("نمایش سند صادرشده","View issued document") : s("آماده‌سازی سند رسمی","Prepare official document")}
+      </Button>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    </DialogContent>
+  </Dialog>;
 }

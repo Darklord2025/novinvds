@@ -12,6 +12,8 @@ import {
 import { PanelHeading, ColorStat, usePanelCopy } from "./PanelPrimitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { panelDate } from "@/lib/panel-date";
 export interface DomainManagementProps {
   domainId: string;
   onBack: () => void;
@@ -30,6 +32,8 @@ export default function DomainManagement({
       domain?.nameservers.join("\n") || "",
     ),
     [message, setMessage] = useState(""),
+    [autoMessage, setAutoMessage] = useState(""),
+    [autoBusy, setAutoBusy] = useState(false),
     [busy, setBusy] = useState(false);
   if (!domain)
     return (
@@ -105,12 +109,6 @@ export default function DomainManagement({
               [s("نام دامنه", "Domain"), domain.domain],
               [s("تاریخ ثبت", "Registered"), n(domain.registrationDate)],
               [
-                s("تمدید خودکار", "Auto renewal"),
-                domain.autoRenew
-                  ? s("فعال", "Enabled")
-                  : s("غیرفعال", "Disabled"),
-              ],
-              [
                 s("حریم خصوصی", "Privacy"),
                 domain.privacyProtection
                   ? s("فعال", "Enabled")
@@ -125,6 +123,26 @@ export default function DomainManagement({
                 <dd>{value}</dd>
               </div>
             ))}
+            <div className="border-b pb-3 space-y-2">
+              <div className="flex justify-between gap-3 items-center">
+                <dt><label htmlFor="domain-auto-renew">{s("تمدید خودکار","Auto-renewal")}</label></dt>
+                <dd><Switch id="domain-auto-renew" checked={domain.autoRenew} disabled={autoBusy}
+                  onCheckedChange={async (enabled) => {
+                    setAutoBusy(true); setAutoMessage("");
+                    try {
+                      const result=await action("domain-auto-renew",{domainId,enabled});
+                      setAutoMessage(result.preview ? s("تنظیم فقط در پیش‌نمایش تغییر کرد.","Preview setting updated.")
+                        : s("تنظیم تمدید خودکار ذخیره شد.","Auto-renewal preference saved."));
+                    } catch { setAutoMessage(s("ذخیره انجام نشد. دوباره تلاش کنید.","Could not save. Please retry.")); }
+                    finally {setAutoBusy(false);}
+                  }} /></dd>
+              </div>
+              <p className="text-xs text-muted-foreground">{s("در زمان مقرر پیش‌فاکتور ساخته می‌شود؛ تمدید فقط پس از پرداخت معتبر و تأیید رجیسترار انجام می‌شود.",
+                "A proforma is prepared when due. Renewal requires verified payment and registrar confirmation.")}</p>
+              {domain.autoRenewAt && <p className="text-xs text-muted-foreground">
+                {s("آخرین تغییر: ","Last change: ")}{panelDate(domain.autoRenewAt,fa)}</p>}
+              <p role="status">{autoMessage}</p>
+            </div>
           </dl>
         </section>
         <form

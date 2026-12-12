@@ -17,7 +17,8 @@ export default function ServiceOrderPage({
     { s } = usePanelCopy();
   const accept = (it: any, type: "vps" | "dedicated") => {
     const draft = {
-      id: type + "-" + (it.supplierPlanId || it.plan?.id || Date.now()),
+      id: type + "-" + (it.supplierPlanId || it.plan?.id || Date.now()) +
+        (it.softwareRequest ? "-" + [it.softwareRequest.appId,it.location,it.osSelection?.product,it.osSelection?.version,it.billingPeriod].map(encodeURIComponent).join("-") : ""),
       name:
         (type === "vps"
           ? s("سرور مجازی", "Virtual server")
@@ -33,12 +34,14 @@ export default function ServiceOrderPage({
               it.plan?.cpu + " vCPU",
               it.plan?.ram + " GB RAM",
               it.plan?.disk + " GB " + it.plan?.diskType,
+              ...(it.softwareRequest ? [s("استعلام نرم‌افزار","Software quote")+" · "+it.softwareRequest.appId] : []),
             ]
           : [it.plan?.cpu, it.plan?.ram, it.plan?.disk].filter(Boolean),
       meta: { ...it, requiresQuote: true },
     };
     (onAddToCart || addItem)(draft);
   };
+  if (["order-vps-ir", "order-vps-linux-ir", "order-vps-windows-ir"].includes(category)) return <p role="status">{s("فروش این محصول متوقف شده است.", "This product has been retired.")}</p>;
   if (category.startsWith("order-hosting"))
     return <HostingCatalog key={category} inPanel initialCategory={category} />;
   if (category.startsWith("order-vps"))

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   CheckCircle2,
@@ -8,6 +8,7 @@ import {
   Wallet,
   ShoppingBag,
   ShieldCheck,
+  MessageSquare,
 } from "lucide-react";
 import { usePanelData } from "@/contexts/PanelDataContext";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PanelHeading, usePanelCopy } from "./PanelPrimitives";
+import TicketReferencePicker from "./TicketReferencePicker";
+import { TicketAttachmentPicker } from "./TicketAttachments";
+import type { TicketReference } from "@/lib/panel-model";
+import { ticketTemplate } from "@/data/ticketGuidance";
+import TicketGuidance from "./TicketGuidance";
+import CommissionTransferSearch from "./CommissionTransferSearch";
+import { CommissionReceiptDetails, CommissionTicketLink } from "./CommissionTransferDetails";
+import { commissionTicketTemplate } from "@/lib/commission-receipt";
+import type { CommissionTransferDetail } from "../../../supabase/functions/_shared/commission-contract";
 import {
   supportDepartments,
   supportResourceCategories,
@@ -22,30 +32,95 @@ import {
   routedDepartment,
   technicalTeam,
   issuesFor,
+  baseDepartment,
+  commissionTransferTopic,
+  commissionTransferSubject,
   type SupportDepartment,
 } from "../../../supabase/functions/_shared/support-routing";
 export default function CreateTicketForm({
   onSubmit,
   onCancel,
+  referenceTicketId,
+  invoiceId,
+  commissionTransferId,
+  onViewTicket,
 }: {
-  onSubmit: (...args: any[]) => void;
+  onSubmit: (id: string) => void;
   onCancel: () => void;
+  referenceTicketId?: string | null;
+  invoiceId?: string | null;
+  commissionTransferId?: string;
+  onViewTicket: (id: string) => void;
 }) {
-  const { data, createTicket } = usePanelData(),
+  const { data, createTicket, action } = usePanelData(),
     { s, fa, n } = usePanelCopy();
-  const [step, setStep] = useState(0),
-    [resourceId, setResourceId] = useState(""),
-    [category, setCategory] = useState("general"),
+  const seed = data.tickets.find((ticket) => ticket.id === referenceTicketId);
+  const linkedInvoice = data.invoices.find((invoice) => invoice.id === invoiceId);
+  const ownedResource = [...data.services, ...data.domains].find((v) => v.id === seed?.context?.resourceId);
+  const initialKind = ownedResource && ("kind" in ownedResource ? ownedResource.kind : "domain");
+  const seedDept = seed && supportDepartments.find((v) => v.id === baseDepartment(seed.department))?.id;
+  const seededTransfer = commissionTransferId || seed?.commissionTransferId;
+  const [step, setStep] = useState(linkedInvoice || seededTransfer ? 2 : 0),
+    [reference, setReference] = useState<TicketReference | null>(seed ? {id:seed.id,number:seed.number,subject:seed.subject} : null),
+    [resourceId, setResourceId] = useState(ownedResource?.id || ""),
+    [category, setCategory] = useState(initialKind ? supportCategoryForKind(initialKind) : seed?.context?.serviceCategory || "general"),
     [department, setDepartment] = useState<SupportDepartment>(() => {
       const d = new URLSearchParams(location.search).get("department");
-      return supportDepartments.find((v) => v.id === d)?.id || "technical";
+      return linkedInvoice || seededTransfer ? "billing" : seedDept || supportDepartments.find((v) => v.id === d)?.id || "technical";
     }),
-    [issueId, setIssueId] = useState(""),
-    [subject, setSubject] = useState(""),
-    [body, setBody] = useState(""),
+    [issueId, setIssueId] = useState(() => {
+      const id = seed?.context?.issueId;
+      if (linkedInvoice) return "invoice-review";
+      if (seededTransfer) return commissionTransferTopic;
+      return id && seedDept && (id === "other" || issuesFor(seedDept, initialKind, seed?.context?.serviceCategory).some((v) => v.id === id)) ? id : "";
+    }),
+    [subject, setSubject] = useState(linkedInvoice ? s("درخواست بررسی صورتحساب", "Invoice review request")
+      : seededTransfer ? s(...commissionTransferSubject) : ""),
+    [body, setBody] = useState(linkedInvoice
+      ? s("لطفاً صورتحساب مرتبط با این تیکت را بررسی کنید.\nشرح درخواست: ", "Please review the invoice linked to this ticket.\nRequest details: ")
+      : ""),
+    [suggestion, setSuggestion] = useState(""),
+    [files, setFiles] = useState<File[]>([]),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const autoBody = useRef("");
+  const autoSubject = useRef("");
+  const [transferId,setTransferId] = useState(seededTransfer ?? "");
+  const [transfer,setTransfer] = useState<CommissionTransferDetail>();
+  const [transferError,setTransferError] = useState(false);
+  const [confirmedTicket,setConfirmedTicket] = useState<string>();
+  const [transferRevision,setTransferRevision] = useState(0);
+  const followsTransfer = department === "billing" && issueId === commissionTransferTopic;
+  const actionRef = useRef(action);
+  actionRef.current = action;
+  useEffect(() => {
+    if (!followsTransfer || !transferId) return;
+    let active = true;
+    setTransfer(undefined);
+    setTransferError(false);
+    setConfirmedTicket(undefined);
+    void actionRef.current("commission-transfer-detail-v1",{transferId}).then(result => {
+      if (active) setTransfer(result);
+    }).catch(() => { if (active) setTransferError(true); });
+    return () => { active = false; };
+  },[followsTransfer,transferId,transferRevision]);
+  useEffect(() => {
+    if (!followsTransfer || transfer?.receipt.id !== transferId || !transfer) return;
+    const template = commissionTicketTemplate(transfer.receipt,fa);
+    const previousTemplate = autoBody.current;
+    autoBody.current = template;
+    setBody(previous => {
+      if (!previous.trim() || previous === previousTemplate) return template;
+      if (previousTemplate && previous.includes(previousTemplate)) return previous.replace(previousTemplate,template);
+      return previous;
+    });
+    setSuggestion(previous => template !== previousTemplate ? template : previous);
+  },[followsTransfer,transfer,transferId,fa]);
+  const openTransferTicket = transfer?.openTicket;
+  const canSubmitTransfer = !followsTransfer || (
+    transfer?.receipt.id === transferId && (!openTransferTicket || confirmedTicket === openTransferTicket.id)
+  );
   const resources = [
     ...data.services.map((v) => ({ id: v.id, name: v.name, kind: v.kind })),
     ...data.domains.map((v) => ({ id: v.id, name: v.domain, kind: "domain" })),
@@ -54,7 +129,7 @@ export default function CreateTicketForm({
     (v) => supportCategoryForKind(v.kind) === category,
   );
   const resource = resources.find((v) => v.id === resourceId),
-    issues = issuesFor(department, resource?.kind),
+    issues = issuesFor(department, resource?.kind, category),
     issue = issues.find((v) => v.id === issueId);
   const text = (v: readonly string[]) => v[fa ? 0 : 1];
   const move = (v: number) => {
@@ -65,11 +140,11 @@ export default function CreateTicketForm({
       titleRef.current?.scrollIntoView({ block: "nearest" });
     });
   };
-  const icons = [Headphones, Wallet, ShoppingBag, ShieldCheck];
+  const icons = {technical:Headphones,billing:Wallet,sales:ShoppingBag,security:ShieldCheck,feedback:MessageSquare};
   const deptLabel = (id: string) =>
     text(
       id === "technical"
-        ? technicalTeam(resource?.kind)
+        ? technicalTeam(resource?.kind || category)
         : supportDepartments.find((d) => d.id === id)!.title,
     );
   return (
@@ -100,7 +175,7 @@ export default function CreateTicketForm({
               (step === i
                 ? "bg-blue-600 text-white border-blue-600"
                 : step > i
-                  ? "bg-emerald-50 text-emerald-800"
+                  ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
                   : "bg-card text-muted-foreground")
             }
           >
@@ -157,7 +232,7 @@ export default function CreateTicketForm({
                   }}
                 >
                   <option value="">
-                    {s("سرویس را انتخاب کنید", "Choose your service")}
+                    {s("بدون سرویس مرتبط / انتخاب نشده", "No related service selected")}
                   </option>
                   {categoryResources.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -168,8 +243,8 @@ export default function CreateTicketForm({
                 {!categoryResources.length && (
                   <p className="text-sm text-muted-foreground">
                     {s(
-                      "در این دسته سرویسی ندارید؛ برای مشاوره پیش از خرید دسته عمومی را انتخاب کنید.",
-                      "No services in this category. Choose General for pre-sales advice.",
+                      "در این دسته سرویس ثبت‌شده‌ای ندارید. اگر درخواست دربارهٔ سفارش تازه است، می‌توانید بدون انتخاب سرویس ادامه دهید.",
+                      "You have no registered service in this category. For a new order, you may continue without selecting one.",
                     )}
                   </p>
                 )}
@@ -180,8 +255,8 @@ export default function CreateTicketForm({
                 {s("دپارتمان مربوطه", "Relevant department")}
               </legend>
               <div className="grid sm:grid-cols-2 gap-3">
-                {supportDepartments.map((d, i) => {
-                  const Icon = icons[i];
+                {supportDepartments.map((d) => {
+                  const Icon = icons[d.id];
                   return (
                     <label
                       key={d.id}
@@ -197,6 +272,7 @@ export default function CreateTicketForm({
                         name="department"
                         value={d.id}
                         checked={department === d.id}
+                        disabled={!!linkedInvoice && d.id !== "billing"}
                         onChange={() => {
                           setDepartment(d.id);
                           setIssueId("");
@@ -217,9 +293,10 @@ export default function CreateTicketForm({
                 })}
               </div>
             </fieldset>
+            {!linkedInvoice && <TicketReferencePicker value={reference} onChange={setReference} />}
+            <TicketGuidance department={department} category={category} />
             <Button
               type="button"
-              disabled={category !== "general" && !resource}
               onClick={() => move(1)}
             >
               {s("ادامه و بررسی راهنما", "Continue to troubleshooting")}
@@ -239,7 +316,14 @@ export default function CreateTicketForm({
                   type="button"
                   key={v.id}
                   aria-pressed={issueId === v.id}
-                  onClick={() => setIssueId(v.id)}
+                  disabled={v.id === commissionTransferTopic && !!linkedInvoice}
+                  onClick={() => {
+                    if (v.id === commissionTransferTopic) {
+                      setCategory("general");
+                      setResourceId("");
+                    }
+                    setIssueId(v.id);
+                  }}
                   className={
                     "p-4 border rounded-xl text-start flex gap-3 items-center " +
                     (issueId === v.id
@@ -280,7 +364,7 @@ export default function CreateTicketForm({
                   href={"/blog/" + issue.article}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-700 underline"
+                  className="text-blue-700 underline dark:text-blue-300"
                 >
                   {s(
                     "مطالعه راهنما در صفحه جدید",
@@ -306,7 +390,22 @@ export default function CreateTicketForm({
                 type="button"
                 disabled={!issueId}
                 onClick={() => {
-                  if (!subject && issue) setSubject(text(issue.title));
+                  if (issue && (!subject || subject === autoSubject.current)) {
+                    autoSubject.current = text(issue.title);
+                    setSubject(autoSubject.current);
+                  }
+                  if (followsTransfer) {
+                    move(2);
+                    return;
+                  }
+                  const template = ticketTemplate(department,category,issueId,fa);
+                  if (!body.trim() || body === autoBody.current) {
+                    autoBody.current = template;
+                    setBody(template);
+                    setSuggestion("");
+                  } else {
+                    setSuggestion(body.includes(template) ? "" : template);
+                  }
                   move(2);
                 }}
               >
@@ -319,23 +418,29 @@ export default function CreateTicketForm({
             className="space-y-5"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (busy) return;
+              if (busy || !canSubmitTransfer || (!followsTransfer && body.trim() === autoBody.current.trim())) return;
               setError("");
               setBusy(true);
               try {
-                await createTicket(
+                const ticket = await createTicket(
                   subject,
-                  routedDepartment(department, resource?.kind),
+                  routedDepartment(department, resource?.kind, category),
                   body,
                   {
                     resourceId: resource?.id,
                     resourceKind: resource?.kind,
                     issueId,
+                    serviceCategory: category,
                   },
+                  reference?.id,
+                  files,
+                  linkedInvoice?.id,
+                  followsTransfer ? {commissionTransferId:transferId,confirmDuplicate:confirmedTicket} : undefined,
                 );
-                onSubmit();
+                onSubmit(ticket.id);
               } catch (e) {
                 setError((e as Error).message);
+                if (followsTransfer) setTransferRevision(value => value+1);
               } finally {
                 setBusy(false);
               }
@@ -350,7 +455,38 @@ export default function CreateTicketForm({
                 <strong>{s("دپارتمان: ", "Department: ")}</strong>
                 {deptLabel(department)}
               </p>
+              {followsTransfer && <p><strong>{s("نوع درخواست: ","Request type: ")}</strong>{s(...commissionTransferSubject)}</p>}
+              {reference && <p>{s("تیکت مرجع: ", "Reference ticket: ")}{n(reference.number)} · {reference.subject}</p>}
+              {linkedInvoice && <p>{s("صورتحساب مرتبط: ", "Linked invoice: ")}<bdi dir="ltr">{n(linkedInvoice.id)}</bdi></p>}
             </div>
+            {linkedInvoice && <TicketReferencePicker value={reference} onChange={setReference} />}
+            {followsTransfer && (
+              <section className="space-y-4 rounded-xl border p-4">
+                {!seededTransfer && <CommissionTransferSearch selectedId={transferId} disabled={busy}
+                  onSelect={id => { setTransferId(id); setError(""); }} />}
+                {transferError && (
+                  <div className="flex flex-wrap gap-2 items-center">
+                    <p role="alert">{s("رسید انتقال در دسترس نیست.","The transfer receipt is unavailable.")}</p>
+                    <Button type="button" variant="outline" onClick={() => setTransferRevision(value => value+1)}>
+                      {s("تلاش دوباره","Try again")}
+                    </Button>
+                  </div>
+                )}
+                {transferId && !transfer && !transferError && <p role="status">{s("دریافت رسید…","Opening receipt…")}</p>}
+                {transfer?.receipt.id === transferId && <CommissionReceiptDetails receipt={transfer.receipt} />}
+                {openTransferTicket && transfer?.receipt.id === transferId && (
+                  <div className="space-y-3 rounded-xl border bg-muted p-3 text-sm">
+                    <p>{s("برای این انتقال تیکت باز دارید. می‌توانید همان درخواست را ادامه دهید.","You have an open ticket for this transfer. You can continue in that ticket.")}</p>
+                    <CommissionTicketLink {...openTransferTicket} onView={onViewTicket} />
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" disabled={busy} checked={confirmedTicket === openTransferTicket.id}
+                        onChange={event => setConfirmedTicket(event.target.checked ? openTransferTicket.id : undefined)} />
+                      {s("با وجود تیکت باز، به درخواست جدید نیاز دارم.","I need to create a new request anyway.")}
+                    </label>
+                  </div>
+                )}
+              </section>
+            )}
             <Label className="block space-y-2">
               {s("موضوع", "Subject")}
               <Input
@@ -376,24 +512,32 @@ export default function CreateTicketForm({
                 onChange={(e) => setBody(e.target.value)}
               />
             </Label>
+            {suggestion && (!followsTransfer || (!!transfer && !body.includes(suggestion))) && <Button type="button" variant="outline" onClick={() => {
+              setBody((previous) => previous.trimEnd() + "\n\n" + suggestion);
+              setSuggestion("");
+            }}>{followsTransfer ? s("افزودن اطلاعات رسید به متن فعلی","Append receipt details to your message")
+              : s("افزودن راهنمای موضوع به متن فعلی","Append topic prompts to your message")}</Button>}
             <p className="text-xs text-muted-foreground">
-              {s(
-                "رمز عبور، کد یک‌بارمصرف یا کلید محرمانه را در تیکت نفرستید.",
-                "Do not include passwords, one-time codes or secret keys.",
-              )}
+              {followsTransfer
+                ? s("شمارهٔ کامل حساب بانکی، رمز، کد یک‌بارمصرف یا کلید محرمانه را در تیکت وارد نکنید.",
+                    "Keep full bank account numbers, passwords, one-time codes and secret keys out of the ticket.")
+                : s("رمز عبور، کد یک‌بارمصرف یا کلید محرمانه را در تیکت نفرستید.",
+                    "Do not include passwords, one-time codes or secret keys.")}
             </p>
+            <TicketAttachmentPicker files={files} onChange={setFiles} busy={busy} />
             <div className="flex gap-3 flex-wrap">
               <Button
                 type="button"
                 disabled={busy}
                 variant="outline"
-                onClick={() => move(1)}
+                onClick={() => seededTransfer ? onCancel() : move(1)}
               >
-                {s("مرحله قبل", "Previous step")}
+                {seededTransfer ? s("انصراف","Cancel") : s("مرحله قبل", "Previous step")}
               </Button>
               <Button
                 disabled={
-                  busy || subject.trim().length < 3 || body.trim().length < 5
+                  busy || !canSubmitTransfer || subject.trim().length < 3 || body.trim().length < 5 ||
+                  (!followsTransfer && body.trim() === autoBody.current.trim())
                 }
               >
                 {busy

@@ -1,4 +1,4 @@
-import { addonsFor, addonCategories, toggleAddon } from "@/data/serviceAddons";
+import { licenceOnly, addonsFor, addonCategories, toggleAddon } from "@/data/serviceAddons";
 import type { ServiceKind } from "@/data/userServices";
 import { usePanelCopy } from "./PanelPrimitives";
 export default function AddonPicker({
@@ -11,7 +11,7 @@ export default function AddonPicker({
   onChange: (v: string[]) => void;
 }) {
   const { s, money } = usePanelCopy();
-  const options = addonsFor(kind);
+  const options = addonsFor(kind).filter(a=>!licenceOnly(a.id));
   return (
     <div className="space-y-5">
       <p className="text-xs text-muted-foreground">

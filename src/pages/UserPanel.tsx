@@ -1,5 +1,5 @@
 import AccountChallenge from "@/components/AccountChallenge";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import UserPanelLayout from "@/components/user-panel/UserPanelLayout";
@@ -7,6 +7,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { Helmet } from "react-helmet-async";
 export default function UserPanel() {
   const [verified, setVerified] = useState(false);
+  const reverify = useCallback(() => setVerified(false), []);
   const [status, setStatus] = useState<"loading" | "in" | "out">("loading");
   const { language } = useLanguage();
   useEffect(() => {
@@ -58,7 +59,7 @@ export default function UserPanel() {
             : "User panel | NovinVDS"}
         </title>
       </Helmet>
-      <UserPanelLayout />
+      <UserPanelLayout onReverify={reverify} />
     </div>
   );
 }

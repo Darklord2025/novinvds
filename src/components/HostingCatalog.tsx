@@ -1,3 +1,8 @@
+import DollarEstimate from "./user-panel/DollarEstimate";
+import HostingFixedOptions from "./user-panel/HostingFixedOptions";
+import HostingFixedSummary from "./user-panel/HostingFixedSummary";
+import { hostingAddonEstimate, hostingResources } from "../../supabase/functions/_shared/hosting-order";
+import { validDomain } from "@/lib/panel-model";
 import HostingCostBreakdown from "./user-panel/HostingCostBreakdown";
 import DatacenterPicker from "./user-panel/DatacenterPicker";
 import {
@@ -46,20 +51,23 @@ export default function HostingCatalog({
   onCart?: () => void;
   configurationOnly?: boolean;
 }) {
-  const { s, n, money, fa } = usePanelCopy();
+  const { s, n, rawMoney:money, fa } = usePanelCopy();
   const navigate = useNavigate();
   const { addItem } = useCart();
   const form = useRef<HTMLElement>(null);
   const params = new URLSearchParams(location.search);
   const initial =
     hostingPlans.find((p) => p.id === params.get("plan")) || hostingPlans[0];
-  const [selected, setSelected] = useState(
-    params.get("plan") === "custom" || initialCategory.includes("custom")
-      ? "custom"
-      : params.get("billing") === "trial" || initialCategory.includes("trial")
-        ? "trial"
-        : (initial.id as string),
-  );
+  const requestedPlan = params.get("plan");
+  const initialMode =
+    initialCategory.includes("trial") || requestedPlan === "trial" ? "trial"
+      : initialCategory.includes("usage") ? "usage"
+        : configurationOnly || initialCategory.includes("custom") || requestedPlan === "custom" ? "custom" : "fixed";
+  const [mode, setMode] = useState(initialMode);
+  const [selected, setSelected] = useState<string>(initial.id);
+  const [domain, setDomain] = useState("");
+  const [addons, setAddons] = useState<string[]>([]);
+  const [drafts, setDrafts] = useState<Partial<Record<keyof HostingResources, string>>>({});
   const initialCountry = countryFromCategory(
     initialCategory,
     initialCategory.includes("custom")
@@ -72,7 +80,6 @@ export default function HostingCatalog({
     initialCategory.includes("country-") || initialCategory.endsWith("-ir");
   const configurator =
     configurationOnly || /custom|usage|trial/.test(initialCategory);
-  const fixedBilling = /usage|trial/.test(initialCategory);
   const [country, setCountry] = useState(
     locationLocked
       ? initialCountry
@@ -85,21 +92,8 @@ export default function HostingCatalog({
   );
   const region: HostingLocation = country === "ir" ? "ir" : "eu";
 
-  const [billing, setBilling] = useState<HostingBilling>(
-    initialCategory.includes("usage")
-      ? "usage"
-      : initialCategory.includes("trial")
-        ? "trial"
-        : ["monthly", "yearly", "usage", "trial"].includes(
-              params.get("billing") || "",
-            )
-          ? (params.get("billing") as HostingBilling)
-          : initialCategory.includes("usage")
-            ? "usage"
-            : initialCategory.includes("trial")
-              ? "trial"
-              : "monthly",
-  );
+  const [period, setPeriod] = useState<"monthly" | "yearly">(params.get("billing") === "yearly" ? "yearly" : "monthly");
+  const billing: HostingBilling = mode === "trial" || mode === "usage" ? mode : period;
   const [resources, setResources] = useState<HostingResources>(() => {
     const r = {
       cpu: Number(params.get("cpu") || initial.cpu),
@@ -108,10 +102,11 @@ export default function HostingCatalog({
       trafficGB: Number(params.get("traffic") || initial.trafficGB),
       sites: Number(params.get("sites") || initial.sites),
     };
-    return validHostingResources(r) ? r : { ...initial };
+    return initialMode !== "fixed" && validHostingResources(r) ? r : hostingResources(hostingPlans[0]);
   });
   const [workload, setWorkload] = useState(
-    params.get("workload") ||
+    ((params.get("plan") === "trial" || initialCategory.includes("trial")) &&
+      params.get("workload") !== "wordpress" ? "linux" : params.get("workload")) ||
       (initialCategory.includes("windows")
         ? "windows"
         : initialCategory.includes("wordpress") ||
@@ -125,39 +120,37 @@ export default function HostingCatalog({
   );
   const [message, setMessage] = useState("");
   const [hours, setHours] = useState(730);
-  const trial = billing === "trial",
-    custom = selected === "custom" || billing === "usage";
-  const current = trial ? hostingTrial : resources;
-  const preset = hostingPlans.find((p) => p.id === selected);
-  const valid =
-    validHostingResources(current) &&
-    Number.isFinite(hours) &&
-    hours >= 0 &&
-    hours <= 744 &&
-    (!trial || ["linux", "wordpress"].includes(workload));
-  const monthly = valid
-    ? custom
-      ? hostingEstimate(current, region, billing === "usage" ? hours : 730)
-      : preset?.[region] || hostingEstimate(current, region)
-    : 0;
-  const amount = trial ? 0 : billing === "yearly" ? monthly * 12 : monthly;
-  function pick(id: string) {
-    const p = hostingPlans.find((p) => p.id === id);
-    setSelected(id);
+  const trial = mode === "trial";
+  const custom = mode === "custom" || mode === "usage";
+  const fixed = mode === "fixed";
+  const preset = hostingPlans.find((plan) => plan.id === selected) ?? hostingPlans[0];
+  const current = trial ? hostingTrial : fixed ? hostingResources(preset) : resources;
+  const months = period === "yearly" && billing !== "usage" ? 12 : 1;
+  const valid = validHostingResources(current) &&
+    (billing !== "usage" || (Number.isFinite(hours) && hours >= 0 && hours <= 744)) &&
+    (!trial || ["linux", "wordpress"].includes(workload)) &&
+    (!fixed || !domain.trim() || validDomain(domain));
+  const monthly = !valid ? 0 : fixed ? preset[region] :
+    hostingEstimate(current, region, billing === "usage" ? hours : 730);
+  const amount = trial ? 0 : monthly * months + (fixed ? hostingAddonEstimate(addons, months) : 0);
+  function pick(next: typeof mode, planId?: string) {
+    setMode(next);
+    setPeriod("monthly");
     setMessage("");
-    if (p) setResources({ ...p });
-    if (id === "trial") {
-      setBilling("trial");
-      setWorkload("linux");
-    } else if (billing === "trial") setBilling("monthly");
-    form.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setDomain("");
+    setAddons([]);
+    setDrafts({});
+    setResources(hostingResources(hostingPlans[0]));
+    if (planId) setSelected(planId);
+    if (next === "trial") setWorkload("linux");
+    form.current?.scrollIntoView({ block: "start" });
   }
   function submit() {
     if (!valid || !validDatacenter(country, datacenter)) return;
     if (!inPanel) {
       const q = new URLSearchParams({
         tab: "order-hosting",
-        plan: selected,
+        plan: trial ? "trial" : fixed ? selected : "custom",
         location: region,
         country,
         datacenterId: datacenter,
@@ -177,7 +170,7 @@ export default function HostingCatalog({
       type: "hosting",
       name: trial
         ? s("هاست آزمایشی — ۲۴ ساعت", "Trial hosting — 24 hours")
-        : preset
+        : fixed
           ? s(preset.fa, preset.en)
           : s("هاست سفارشی", "Custom hosting"),
       price: amount,
@@ -198,7 +191,8 @@ export default function HostingCatalog({
         workload,
       ],
       meta: {
-        catalogId: trial ? "novin-trial" : selected,
+        catalogId: fixed ? selected : "custom",
+        ...(fixed ? { domain: domain.trim(), addons } : {}),
         location: region,
         country,
         datacenterId: datacenter,
@@ -243,8 +237,8 @@ export default function HostingCatalog({
           </h2>
           <p className="text-sm text-muted-foreground mt-2">
             {s(
-              "منابع موردنیازتان را انتخاب کنید و جزئیات هزینه را ببینید.",
-              "Choose your resources and review the itemized estimate.",
+              "پلن آماده یا منابع سفارشی را بررسی کنید و جزئیات هزینه را ببینید.",
+              "Review your fixed plan or custom resources and see the estimated cost.",
             )}
           </p>
         </div>
@@ -262,7 +256,7 @@ export default function HostingCatalog({
               key={p.id}
               className={
                 "rounded-2xl border bg-card p-5 space-y-4 relative overflow-hidden " +
-                (selected === p.id ? "ring-2 ring-blue-500" : "")
+                (fixed && selected === p.id ? "ring-2 ring-blue-500" : "")
               }
             >
               <div
@@ -298,7 +292,7 @@ export default function HostingCatalog({
                   </li>
                 ))}
               </ul>
-              <Button className="w-full" onClick={() => pick(p.id)}>
+              <Button className="w-full" onClick={() => pick("fixed", p.id)}>
                 {s("انتخاب و سفارش", "Select and order")}
               </Button>
             </article>
@@ -342,8 +336,7 @@ export default function HostingCatalog({
                 key={String(id)}
                 className="rounded-2xl border bg-card p-5 text-start hover:border-blue-500"
                 onClick={() => {
-                  pick(id === "usage" ? "custom" : String(id));
-                  if (id === "usage") setBilling("usage");
+                  if (id === "custom" || id === "usage" || id === "trial") pick(id);
                 }}
               >
                 <I className="text-blue-500 mb-3" />
@@ -361,7 +354,9 @@ export default function HostingCatalog({
         className="scroll-mt-28 rounded-2xl border bg-card p-5 md:p-7 space-y-5"
       >
         <h3 className="text-xl font-bold">
-          {s("پیکربندی و بررسی سفارش هاست", "Configure and review hosting")}
+          {fixed ? s("سفارش پلن آماده هاست", "Order a fixed hosting plan")
+            : trial ? s("درخواست هاست آزمایشی", "Request trial hosting")
+            : s("پیکربندی هاست سفارشی", "Configure custom hosting")}
         </h3>
         {!locationLocked && (
           <label className="block text-sm font-semibold">
@@ -398,37 +393,14 @@ export default function HostingCatalog({
           onChange={setDatacenter}
         />
         <div className="grid sm:grid-cols-2 gap-4">
-          <label className="space-y-2 text-sm block">
-            {s("مدل پرداخت", "Billing model")}
-            <select
-              disabled={fixedBilling}
-              className="block border p-3 rounded-xl bg-background w-full"
-              value={billing}
-              onChange={(e) => {
-                const b = e.target.value as HostingBilling;
-                setBilling(b);
-                if (b === "trial") {
-                  setSelected("trial");
-                  setWorkload("linux");
-                } else if (selected === "trial") {
-                  setSelected("custom");
-                  setResources({ ...hostingPlans[0] });
-                }
-                if (b === "usage") setSelected("custom");
-              }}
-            >
-              {[
-                ["monthly", "ماهانه", "Monthly"],
-                ["yearly", "سالانه", "Yearly"],
-                ["usage", "پرداخت به ازای مصرف", "Pay as you go"],
-                ["trial", "تست رایگان ۲۴ ساعته", "Free 24-hour trial"],
-              ].map(([id, f, en]) => (
-                <option key={id} value={id}>
-                  {s(f, en)}
-                </option>
-              ))}
+          {billing !== "usage" && !trial && <label className="space-y-2 text-sm block">
+            {s("دوره پرداخت", "Billing period")}
+            <select aria-label={s("دوره پرداخت", "Billing period")} className="block border p-3 rounded-xl bg-background w-full"
+              value={period} onChange={(e) => setPeriod(e.target.value === "yearly" ? "yearly" : "monthly")}>
+              <option value="monthly">{s("ماهانه", "Monthly")}</option>
+              <option value="yearly">{s("سالانه", "Yearly")}</option>
             </select>
-          </label>
+          </label>}
           <label className="space-y-2 text-sm block">
             {s("کاربری هاست", "Hosting workload")}
             <select
@@ -455,7 +427,11 @@ export default function HostingCatalog({
             </select>
           </label>
         </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {fixed && <HostingFixedOptions domain={domain} addons={addons} onDomain={setDomain} onAddons={setAddons} />}
+        {trial && <p className="text-sm text-muted-foreground">
+          {s("۱ پردازنده، نیم گیگابایت حافظه و فضا، یک گیگابایت ترافیک، یک سایت", "1 vCPU, 0.5 GB memory and storage, 1 GB transfer, 1 website")}
+        </p>}
+        {custom && <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {fields.map(([key, label, min, max, step]) => (
             <label key={key} className="text-sm space-y-3 block">
               <span>{label}</span>
@@ -463,42 +439,31 @@ export default function HostingCatalog({
                 aria-label={label}
                 type="text"
                 inputMode="decimal"
-                disabled={trial}
-                value={n(current[key])}
+                value={drafts[key] ?? (Number.isFinite(current[key]) ? n(current[key]) : "")}
                 onChange={(e) => {
-                  setResources({
-                    ...resources,
-                    [key]: Number(
-                      normalizeDigits(e.target.value).replace(/,/g, ""),
-                    ),
-                  });
-                  setSelected("custom");
+                  const value = e.target.value;
+                  setDrafts({ ...drafts, [key]: value });
+                  setResources({ ...resources, [key]: value.trim()
+                    ? Number(normalizeDigits(value).replace(/[,٬]/g, "").replace("٫", ".")) : NaN });
+                }}
+                onBlur={() => setDrafts({ ...drafts, [key]: undefined })}
+              />
+              <input
+                aria-label={label + " " + s("لغزنده", "slider")}
+                type="range" min={min} max={max} step={step}
+                value={Number.isFinite(current[key]) ? current[key] : min}
+                className="w-full accent-blue-600"
+                onChange={(e) => {
+                  setResources({ ...resources, [key]: Number(e.target.value) });
+                  setDrafts({ ...drafts, [key]: undefined });
                 }}
               />
-              {!trial && (
-                <input
-                  aria-label={label + " " + s("لغزنده", "slider")}
-                  type="range"
-                  min={min}
-                  max={max}
-                  step={step}
-                  value={current[key]}
-                  className="w-full accent-blue-600"
-                  onChange={(e) => {
-                    setResources({
-                      ...resources,
-                      [key]: Number(e.target.value),
-                    });
-                    setSelected("custom");
-                  }}
-                />
-              )}
               <small className="block text-muted-foreground">
                 {s("محدوده", "Range")}: {n(min)}–{n(max)}
               </small>
             </label>
           ))}
-        </div>
+        </div>}
         {billing === "usage" && (
           <label className="text-sm block space-y-2">
             {s("ساعت تخصیص منابع در برآورد", "Estimated allocation hours")}
@@ -550,14 +515,14 @@ export default function HostingCatalog({
         )}
         {!valid && (
           <p role="alert" className="text-destructive">
-            {s(
-              "منابع را در محدوده مجاز وارد کنید.",
-              "Choose resources within the allowed limits.",
-            )}
+            {fixed ? s("دامنه را بدون پروتکل و مسیر وارد کنید.", "Enter the domain without a scheme or path.")
+              : s("منابع را در محدوده مجاز وارد کنید.", "Choose resources within the allowed limits.")}
           </p>
         )}
+        {!trial && <DollarEstimate country={country} toman={amount}/>}
+        {fixed && <HostingFixedSummary plan={preset} region={region} months={months} addons={addons} />}
         <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-5">
-          <div>
+          {!fixed && <div>
             <strong className="text-2xl">
               {trial ? s("رایگان", "Free") : money(amount)}
             </strong>
@@ -572,7 +537,7 @@ export default function HostingCatalog({
                     "Estimate before 10% VAT; price confirmation required",
                   )}
             </p>
-          </div>
+          </div>}
           {inPanel && trial ? (
             <React.Suspense fallback={null}>
               <HostingTrialRequest

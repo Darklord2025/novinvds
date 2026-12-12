@@ -8,6 +8,7 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     --background: 210 40% 98%;
     --foreground: 222 47% 11%;
 
@@ -49,6 +50,7 @@
   }
 
   .dark {
+    color-scheme: dark;
     --background: 222 47% 7%;
     --foreground: 210 40% 98%;
 
@@ -58,8 +60,8 @@
     --popover: 222 40% 11%;
     --popover-foreground: 210 40% 98%;
 
-    --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 7%;
+    --primary: 217 83% 50%;
+    --primary-foreground: 210 40% 98%;
 
     --secondary: 217 33% 16%;
     --secondary-foreground: 210 40% 98%;
@@ -67,8 +69,8 @@
     --muted: 217 33% 15%;
     --muted-foreground: 215 20% 70%;
 
-    --accent: 217 91% 60%;
-    --accent-foreground: 222 47% 7%;
+    --accent: 217 83% 50%;
+    --accent-foreground: 210 40% 98%;
 
     --destructive: 0 63% 45%;
     --destructive-foreground: 210 40% 98%;
@@ -99,6 +101,35 @@
 .dark .hover\:bg-gray-50:hover, .dark .hover\:bg-gray-100:hover { @apply bg-muted; }
 
 /* Scrollbar hide utility used by mobile tabs */
+/* Legacy panel cards use paired light surfaces and ink. Keep both in the same theme. */
+.dark .panel-shell :is(.bg-blue-50, .bg-blue-100):not(.invoice-document *) { background-color: hsl(217 40% 16%); }
+.dark .panel-shell :is(.text-blue-700, .text-blue-800, .text-blue-900, .text-blue-950):not([data-state="active"]):not(.invoice-document *) { color: hsl(217 85% 82%); }
+.dark .panel-shell :is(.bg-indigo-50, .bg-indigo-100):not(.invoice-document *) { background-color: hsl(239 40% 16%); }
+.dark .panel-shell :is(.text-indigo-700, .text-indigo-800, .text-indigo-900, .text-indigo-950):not([data-state="active"]):not(.invoice-document *) { color: hsl(239 85% 82%); }
+.dark .panel-shell :is(.bg-violet-50, .bg-violet-100):not(.invoice-document *) { background-color: hsl(263 40% 16%); }
+.dark .panel-shell :is(.text-violet-700, .text-violet-800, .text-violet-900, .text-violet-950):not([data-state="active"]):not(.invoice-document *) { color: hsl(263 85% 82%); }
+.dark .panel-shell :is(.bg-purple-50, .bg-purple-100):not(.invoice-document *) { background-color: hsl(271 40% 16%); }
+.dark .panel-shell :is(.text-purple-700, .text-purple-800, .text-purple-900, .text-purple-950):not([data-state="active"]):not(.invoice-document *) { color: hsl(271 85% 82%); }
+.dark .panel-shell :is(.bg-rose-50, .bg-rose-100):not(.invoice-document *) { background-color: hsl(350 40% 16%); }
+.dark .panel-shell :is(.text-rose-700, .text-rose-800, .text-rose-900, .text-rose-950):not([data-state="active"]):not(.invoice-document *) { color: hsl(350 85% 82%); }
+.dark .panel-shell :is(.bg-red-50, .bg-red-100):not(.invoice-document *) { background-color: hsl(0 40% 16%); }
+.dark .panel-shell :is(.text-red-700, .text-red-800, .text-red-900, .text-red-950):not([data-state="active"]):not(.invoice-document *) { color: hsl(0 85% 82%); }
+.dark .panel-shell :is(.bg-orange-50, .bg-orange-100):not(.invoice-document *) { background-color: hsl(25 40% 16%); }
+.dark .panel-shell :is(.text-orange-700, .text-orange-800, .text-orange-900, .text-orange-950):not([data-state="active"]):not(.invoice-document *) { color: hsl(25 85% 82%); }
+.dark .panel-shell :is(.bg-amber-50, .bg-amber-100):not(.invoice-document *) { background-color: hsl(38 40% 16%); }
+.dark .panel-shell :is(.text-amber-700, .text-amber-800, .text-amber-900, .text-amber-950):not([data-state="active"]):not(.invoice-document *) { color: hsl(38 85% 82%); }
+.dark .panel-shell :is(.bg-green-50, .bg-green-100):not(.invoice-document *) { background-color: hsl(142 40% 16%); }
+.dark .panel-shell :is(.text-green-700, .text-green-800, .text-green-900, .text-green-950):not([data-state="active"]):not(.invoice-document *) { color: hsl(142 85% 82%); }
+.dark .panel-shell :is(.bg-emerald-50, .bg-emerald-100):not(.invoice-document *) { background-color: hsl(160 40% 16%); }
+.dark .panel-shell :is(.text-emerald-700, .text-emerald-800, .text-emerald-900, .text-emerald-950):not([data-state="active"]):not(.invoice-document *) { color: hsl(160 85% 82%); }
+.dark .panel-shell :is(.bg-teal-50, .bg-teal-100):not(.invoice-document *) { background-color: hsl(173 40% 16%); }
+.dark .panel-shell :is(.text-teal-700, .text-teal-800, .text-teal-900, .text-teal-950):not([data-state="active"]):not(.invoice-document *) { color: hsl(173 85% 82%); }
+.dark .panel-shell :is(.bg-cyan-50, .bg-cyan-100):not(.invoice-document *) { background-color: hsl(190 40% 16%); }
+.dark .panel-shell :is(.text-cyan-700, .text-cyan-800, .text-cyan-900, .text-cyan-950):not([data-state="active"]):not(.invoice-document *) { color: hsl(190 85% 82%); }
+.dark .panel-shell :is(.bg-sky-50, .bg-sky-100):not(.invoice-document *) { background-color: hsl(200 40% 16%); }
+.dark .panel-shell :is(.text-sky-700, .text-sky-800, .text-sky-900, .text-sky-950):not([data-state="active"]):not(.invoice-document *) { color: hsl(200 85% 82%); }
+.dark .panel-shell :is(.text-black, .text-slate-800, .text-slate-900, .text-neutral-900):not(.invoice-document *) { color: hsl(var(--foreground)); }
+
 .scrollbar-hide::-webkit-scrollbar { display: none; }
 .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -233,6 +264,8 @@
 .invoice-line strong, .invoice-line span { overflow-wrap: anywhere; }
 .invoice-column-labels { font-size: 10px; color: hsl(var(--invoice-muted)); padding: 8px 0; }
 .invoice-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; padding: 28px 0; }
+.invoice-payments { margin-block-start: 18px; border: 1px solid #dbe4f0; border-radius: 10px; padding: 12px 16px; font-size: 11px; overflow-wrap: anywhere; }
+.invoice-payment-row { border-block-start: 1px solid #e2e8f0; padding-block: 7px; margin-block-start: 7px; break-inside: avoid; }
 .invoice-totals > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 6px 0; }
 .invoice-grand-total { border-top: 2px solid hsl(var(--invoice-accent)); margin-top: 12px; font-weight: 700; color: hsl(var(--invoice-accent)); }
 .invoice-grand-total dd { font-size: 18px; }
@@ -288,6 +321,9 @@
 .panel-content-motion > div > :nth-child(2){animation-delay:30ms}
 .panel-content-motion > div > :nth-child(3){animation-delay:55ms}
 .panel-content-motion > div > :nth-child(4){animation-delay:80ms}
+.panel-shell table:where(:not(.invoice-document *)) { color: hsl(var(--foreground)); }
+.panel-shell :where(input, textarea)::placeholder { color: hsl(var(--muted-foreground)); }
+.panel-shell :where(input, select, textarea):disabled { color: hsl(var(--muted-foreground)); opacity: 1; }
 .panel-shell :is(button,a,input,select,textarea){transition:background-color .18s,color .18s,border-color .18s,box-shadow .18s,transform .18s}
 .panel-shell button:active:not(:disabled){transform:scale(.98)}
 .panel-shell button:hover .menu-service-icon{transform:translateY(-1px) scale(1.05)}
@@ -317,3 +353,17 @@
 .auth-server-stack{animation:authServerFloat 7s ease-in-out infinite;transform-origin:center}
 @keyframes authServerFloat{50%{transform:translateY(-7px)}}
 @media(prefers-reduced-motion:reduce){.auth-server-stack{animation:none}}
+
+@layer components {
+  .nv-panel-card { @apply min-w-0 w-full max-w-full rounded-2xl border bg-card text-card-foreground p-4 md:p-5; overflow-wrap:anywhere; }
+  .nv-panel-grid { @apply grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3; }
+}
+
+:root{--nv-success:#10B981;--nv-error:#EF4444;--nv-warning:#F59E0B;--nv-info:#3B82F6;--nv-processing:#06B6D4;--nv-security:#A855F7}
+.nv-notice{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.75rem;padding:.9rem 1rem;position:relative;width:min(22rem,calc(100vw - 2rem));background:hsl(var(--card));color:hsl(var(--card-foreground));border:1px solid var(--notice-color);border-inline-start-width:4px;border-radius:.9rem;box-shadow:0 12px 30px #0002;overflow:hidden;font-size:.9rem}
+.nv-notice>svg{color:var(--notice-color)}
+.nv-notice>i{position:absolute;inset:auto 0 0;height:3px;background:var(--notice-color);transform-origin:left;animation:nvNotice var(--notice-time) linear forwards}
+.nv-notice[dir=rtl]>i{transform-origin:right}
+.nv-notice:hover>i,.nv-notice:focus-within>i{animation-play-state:paused}
+@keyframes nvNotice{to{transform:scaleX(0)}}
+@media(prefers-reduced-motion:reduce){.nv-notice>i{animation:none}}

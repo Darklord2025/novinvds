@@ -17,6 +17,8 @@ export default function MarketingBanners({ url }: { url: string }) {
   const [campaign, setCampaign] = useState<BannerCampaign>("cloud"),
     [variant, setVariant] = useState("blue"),
     [animated, setAnimated] = useState(false),
+    [reducedMotion, setReducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches),
+    [replay, setReplay] = useState(0),
     [size, setSize] = useState("728x90"),
     [logo, setLogo] = useState(""),
     [message, setMessage] = useState("");
@@ -27,8 +29,16 @@ export default function MarketingBanners({ url }: { url: string }) {
         setMessage(s("لوگو دریافت نشد.", "Unable to load brand logo.")),
       );
   }, []);
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const changed = () => setReducedMotion(preference.matches);
+    preference.addEventListener("change", changed);
+    return () => preference.removeEventListener("change", changed);
+  }, []);
   const options = { campaign, fa, variant, animated, logoData: logo };
   const selected = marketingBanner({ ...options, size });
+  const previewOptions = { ...options, animated: animated && !reducedMotion };
+  const previewSvg = marketingBanner({ ...previewOptions, size });
   async function exportAll() {
     const archive = zipFiles(
       bannerSizes.map((dimensions) => ({
@@ -109,8 +119,9 @@ export default function MarketingBanners({ url }: { url: string }) {
       <div className="rounded-2xl bg-muted p-3 overflow-auto">
         <img
           src={
-            "data:image/svg+xml;charset=utf-8," + encodeURIComponent(selected)
+            "data:image/svg+xml;charset=utf-8," + encodeURIComponent(previewSvg)
           }
+          key={previewSvg + replay}
           alt={s("پیش‌نمایش بنر تبلیغاتی", "Campaign banner preview")}
           style={{
             width: Number(size.split("x")[0]),
@@ -121,7 +132,36 @@ export default function MarketingBanners({ url }: { url: string }) {
         />
       </div>
       <div className="flex flex-wrap gap-3">
-        <Button variant="outline" disabled={!logo} onClick={async()=>{try{const blob=await bannerPng(selected),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='novinvds-'+campaign+'-'+size+'-'+(fa?'fa':'en')+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setMessage(s('نسخه ثابت PNG ساخته شد.','Static PNG generated.'));}catch{setMessage(s('ساخت PNG ممکن نشد.','Unable to generate PNG.'));}}}>{s('دانلود PNG ثابت','Download static PNG')}</Button>
+        <Button variant="outline" disabled={!animated || reducedMotion} onClick={() => setReplay(value => value + 1)}>
+          {s("بازپخش حرکت", "Replay animation")}
+        </Button>
+        <Button
+          variant="outline"
+          disabled={!logo}
+          onClick={async () => {
+            try {
+              const blob = await bannerPng(marketingBanner({ ...options, size, animated: false })),
+                url = URL.createObjectURL(blob),
+                a = document.createElement("a");
+              a.href = url;
+              a.download =
+                "novinvds-" +
+                campaign +
+                "-" +
+                size +
+                "-" +
+                (fa ? "fa" : "en") +
+                ".png";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+              setMessage(s("نسخه ثابت PNG ساخته شد.", "Static PNG generated."));
+            } catch {
+              setMessage(s("ساخت PNG ممکن نشد.", "Unable to generate PNG."));
+            }
+          }}
+        >
+          {s("دانلود PNG ثابت", "Download static PNG")}
+        </Button>
         <Button
           disabled={!logo}
           onClick={() =>
@@ -180,13 +220,14 @@ export default function MarketingBanners({ url }: { url: string }) {
           <button
             key={c}
             onClick={() => setCampaign(c)}
-            className="rounded-xl overflow-hidden border"
+            aria-pressed={campaign === c}
+            className="rounded-xl overflow-hidden border transition-colors hover:border-cyan-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-600"
           >
             <img
               src={
                 "data:image/svg+xml;charset=utf-8," +
                 encodeURIComponent(
-                  marketingBanner({ ...options, campaign: c, size: "300x250" }),
+                  marketingBanner({ ...previewOptions, campaign: c, size: "300x250" }),
                 )
               }
               alt={s("طرح تبلیغاتی ", "Campaign design ") + c}

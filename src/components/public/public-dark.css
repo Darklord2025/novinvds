@@ -93,7 +93,7 @@ html.dark .nv-site :is(.nv-footer h3, .nv-footer h2) {
   color: #e6eefb;
 }
 html.dark .nv-site :is(.nv-brand img, .nv-footer-logo img) {
-  background: #fff;
+  background: transparent;
   border-radius: 8px;
   padding: 5px;
 }
@@ -149,6 +149,12 @@ html.dark
   color: white;
   background: #3168d5;
   border-color: #3168d5;
+}
+html.dark .nv-site .nv-button-white {
+  color: #17428a;
+}
+html.dark .nv-site .nv-button-white:hover {
+  color: #123470;
 }
 html.dark .nv-site .nv-text-link {
   color: #8cb8fc;
@@ -286,6 +292,13 @@ html.dark
   background: var(--nv-surface);
   border-color: var(--nv-line);
   color: var(--nv-ink);
+}
+html.dark .nv-site .nv-faq details {
+  background: var(--nv-surface);
+  border-color: var(--nv-line);
+}
+html.dark .nv-site .nv-faq details[open] {
+  border-color: #4d6b99;
 }
 html.dark .nv-plan-featured {
   background: #1b3152;

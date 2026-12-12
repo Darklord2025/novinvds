@@ -1,3 +1,4 @@
+import {useCart} from "@/contexts/CartContext";
 import { sidebarPath, toggleSidebarBranch } from "@/lib/sidebar-navigation";
 import ServiceMenuIcon from "./ServiceMenuIcon";
 import React, { useState, useEffect } from "react";
@@ -19,6 +20,7 @@ import {
   Settings,
   Download,
   Bell,
+  Award,
   Megaphone,
   Database,
   Calculator,
@@ -47,6 +49,7 @@ const iconMap = {
   settings: Settings,
   download: Download,
   bell: Bell,
+  award: Award,
   megaphone: Megaphone,
   database: Database,
   calculator: Calculator,
@@ -61,6 +64,7 @@ import BrandLogo from "@/components/BrandLogo";
 import { usePanelCopy } from "./PanelPrimitives";
 import { translateLegacy } from "@/lib/legacy-i18n";
 interface Props extends SidebarProps {
+  unpaidCount?: number;
   isMobile?: boolean;
   isOpen?: boolean;
   onClose?: () => void;
@@ -70,12 +74,14 @@ export default function Sidebar({
   activeTab,
   onItemClick,
   setActiveTab,
+  unpaidCount = 0,
   isMobile = false,
   isOpen,
   onClose,
   className,
 }: Props) {
-  const { fa, s } = usePanelCopy();
+  const { fa, s, n } = usePanelCopy();
+  const {count}=useCart();
   const [expanded, setExpanded] = useState<string[]>(() =>
     sidebarPath(items, activeTab).slice(0, -1),
   );
@@ -114,6 +120,12 @@ export default function Sidebar({
             <span>
               {fa ? item.label : item.en || translateLegacy(item.label)}
             </span>
+            {item.id==="cart" && count>0 && <span aria-live="polite" aria-label={s("اقلام سبد خرید","Cart items")+" "+n(count)} className="ms-auto rounded-full bg-background text-foreground px-2 text-xs tabular-nums">{n(count)}</span>}
+            {unpaidCount > 0 && (item.id === "financial" || item.id === "invoices") && (
+              <span className="ms-auto rounded-full bg-background text-foreground px-2 text-xs tabular-nums" aria-label={s("فاکتورهای پرداخت‌نشده", "Unpaid invoices") + " " + n(unpaidCount)}>
+                {n(unpaidCount)}
+              </span>
+            )}
           </button>
           {item.submenu && (
             <button

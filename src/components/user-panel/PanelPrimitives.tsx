@@ -73,7 +73,7 @@ export function ColorStat({
     rose: "from-rose-500 to-pink-600",
   };
   return (
-    <article className="rounded-2xl border bg-card p-4 md:p-5 shadow-sm relative overflow-hidden">
+    <article className="nv-panel-card shadow-sm relative overflow-hidden">
       <div
         className={
           "absolute inset-x-0 top-0 h-1 bg-gradient-to-r " + colors[color]

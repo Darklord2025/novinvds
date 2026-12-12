@@ -1,3 +1,5 @@
+import {useCart} from "@/contexts/CartContext";
+import { canPayInvoice } from "@/lib/billing";
 import {PanelBackHost} from "./BackButton";
 import { PanelDataProvider, usePanelData } from "@/contexts/PanelDataContext";
 import { usePanelSession } from "@/hooks/usePanelSession";
@@ -21,17 +23,22 @@ import { createNavigationHandlers } from "@/services/panelNavigationService";
 import { sidebarItems } from "@/data/sidebarItems";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-export const UserPanelLayout: React.FC = () => {
+type UserPanelLayoutProps = { onReverify?: () => void };
+
+export const UserPanelLayout: React.FC<UserPanelLayoutProps> = ({ onReverify }) => {
   const navigate = useNavigate();
   const { s, n } = usePanelCopy();
   const { error, preview, data } = usePanelData();
-  const logout = async () => {
-    sessionStorage.removeItem("novin.panel.deadline");
+  const unpaidCount = new Set(data.invoices.filter(invoice => canPayInvoice(invoice.status)).map(invoice => invoice.id)).size;
+  const {clear}=useCart();
+  const signOut = React.useCallback(async (scope: "global" | "local") => {
     const { supabase } = await import("@/integrations/supabase/client");
-    await supabase.auth.signOut();
+    clear();
+    await supabase.auth.signOut({ scope });
     navigate("/auth", { replace: true });
-  };
-  const session = usePanelSession(logout, preview);
+  }, [navigate,clear]);
+  const expire = React.useCallback(async () => { if (!preview) await signOut("local"); }, [signOut, preview]);
+  const session = usePanelSession(expire, preview, onReverify);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const {
@@ -72,6 +79,9 @@ export const UserPanelLayout: React.FC = () => {
       (data.domains.some((v) => v.id === id) ? "domain" : undefined),
   );
 
+  const menu=data.financeReview ? sidebarItems.map(item=>item.id==="financial" && item.submenu
+    ? {...item,submenu:[...item.submenu,{id:"finance-bank",label:"بررسی پرداخت‌ها",en:"Payment review",icon:"credit-card"}]} : item) : sidebarItems;
+
   const handleMobileSidebarClick = (itemId: string) => {
     handleSidebarItemClick(itemId);
     setIsMobileSidebarOpen(false);
@@ -81,12 +91,20 @@ export const UserPanelLayout: React.FC = () => {
     setIsMobileSidebarOpen(!isMobileSidebarOpen);
   };
 
+  if (session.ending) return preview ? <main className="h-dvh grid place-items-center p-5">
+    <section className="rounded-xl border bg-card p-6 space-y-4">
+      <h1 className="font-bold">{s("نشست آزمایشی پایان یافت","Preview session expired")}</h1>
+      <Button onClick={() => window.location.reload()}>{s("شروع نشست آزمایشی جدید","Start a new preview session")}</Button>
+    </section>
+  </main> : null;
+
   return (
     <TooltipProvider>
       <div className="panel-shell flex h-dvh overflow-hidden bg-background w-full">
         {/* Desktop Sidebar */}
         <Sidebar
-          items={sidebarItems}
+          unpaidCount={unpaidCount}
+          items={menu}
           activeTab={activeTab}
           onItemClick={handleSidebarItemClick}
           className="hidden md:flex"
@@ -95,7 +113,8 @@ export const UserPanelLayout: React.FC = () => {
 
         {/* Mobile Sidebar */}
         <Sidebar
-          items={sidebarItems}
+          unpaidCount={unpaidCount}
+          items={menu}
           activeTab={activeTab}
           onItemClick={handleMobileSidebarClick}
           isMobile={true}
@@ -116,7 +135,6 @@ export const UserPanelLayout: React.FC = () => {
             className="bg-background p-3 md:p-4 lg:p-6 min-w-0 min-h-0 flex-1 overflow-y-auto overscroll-contain"
           >
             <div className="container mx-auto max-w-full px-2 md:px-0">
-              {preview && <p role="status" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs">{s('پیش‌نمایش طراحی با اطلاعات نمونه؛ حساب، پرداخت و دستگاه واقعی متصل نیست.','Design preview with sample data; no real account, payment or device is connected.')}</p>}
               {error && (
                 <p
                   role="alert"
@@ -162,12 +180,19 @@ export const UserPanelLayout: React.FC = () => {
                 )}{" "}
                 ({n(session.grace)})
               </DialogDescription>
-              <Button disabled={session.busy} onClick={session.extend}>
-                {s("تمدید نشست", "Extend session")}
-              </Button>
-              <Button variant="outline" onClick={logout}>
-                {s("خروج", "Sign out")}
-              </Button>
+              {session.requestFailed && (
+                <p role="alert" className="text-sm text-destructive">
+                  {s("برقراری ارتباط برای تمدید نشست ممکن نشد.", "Could not connect to extend the session.")}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button disabled={session.busy || session.grace === 0} onClick={session.extend}>
+                  {s("تمدید نشست", "Extend session")}
+                </Button>
+                <Button variant="outline" onClick={() => preview ? window.location.reload() : void signOut("global")}>
+                  {s("خروج", "Sign out")}
+                </Button>
+              </div>
             </DialogContent>
           </Dialog>
         </div>
@@ -176,10 +201,10 @@ export const UserPanelLayout: React.FC = () => {
   );
 };
 
-export default function UserPanel() {
+export default function UserPanel({ onReverify }: UserPanelLayoutProps) {
   return (
     <PanelDataProvider>
-      <UserPanelLayout />
+      <UserPanelLayout onReverify={onReverify} />
     </PanelDataProvider>
   );
 }

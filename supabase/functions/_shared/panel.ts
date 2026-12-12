@@ -46,6 +46,7 @@ export async function identity(req: Request) {
   return {
     user: data.user,
     sessionId: String(claims.session_id),
+    token,
     aal: String(claims.aal),
     client,
     db: admin(),
@@ -82,8 +83,38 @@ export async function emailStatus(ctx: Awaited<ReturnType<typeof identity>>) {
       (!grant || Date.parse(grant.expires_at) <= Date.now()),
   };
 }
+type IdleState =
+  | { expired: true }
+  | { expired: false; minutes: number; remainingMs: number };
+
+export async function idleState(
+  ctx: Awaited<ReturnType<typeof identity>>,
+  touch = false,
+  minutes?: number,
+): Promise<IdleState> {
+  const { data } = check(
+    await ctx.db.rpc("panel_idle_state", {
+      p_user: ctx.user.id,
+      p_session: ctx.sessionId,
+      p_touch: touch,
+      ...(minutes === undefined ? {} : { p_minutes: minutes }),
+    }),
+  );
+  const state = data as IdleState;
+  if (state.expired) {
+    try {
+      await ctx.db.auth.admin.signOut(ctx.token, "local");
+    } catch {
+      // The database guard already denies further requests for this session.
+    }
+  }
+  return state;
+}
+
 export async function guard(req: Request) {
   const ctx = await identity(req);
+  if ((await idleState(ctx)).expired)
+    throw Error("Session expired / نشست کاربری پایان یافت");
   await nativeGuard(ctx);
   if ((await emailStatus(ctx)).required)
     throw Error("Email verification required");

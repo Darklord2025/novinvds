@@ -109,9 +109,11 @@ const familyFor: Record<string, PublicFamily> = {
   "order-dedicated": "dedicated",
   "order-domain": "domain",
   "order-modules": "addons",
+  "order-licenses": "addons",
   "order-support": "support",
 };
 export function variantHref(id: string, family: PublicFamily) {
+  if(id==="order-licenses")return "/license";
   const base =
     family === "vps"
       ? "/vps-plans"

@@ -7,7 +7,7 @@ import VpsCustomCalculator from "./VpsCustomCalculator";
 import { usePanelCopy, PanelHeading } from "./PanelPrimitives";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 export default function ServiceCalculatorPage() {
-  const { s } = usePanelCopy(),
+  const { s, fa } = usePanelCopy(),
     { addItem } = useCart();
   const [kind, setKind] = useState("vps");
   return (
@@ -19,7 +19,7 @@ export default function ServiceCalculatorPage() {
           "Choose resources, datacenter and billing term. Estimates use the same rates as ordering.",
         )}
       />
-      <Tabs value={kind} onValueChange={setKind}>
+      <Tabs dir={fa ? "rtl" : "ltr"} value={kind} onValueChange={setKind}>
         <TabsList className="grid grid-cols-3 w-full h-auto gap-1 p-1 rounded-xl">
           <TabsTrigger value="vps" className="py-3 gap-2">
             <Server size={17} />

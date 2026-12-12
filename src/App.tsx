@@ -102,11 +102,11 @@ const App = () => (
     <HelmetProvider>
       <ThemeProvider>
         <LanguageProvider>
-          <CartProvider>
+          <BrowserRouter>
             <TooltipProvider>
               <Toaster />
               <Sonner />
-              <BrowserRouter>
+              <CartProvider>
                 <RoutePreload />
                 <React.Suspense
                   fallback={
@@ -184,9 +184,9 @@ const App = () => (
                 <React.Suspense fallback={null}>
                   <Chatbot />
                 </React.Suspense>
-              </BrowserRouter>
+              </CartProvider>
             </TooltipProvider>
-          </CartProvider>
+          </BrowserRouter>
         </LanguageProvider>
       </ThemeProvider>
     </HelmetProvider>

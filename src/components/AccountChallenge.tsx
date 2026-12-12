@@ -31,6 +31,10 @@ export default function AccountChallenge({
           return;
         }
         const result = await accountApi("status");
+        if (result.expired) {
+          await supabase.auth.signOut({ scope: "local" });
+          return;
+        }
         if (result.required) {
           if (live) setEmail(true);
         } else if (live) onVerified();
@@ -60,6 +64,10 @@ export default function AccountChallenge({
         if (error) throw error;
         setFactor("");
         const result = await accountApi("status");
+        if (result.expired) {
+          await supabase.auth.signOut({ scope: "local" });
+          return;
+        }
         if (result.required) setEmail(true);
         else onVerified();
       } else {

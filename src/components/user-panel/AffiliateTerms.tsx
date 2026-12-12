@@ -34,10 +34,10 @@ export default function AffiliateTerms({
       "Commission remains under review until payment, attribution and program rate are verified. Cancelled, refunded, failed or fraudulent purchases are ineligible. Errors or refunds may lead to a traceable commission adjustment.",
     ],
     [
-      "واریز مستقیم به کیف پول",
-      "Direct wallet credit",
-      "پورسانت تأییدشده مستقیماً به موجودی تومانی کیف پول واریز می‌شود؛ برای هر خرید فقط یک بار. همان موجودی برای خرید سرویس یا درخواست برداشت قابل استفاده است. درآمد در انتظار بررسی، موجودی قابل برداشت نیست.",
-      "Verified commission is credited directly to your Toman wallet once per eligible purchase. Use that balance for services or a withdrawal request. Pending income is not withdrawable balance.",
+      "کیف پول پورسانت",
+      "Commission wallet",
+      "پورسانت تأییدشده برای هر خرید واجد شرایط یک بار به کیف پول پورسانت واریز می‌شود. می‌توانید پورسانت آزاد را به اعتبار حساب منتقل کنید یا درخواست برداشت بانکی بدهید.",
+      "Verified commission is credited once per eligible purchase to your commission wallet. You can transfer available commission to account credit or request a bank withdrawal.",
     ],
     [
       "برداشت و تسویه",

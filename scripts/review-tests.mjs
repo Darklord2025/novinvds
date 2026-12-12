@@ -19,7 +19,7 @@ import {
   hasDeviceEvidence,
   inventoryFields,
 } from "../src/data/hardwareProfiles.ts";
-import { invoicePageRanges } from "../src/lib/invoice-pagination.ts";
+import { invoicePageFit, invoicePageRanges } from "../src/lib/invoice-pagination.ts";
 import { cartInvoice } from "../src/lib/cart-invoice.ts";
 import { getServiceById } from "../src/data/userServices.ts";
 import { managementTab, serviceIPs } from "../src/lib/serviceIdentity.ts";
@@ -27,6 +27,7 @@ import { createNavigationHandlers } from "../src/services/panelNavigationService
 import { InvoiceDocument } from "../src/components/user-panel/InvoiceDocument.tsx";
 import ServiceDeliveryInfo from "../src/components/user-panel/ServiceDeliveryInfo.tsx";
 import ServerManagementDetail from "../src/components/user-panel/ServerManagementDetail.tsx";
+import { MemoryRouter } from "react-router-dom";
 import DedicatedHardwareReview from "../src/components/user-panel/DedicatedHardwareReview.tsx";
 import PaymentOptions from "../src/components/user-panel/PaymentOptions.tsx";
 import ProformaInvoicePage from "../src/components/user-panel/ProformaInvoicePage.tsx";
@@ -192,6 +193,15 @@ test("dashboard multi-IP route and legacy management arguments select correct id
   assert.equal(tab, "hosting-management");
   n.handleManageService("missing");
   assert.equal(tab, "service-unavailable");
+  const owned = createNavigationHandlers(v=>tab=v,v=>id=v,()=>{},()=>{},()=>{},()=>{},
+    value=>value==="MUL-7745"?"cloud":undefined);
+  owned.handleManageService("hosting","account-host-1");
+  assert.equal(id,"account-host-1");
+  assert.equal(tab,"hosting-management");
+  owned.handleManageService("MUL-7745","multilocation");
+  assert.equal(tab,"cloud-management");
+  owned.handleManageService("HOST-7890");
+  assert.equal(tab,"service-unavailable");
 });
 test("invoice fa/en exports render independent locale and correct identity/status", () => {
   for (const lang of ["fa", "en"])
@@ -208,6 +218,26 @@ test("invoice fa/en exports render independent locale and correct identity/statu
       assert.ok(!html.includes("شناسه ملی"));
     }
 });
+test("the shared invoice renders immutable buyer contact, fixed and percentage discounts, and payment rows only when paid", () => {
+  const data = {...invoice,status:"Paid",tax:70,discount:300,
+    items:[{name:"Hosting",quantity:1,price:1000}],
+    buyer:{kind:"personal",name:"Sample buyer",company:"",nationalId:"",economicCode:"",registrationNumber:"",
+      postalCode:"1234567890",address:"Test address",email:"sample@example.test",phone:"+12025550101"},
+    discountDetails:[{title:{fa:"تخفیف ثابت",en:"Fixed discount"},amount:100},
+      {title:{fa:"تخفیف درصدی",en:"Rate discount"},amount:200,percent:20}],
+    payments:[{method:"wallet",amountToman:370,paidAt:"2026-10-18T00:00:00Z"},
+      {method:"online",amountToman:400,paidAt:"2026-10-19T00:00:00Z",reference:"TEST-GATEWAY"}]};
+  const render = (status) => wrap(React.createElement(InvoiceDocument,{invoice:{...data,status},language:"en"}));
+  const paid=render("Paid");
+  assert.match(paid,/sample@example.test/);
+  assert.match(paid,/Fixed discount<\/dt>/);
+  assert.match(paid,/Rate discount[^<]*20%/);
+  assert.match(paid,/After discounts/);
+  assert.match(paid,/TEST-GATEWAY/);
+  assert.match(paid,/Online gateway/);
+  assert.doesNotMatch(paid,/Pay from Invoices|<input/);
+  assert.doesNotMatch(render("Unpaid"),/TEST-GATEWAY|Online gateway/);
+});
 test("multi-IP delivery does not substitute unrelated credentials or IP", () => {
   const html = wrap(
     React.createElement(ServiceDeliveryInfo, { serviceId: "MUL-7745" }),
@@ -219,7 +249,7 @@ test("multi-IP delivery does not substitute unrelated credentials or IP", () => 
 });
 test("unknown server never fabricates a server", () => {
   const html = wrap(
-    React.createElement(ServerManagementDetail, { serverId: "missing" }),
+    React.createElement(MemoryRouter, null, React.createElement(ServerManagementDetail, { serverId: "missing" })),
   );
   assert.ok(html.includes("در دسترس نیست"));
   assert.ok(!html.includes("192.0.2"));
@@ -243,9 +273,11 @@ test("wallet review available for invoice but absent from topup methods", () => 
       includeWallet: true,
     }),
   );
-  assert.equal((plain.match(/role="radio"/g) || []).length, 5);
-  assert.equal((billing.match(/role="radio"/g) || []).length, 6);
-  assert.ok(billing.includes("موجودی واقعی کیف پول"));
+  assert.equal((plain.match(/role="radio"/g) || []).length, 4);
+  assert.equal((billing.match(/role="radio"/g) || []).length, 5);
+  assert.match(billing, /کیف پول/);
+  assert.match(billing, /دریافت تتر روی شبکه ترون فعلاً در دسترس نیست/);
+  assert.doesNotMatch(billing, /Perfect Money|WebMoney|Payeer|موجودی واقعی کیف پول/i);
 });
 test("empty cart has no fabricated proforma or payment action", () => {
   const html = wrap(
@@ -285,6 +317,11 @@ test("multi-page ranges cover every pixel once and keep ordinary rows intact", (
     r.reduce((s, p) => s + p.end - p.start, 0),
     3000,
   );
+});
+test("short export overflow fits on one A4 sheet without excessive scaling", () => {
+  assert.equal(invoicePageFit(1000,1200,190,277),190);
+  assert.ok(invoicePageFit(1000,1530,190,277) < 190);
+  assert.equal(invoicePageFit(1000,1700,190,277),190);
 });
 test("oversized row progresses; bad dimensions rejected", () => {
   assert.deepEqual(invoicePageRanges(2500, 1000, [{ start: 0, end: 2500 }]), [

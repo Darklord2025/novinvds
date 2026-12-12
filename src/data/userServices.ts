@@ -18,6 +18,7 @@ export interface UnifiedService {
   ips?: string[];
   os?: string;
   panel?: string;
+  availableAddonIds?:string[];
   location?: string;
   plan: string;
   cpu?: number;
@@ -43,6 +44,7 @@ export interface UnifiedDomain {
   registrationDate: string;
   expiry: string;
   autoRenew: boolean;
+  autoRenewAt?: string;
   privacyProtection: boolean;
   dnsManagement: boolean;
   emailForwarding: boolean;

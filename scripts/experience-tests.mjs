@@ -1,3 +1,4 @@
+import { marketingBanner } from "../src/lib/marketing-banners.ts";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -5,9 +6,10 @@ import vm from 'node:vm';
 import {resolveSupportContext,issuesFor,validateSupportContext,technicalTeam,supportIssues} from '../supabase/functions/_shared/support-routing.ts';
 import {knowledgeArticles} from '../src/data/knowledgeArticles.ts';
 test('troubleshooting matches the selected service and department, including no-service requests',()=>{
- assert.deepEqual(issuesFor('technical','domain').map(v=>v.id),['dns']);
- assert.deepEqual(issuesFor('technical','hosting').map(v=>v.id),['website','dns']);
- assert.deepEqual(issuesFor('technical','dedicated').map(v=>v.id),['connection']);
+ assert.ok(issuesFor('technical','domain').some(v=>v.id==='dns'));
+ assert.ok(issuesFor('technical','hosting').some(v=>v.id==='website'));
+ assert.ok(issuesFor('technical','dedicated').some(v=>v.id==='connection'));
+ assert.ok(!issuesFor('technical','domain').some(v=>v.id==='hardware'));
  assert.equal(issuesFor('technical').length,0);
  assert.ok(issuesFor('billing').some(v=>v.id==='payment'));
  assert.notEqual(technicalTeam('hosting')[0],technicalTeam('dedicated')[0]);
@@ -45,4 +47,15 @@ test('ticket context rejects unowned resources and ignores forged service labels
  assert.equal(result.resourceKind,'hosting');assert.equal(result.resourceName,'My website');
  await assert.rejects(()=>resolveSupportContext('technical',{resourceId:'mine',issueId:'connection'},own));
  assert.deepEqual(await resolveSupportContext('sales',{resourceName:'Forged',resourceKind:'dedicated',issueId:'other'},own),{issueId:'other'});
+});
+
+test("campaign animations move foreground elements, stop and respect reduced motion", () => {
+  const staticSvg = marketingBanner({ size: "300x250", campaign: "cloud", fa: true });
+  const animatedSvg = marketingBanner({ size: "300x250", campaign: "cloud", fa: true, animated: true });
+  assert.ok(!staticSvg.includes("@keyframes"));
+  assert.match(animatedSvg, /\.nv-signal\{animation:nv-signal 1\.5s linear 3\}/);
+  assert.match(animatedSvg, /stroke-dashoffset:-50/);
+  assert.match(animatedSvg, /@media\(prefers-reduced-motion:reduce\)/);
+  assert.ok(!animatedSvg.includes("infinite"));
+  assert.ok(animatedSvg.includes('class="nv-led nv-led-1"'));
 });

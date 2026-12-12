@@ -73,14 +73,14 @@ export default function ProfileSettingsPage({
                   "border rounded-xl px-4 py-3 gap-2 transition-all " +
                   {
                     profile:
-                      "border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-300 data-[state=active]:bg-blue-600 data-[state=active]:text-white",
+                      "border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-300 data-[state=active]:bg-blue-700 dark:data-[state=active]:bg-blue-900 data-[state=active]:text-white",
                     security:
-                      "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 data-[state=active]:bg-emerald-600 data-[state=active]:text-white",
+                      "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 data-[state=active]:bg-emerald-700 dark:data-[state=active]:bg-emerald-900 data-[state=active]:text-white",
                     notifications:
-                      "border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300 data-[state=active]:bg-amber-500 data-[state=active]:text-white",
-                    bank: "border-violet-500/20 bg-violet-500/10 text-violet-700 dark:text-violet-300 data-[state=active]:bg-violet-600 data-[state=active]:text-white",
+                      "border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300 data-[state=active]:bg-amber-800 dark:data-[state=active]:bg-amber-900 data-[state=active]:text-white",
+                    bank: "border-violet-500/20 bg-violet-500/10 text-violet-700 dark:text-violet-300 data-[state=active]:bg-violet-700 dark:data-[state=active]:bg-violet-900 data-[state=active]:text-white",
                     theme:
-                      "border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-300 data-[state=active]:bg-rose-600 data-[state=active]:text-white",
+                      "border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-300 data-[state=active]:bg-rose-700 dark:data-[state=active]:bg-rose-900 data-[state=active]:text-white",
                   }[String(key)]
                 }
               >
@@ -131,12 +131,14 @@ export default function ProfileSettingsPage({
                     : [["nationalId", "کد ملی", "National ID"]]),
                   ["postalCode", "کد پستی", "Postal code"],
                   ["address", "نشانی", "Address"],
+                  ["phone", "شماره تماس صورتحساب", "Billing contact number"],
                 ] as string[][]
               ).map(([key, fa, en]) => (
                 <Label key={key}>
                   {s(fa, en)}
                   <Input
                     className="mt-2"
+                    type={key === "phone" ? "tel" : "text"}
                     readOnly={
                       profile.kind === "company" &&
                       [
@@ -165,6 +167,7 @@ export default function ProfileSettingsPage({
                           "postalCode",
                           "economicCode",
                           "registrationNumber",
+                          "phone",
                         ].includes(key)
                           ? normalizeDigits(e.target.value)
                           : e.target.value,
@@ -214,7 +217,7 @@ export default function ProfileSettingsPage({
                 ["wallet", "کاهش موجودی کیف پول", "Low wallet balance"],
                 ["marketing", "پیشنهادها و بازاریابی", "Offers and marketing"],
                 ["login", "اطلاع‌رسانی ورود جدید", "New sign-in alerts"],
-              ].map(([key, fa, en]) => (
+             ].map(([key, fa, en]) => (
                 <label
                   key={key}
                   className="border rounded-xl p-4 flex items-center gap-3"
@@ -242,12 +245,24 @@ export default function ProfileSettingsPage({
                   setPrefs({
                     ...prefs,
                     thresholdToman: Number(
-                      normalizeDigits(e.target.value).replace(/,/g, ""),
+                      normalizeDigits(e.target.value).replace(/[٬,]/g, ""),
                     ),
                   })
                 }
                 className="mt-2"
               />
+            </Label>
+            <Label className="block max-w-sm">
+              {s("بودجهٔ ماهانهٔ کیف پول (تومان)","Monthly wallet budget (Toman)")}
+              <Input inputMode="numeric" className="mt-2" value={n(prefs.monthlyBudgetToman ?? 0)}
+                onChange={(event) => {
+                  const value=normalizeDigits(event.target.value).replace(/[٬,]/g,"");
+                  if (/^\d{0,13}$/.test(value)) setPrefs({...prefs,monthlyBudgetToman:Number(value)});
+                }}/>
+              <span className="mt-1 block text-xs text-muted-foreground">
+                {s("مبنای گزارش ماه میلادی به وقت تهران است. مقدار صفر هشدار را غیرفعال می‌کند.",
+                  "The budget follows the Gregorian month in Tehran time. Enter zero to turn this alert off.")}
+              </span>
             </Label>
             <Button disabled={busy}>
               {s("ذخیره اعلان‌ها", "Save preferences")}
@@ -328,7 +343,7 @@ export default function ProfileSettingsPage({
                 ["dark", "تاریک", "Dark"],
                 ["system", "سیستم", "System"],
                 ["schedule", "زمان‌بندی", "Schedule"],
-              ].map(([key, f, en]) => (
+             ].map(([key, f, en]) => (
                 <Button
                   key={key}
                   variant={theme.mode === key ? "default" : "outline"}

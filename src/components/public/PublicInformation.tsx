@@ -104,7 +104,7 @@ export function PublicDomain() {
                   key={id}
                   aria-pressed={mode === id}
                   className={
-                    mode === id ? "bg-white text-blue-700 shadow-sm" : ""
+                    mode === id ? "bg-white text-blue-700 shadow-sm dark:bg-blue-950 dark:text-blue-200" : ""
                   }
                   onClick={() => {
                     setMode(id);

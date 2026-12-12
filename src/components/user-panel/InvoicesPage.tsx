@@ -1,5 +1,6 @@
 import { useDisplayCurrency } from "@/contexts/DisplayCurrencyContext";
 import { panelDate } from "@/lib/panel-date";
+import { searchText } from "@/lib/localized-number";
 import MoneyAmount from "./MoneyAmount";
 import BackButton from "./BackButton";
 import React, { useState } from "react";
@@ -14,15 +15,16 @@ import {
   FileBadge,
   ArrowRight,
   X,
+  MessageSquare,
 } from "lucide-react";
 import { usePanelData } from "@/contexts/PanelDataContext";
 import { ColorStat, PanelHeading, usePanelCopy } from "./PanelPrimitives";
 import {
-  InvoiceData,
   invoiceTotals,
-  formatMoney,
+  invoiceServiceNames,
   statusLabels,
   canPayInvoice,
+  renewalQuoteExpired,
 } from "@/lib/billing";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +36,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { InvoiceDocument } from "./InvoiceDocument";
+import { invoiceContactReady } from "@/lib/invoice-buyer";
 import InvoiceActions from "./InvoiceActions";
 import OfficialInvoiceRequest from "./OfficialInvoiceRequest";
 import PaymentOptions from "./PaymentOptions";
@@ -41,10 +44,14 @@ import type { InvoicePaymentMethod } from "@/data/paymentMethods";
 import { downloadCsv } from "@/lib/report-export";
 export default function InvoicesPage({
   onBack,
+  onProfile,
+  onBillingTicket,
   initialInvoiceId,
   initialMode = "view",
 }: {
   onBack?: () => void;
+  onProfile?: () => void;
+  onBillingTicket?: (invoiceId: string) => void;
   initialInvoiceId?: string;
   initialMode?: "view" | "pay";
 }) {
@@ -60,14 +67,26 @@ export default function InvoicesPage({
     [formal, setFormal] = useState<string | null>(null),
     [method, setMethod] = useState<InvoicePaymentMethod>("card"),
     [message, setMessage] = useState("");
+  const [cryptoEnabled,setCryptoEnabled]=useState(false);
+  const [paying, setPaying] = useState(false);
+  const inFlight = React.useRef(false);
+  const cryptoRequest = React.useRef<{ invoiceId: string; key: string } | null>(null);
+  const api=React.useRef(action);
+  api.current=action;
+  React.useEffect(()=>{
+    setCryptoEnabled(false);
+    setMethod("card");
+    if(!selectedId || mode!=="pay")return;
+    let active=true;
+    void api.current("wallet-funding-options-v1",{}).then(value=>{if(active)setCryptoEnabled(value.cryptoEnabled===true);}).catch(()=>{if(active)setCryptoEnabled(false);});
+    return ()=>{active=false;};
+  },[selectedId,mode]);
   const invoices = data.invoices;
   const selected = invoices.find((i) => i.id === selectedId);
   const rows = invoices.filter(
     (i) =>
       (filter === "all" || i.status === filter) &&
-      (i.id + " " + i.items.map((x) => x.name).join(" "))
-        .toLowerCase()
-        .includes(query.toLowerCase()),
+      searchText(i.id + " " + invoiceServiceNames(i)).includes(searchText(query)),
   );
   const amount = (status: string) =>
     invoices
@@ -81,8 +100,22 @@ export default function InvoicesPage({
         0,
       );
   async function pay() {
-    if (!selected || !canPayInvoice(selected.status)) return;
+    if (inFlight.current || !selected || !canPayInvoice(selected.status) ||
+        renewalQuoteExpired(selected) || (method === "crypto" && !cryptoEnabled)) return;
+    inFlight.current = true;
+    setPaying(true);
+    setMessage("");
     try {
+      if(method==="crypto"){
+        if (cryptoRequest.current?.invoiceId !== selected.id)
+          cryptoRequest.current = { invoiceId: selected.id, key: crypto.randomUUID() };
+        const intent=await action("tron-intent-open-v1",{invoiceId:selected.id,requestKey:cryptoRequest.current.key});
+        if (!intent.id) throw Error(s("شناسه پرداخت دریافت نشد.", "Missing payment reference."));
+        const target=new URL(location.href);
+        target.searchParams.delete("service");
+        target.searchParams.set("tab","wallet-topup");target.searchParams.set("funding",intent.id);
+        location.assign(target.href);return;
+      }
       const r = await action("invoice-pay", { invoiceId: selected.id, method });
       setMessage(
         r.preview
@@ -101,16 +134,16 @@ export default function InvoicesPage({
       }
     } catch (e) {
       setMessage((e as Error).message);
+    } finally {
+      inFlight.current = false;
+      setPaying(false);
     }
   }
-  const decorate = (i: InvoiceData): InvoiceData => ({
-    ...i,
-    customer:
-      data.profile.kind === "company"
-        ? data.profile.company
-        : data.profile.name,
-    buyer: i.buyer || data.profile,
-  });
+  function closePreview() {
+    setSelectedId(null);
+    setMessage("");
+    if (initialInvoiceId) onBack?.();
+  }
   return (
     <div className="space-y-6">
       <PanelHeading
@@ -131,9 +164,13 @@ export default function InvoicesPage({
               onClick={() =>
                 downloadCsv(
                   "invoices.csv",
-                  [s("شناسه", "ID"), s("وضعیت", "Status"), s("تومان", "Toman")],
+                  [s("شناسه", "ID"), s("سرویس", "Service"), s("تاریخ صدور", "Issued"),
+                   s("سررسید", "Due"), s("وضعیت", "Status"), s("تومان", "Toman")],
                   rows.map((i) => [
                     n(i.id),
+                    n(invoiceServiceNames(i)),
+                    panelDate(i.issueDate, fa),
+                    panelDate(i.dueDate, fa),
                     statusLabels[i.status][fa ? 0 : 1],
                     n(
                       i.currency === "IRR"
@@ -187,6 +224,7 @@ export default function InvoicesPage({
         <div className="p-4 flex flex-wrap gap-3 border-b">
           <Input
             className="flex-1 min-w-40"
+            aria-label={s("جستجوی فاکتور", "Search invoices")}
             placeholder={s(
               "جستجوی شماره یا شرح فاکتور…",
               "Search invoice number or service…",
@@ -227,13 +265,14 @@ export default function InvoicesPage({
                 >
                   <Receipt size={20} />
                 </span>
-                <div>
-                  <strong className="text-sm">{n(i.id)}</strong>
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                  <strong className="text-sm"><bdi>{n(invoiceServiceNames(i))}</bdi></strong>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {n(i.items[0]?.name || "")}
+                    <bdi dir="ltr">{n(i.id)}</bdi>
                   </p>
-                  <span className="text-xs text-muted-foreground">
-                    {panelDate(i.dueDate, fa)}
+                  <span className="text-xs text-muted-foreground flex flex-wrap gap-x-3">
+                    <span>{s("صدور", "Issued")} <bdi>{panelDate(i.issueDate, fa)}</bdi></span>
+                    <span>{s("سررسید", "Due")} <bdi>{panelDate(i.dueDate, fa)}</bdi></span>
                   </span>
                 </div>
               </div>
@@ -246,7 +285,10 @@ export default function InvoicesPage({
                     />
                   }
                 </strong>
-                <p className="text-xs mt-2 text-muted-foreground">
+                <p className={"text-xs mt-2 " + (i.status === "Paid" ? "text-emerald-700 dark:text-emerald-300"
+                  : i.status === "Cancelled" ? "text-muted-foreground"
+                  : i.status === "Overdue" ? "text-rose-700 dark:text-rose-300"
+                  : "text-amber-800 dark:text-amber-300")}>
                   {statusLabels[i.status][fa ? 0 : 1]}
                 </p>
               </div>
@@ -264,8 +306,8 @@ export default function InvoicesPage({
                   <Eye size={15} />
                   {s("نمایش", "View")}
                 </Button>
-                <InvoiceActions invoice={decorate(i)} compact />
-                {canPayInvoice(i.status) && (
+                <InvoiceActions invoice={i} compact />
+                {canPayInvoice(i.status) && !renewalQuoteExpired(i) && (
                   <Button
                     size="sm"
                     onClick={() => {
@@ -283,7 +325,8 @@ export default function InvoicesPage({
                   onClick={() => setFormal(i.id)}
                 >
                   <FileBadge size={15} />
-                  {s("رسمی", "Official")}
+                  {i.officialStatus === "issued" ? s("فاکتور رسمی", "Official invoice")
+                    : i.officialStatus === "draft" ? s("پیش‌نویس رسمی", "Official draft") : s("رسمی", "Official")}
                 </Button>
               </div>
             </article>
@@ -298,10 +341,7 @@ export default function InvoicesPage({
       <Dialog
         open={!!selectedId}
         onOpenChange={(v) => {
-          if (!v) {
-            setSelectedId(null);
-            setMessage("");
-          }
+          if (!v) closePreview();
         }}
       >
         <DialogContent className="max-w-4xl max-h-[92dvh] overflow-y-auto">
@@ -316,22 +356,46 @@ export default function InvoicesPage({
           </DialogHeader>
           {selected ? (
             <>
-              <InvoiceDocument invoice={decorate(selected)} />
+              {!invoiceContactReady(selected.buyer) && (
+                <p className="text-sm text-muted-foreground">
+                  {s("مشخصات این سند در زمان صدور ثبت شده است. برای تکمیل مشخصات فاکتورهای بعدی به تنظیمات حساب بروید.",
+                     "This document keeps its original buyer details. Complete Account Settings for future invoices.")}
+                  {onProfile && <Button variant="link" type="button" onClick={onProfile}>{s("تنظیمات حساب", "Account settings")}</Button>}
+                </p>
+              )}
+              {selected.renewal && (
+                <p className="text-sm text-muted-foreground">
+                  {s("شناسه سرویس مرتبط:", "Related service ID:")}{" "}
+                  <bdi dir="ltr">{n(selected.renewal.serviceId)}</bdi>
+                </p>
+              )}
+              <InvoiceDocument invoice={selected} />
+              {canPayInvoice(selected.status) && renewalQuoteExpired(selected) && (
+                <p className="text-sm text-muted-foreground">
+                  {s("اعتبار مبلغ تمدید تمام شده است. از صفحهٔ سرویس دوباره درخواست تمدید بدهید.",
+                    "The renewal quote has expired. Request a new quote from the service page.")}
+                </p>
+              )}
               <div className="flex flex-wrap justify-between gap-3">
-                <InvoiceActions invoice={decorate(selected)} />
-                <Button variant="outline" onClick={() => setSelectedId(null)}>
+                <InvoiceActions invoice={selected} />
+                {onBillingTicket && <Button type="button" variant="outline" onClick={() => onBillingTicket(selected.id)}>
+                  <MessageSquare size={16} />{s("ثبت تیکت به امور مالی", "Open a billing ticket")}
+                </Button>}
+                <Button variant="outline" onClick={closePreview}>
                   <X size={16} />
                   {s("بستن نمایش فاکتور", "Close invoice preview")}
                 </Button>
               </div>
-              {mode === "pay" && canPayInvoice(selected.status) && (
+              {mode === "pay" && canPayInvoice(selected.status) && !renewalQuoteExpired(selected) && (
                 <div className="rounded-xl border p-4 space-y-4">
-                  <PaymentOptions
+                  <fieldset disabled={paying} className="min-w-0">
+                  <PaymentOptions cryptoEnabled={cryptoEnabled}
                     includeWallet
                     value={method}
                     onChange={setMethod}
                   />
-                  <Button onClick={pay}>
+                  </fieldset>
+                  <Button disabled={paying || (method === "crypto" && !cryptoEnabled)} onClick={pay}>
                     {s("ادامه پرداخت", "Continue payment")}
                   </Button>
                   <p role="status">{message}</p>
@@ -349,6 +413,7 @@ export default function InvoicesPage({
           invoiceId={formal}
           open
           onClose={() => setFormal(null)}
+          onProfile={onProfile}
         />
       )}
     </div>

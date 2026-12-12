@@ -1,3 +1,4 @@
+import LicenceCatalog from "./LicenceCatalog";
 import BackButton from "./BackButton";
 import React from "react";
 import PanelNotifications from "./PanelNotifications";
@@ -20,9 +21,11 @@ const loadTicketsPage = () => import("./TicketsPage");
 const TicketsPage = React.lazy(loadTicketsPage);
 const loadWalletPage = () => import("./WalletPage");
 const WalletPage = React.lazy(loadWalletPage);
+const FinanceBankQueue = React.lazy(() => import("./FinanceBankQueue"));
 
 const loadDownloadsPage = () => import("./DownloadsPage");
 const DownloadsPage = React.lazy(loadDownloadsPage);
+const LoyaltyPanel = React.lazy(() => import("./LoyaltyPanel"));
 const loadProfileSettingsPage = () => import("./ProfileSettingsPage");
 const ProfileSettingsPage = React.lazy(loadProfileSettingsPage);
 const loadNotificationDetails = () => import("./NotificationDetails");
@@ -198,6 +201,7 @@ const PanelContent: React.FC<PanelContentProps> = ({
   if (["order-modules", "order-panels"].includes(activeTab))
     return <LegacyLocale>{<AddonCatalogPage />}</LegacyLocale>;
   switch (activeTab) {
+    case "order-licenses": return <LicenceCatalog/>;
     case "order-services":
       return (
         <ServiceOrderSection
@@ -282,6 +286,7 @@ const PanelContent: React.FC<PanelContentProps> = ({
         <LegacyLocale>
           {
             <ProformaInvoicePage
+              onProfile={() => navigationHandlers.handleSidebarClick("profile")}
               onBack={() => navigationHandlers.handleSidebarClick("cart")}
             />
           }
@@ -307,8 +312,6 @@ const PanelContent: React.FC<PanelContentProps> = ({
     case "order-vps-linux":
     case "order-vps-windows":
     case "order-vps-ubuntu-desktop":
-    case "order-vps-linux-ir":
-    case "order-vps-windows-ir":
     case "order-vps-mikrotik":
     case "order-vps-multilocation":
     case "order-vps-storage":
@@ -356,6 +359,8 @@ const PanelContent: React.FC<PanelContentProps> = ({
           }
         </LegacyLocale>
       );
+    case "loyalty":
+      return <LoyaltyPanel />;
     case "profile":
       return <LegacyLocale>{<ProfileSettingsPage />}</LegacyLocale>;
     case "server-management":
@@ -487,6 +492,7 @@ const PanelContent: React.FC<PanelContentProps> = ({
     case "hosting-management":
       return selectedService ? (
         <HostingManagementPanel
+            onInvoice={navigationHandlers.handleViewInvoice}
           serviceId={selectedService}
           onBack={() => navigationHandlers.handleSidebarClick("hosting")}
           onRenew={() => handleRenewService("hosting", selectedService)}
@@ -502,27 +508,41 @@ const PanelContent: React.FC<PanelContentProps> = ({
           }
         />
       ) : null;
+    case "commission-transfer-ticket":
+      return selectedService ? (
+        <CreateTicketForm key={selectedService} commissionTransferId={selectedService}
+          onSubmit={handleViewTicket} onViewTicket={handleViewTicket}
+          onCancel={() => navigateToServiceOrderPage("/tickets")} />
+      ) : null;
     case "tickets":
       return isNewTicket ? (
         <CreateTicketForm
-          onSubmit={() => navigateToServiceOrderPage("/tickets")}
+          referenceTicketId={selectedTicket}
+          invoiceId={selectedService}
+          onSubmit={handleViewTicket}
+          onViewTicket={handleViewTicket}
           onCancel={() => navigateToServiceOrderPage("/tickets")}
         />
       ) : (
         <TicketsPage
           onViewTicket={handleViewTicket}
-          onCreateNewTicket={handleCreateNewTicket}
+          onCreateNewTicket={() => handleCreateNewTicket()}
         />
       );
     case "ticket-details":
       return selectedTicket ? (
         <TicketDetail
+          key={selectedTicket}
           ticketId={selectedTicket}
+          onFollowUp={() => handleCreateNewTicket(selectedTicket)}
+          onReference={handleViewTicket}
           onBack={() => navigateToServiceOrderPage("/tickets")}
         />
-      ) : null;
+      ) : <TicketsPage onViewTicket={handleViewTicket} onCreateNewTicket={() => handleCreateNewTicket()} />;
     case "whmcs-invoices":
-      return <LegacyLocale>{<InvoicesPage />}</LegacyLocale>;
+      return <LegacyLocale>{<InvoicesPage onBillingTicket={navigationHandlers.handleInvoiceTicket} onProfile={() => navigationHandlers.handleSidebarClick("profile")} />}</LegacyLocale>;
+    case "finance-bank":
+      return <FinanceBankQueue onBack={() => navigationHandlers.handleSidebarClick("wallet")} onViewTicket={handleViewTicket}/>;
     case "wallet":
       return (
         <LegacyLocale>
@@ -535,6 +555,7 @@ const PanelContent: React.FC<PanelContentProps> = ({
           {
             <AffiliateCenter
               onWallet={() => navigationHandlers.handleSidebarClick("wallet")}
+              onNavigate={navigateToServiceOrderPage}
             />
           }
         </LegacyLocale>
@@ -568,6 +589,8 @@ const PanelContent: React.FC<PanelContentProps> = ({
         <LegacyLocale key={`${activeTab}-${selectedService}`}>
           {
             <InvoicesPage
+              onBillingTicket={navigationHandlers.handleInvoiceTicket}
+              onProfile={() => navigationHandlers.handleSidebarClick("profile")}
               key={`${activeTab}-${selectedService}`}
               initialInvoiceId={selectedService ?? undefined}
               initialMode={activeTab === "invoice-payment" ? "pay" : "view"}
@@ -581,6 +604,8 @@ const PanelContent: React.FC<PanelContentProps> = ({
         <LegacyLocale>
           {
             <InvoicesPage
+              onBillingTicket={navigationHandlers.handleInvoiceTicket}
+              onProfile={() => navigationHandlers.handleSidebarClick("profile")}
               onBack={() =>
                 navigationHandlers.navigateToServiceOrderPage("/wallet")
               }

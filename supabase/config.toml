@@ -24,3 +24,21 @@ verify_jwt = false # Public recovery is rate-limited; all other actions require 
 verify_jwt = false
 [functions.shop-account]
 verify_jwt = false # auth.getUser and shared native/email MFA guards run before all actions.
+
+[functions.billing-provider]
+verify_jwt = false
+
+[functions.domain-renewal-worker]
+verify_jwt = false # The worker verifies a dedicated scheduler credential.
+
+[functions.infrastructure-worker]
+verify_jwt = false # Verifies a separate scheduler credential before claiming work.
+
+[functions.bank-reconciliation]
+verify_jwt = false # Validates a dedicated timestamped bank reconciliation signature.
+
+[functions.tron-observer]
+verify_jwt = false # Authenticates the independent read-only node scheduler.
+
+[functions.faucetpay-callback]
+verify_jwt = false # Public merchant IPN. Independent token verification precedes accounting.

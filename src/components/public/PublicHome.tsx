@@ -1,5 +1,6 @@
 import { locationHref } from "@/lib/public-location";
 import CountryFlag from "./CountryFlag";
+import ServiceIllustration from "./ServiceIllustration";
 import { WorkloadShowcase } from "./PublicExperience";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -279,7 +280,7 @@ export function PublicPlanCards({
             ) +
             " " +
             s("ترافیک", "transfer"),
-          href: "/vps-plans?profile=order-vps-linux-ir",
+          href: "/vps-plans?profile=order-vps-linux",
         }));
   return (
     <div className="nv-plan-grid">
@@ -293,7 +294,10 @@ export function PublicPlanCards({
               {s("برای شروع رشد", "Room to grow")}
             </span>
           )}
-          <h3>{n(p.name)}</h3>
+          <div className="nv-plan-identity">
+            <h3>{n(p.name)}</h3>
+            <ServiceIllustration kind={kind} className="nv-plan-art" />
+          </div>
           <p className="nv-plan-kind">
             {kind === "hosting"
               ? s("هاست لینوکس ایران", "Iran Linux hosting")

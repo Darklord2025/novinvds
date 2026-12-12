@@ -29,7 +29,7 @@ import {
   type PublicFamily,
   type PublicVariant,
 } from "@/data/publicCatalog";
-import { serviceAddons, addonCategories } from "@/data/serviceAddons";
+import { licenceListing, licenceOnly, serviceAddons, addonCategories } from "@/data/serviceAddons";
 import { useSiteCopy } from "./site-copy";
 import { FaqList, PublicPlanCards } from "./PublicHome";
 
@@ -231,12 +231,12 @@ export function AddonProducts({
             </span>
             <h3>{names[a.id] ? s(...names[a.id]) : a.name}</h3>
             <p>
-              {s(
+              {licenceOnly(a.id) ? s(licenceListing(a.id)!.description.fa,licenceListing(a.id)!.description.en) : s(
                 "انتخاب برای سرویس سازگار؛ نوع لایسنس، هزینهٔ نصب و محدودهٔ ارائه پیش از سفارش بررسی می‌شود.",
                 "Choose for a compatible service. Licensing, installation fees and delivery scope are reviewed before ordering.",
               )}
             </p>
-            <div className="nv-price">
+            {licenceOnly(a.id) ? <span className="font-medium">{s("به‌زودی ارائه می‌شود","Coming soon")}</span> : <><div className="nv-price">
               {a.price
                 ? money(a.price)
                 : s("بدون هزینهٔ لایسنس", "No license fee")}
@@ -259,7 +259,7 @@ export function AddonProducts({
             >
               {s("انتخاب سرویس و ادامه", "Choose a service & continue")}
               <DirectionArrow size={14} />
-            </Link>
+            </Link></>}
           </article>
         ))}
       </div>

@@ -12,11 +12,15 @@ import { Monitor } from "lucide-react";
 export default function OperatingSystemPicker({
   value,
   onChange,
+  lockedFamily,
+  allowHypervisor = false,
   panel = "",
   onPanelChange,
 }: {
   value: OsSelection;
   onChange: (s: OsSelection) => void;
+  lockedFamily?: string;
+  allowHypervisor?: boolean;
   panel?: string;
   onPanelChange?: (id: string) => void;
 }) {
@@ -70,8 +74,9 @@ export default function OperatingSystemPicker({
             { id: "windows", label: s("ویندوز", "Windows") },
             { id: "appliance", label: s("تجهیزات شبکه", "Network appliances") },
             { id: "hypervisor", label: s("مجازی‌ساز", "Hypervisors") },
-          ],
+          ].filter(row => (!lockedFamily || row.id === lockedFamily) && (allowHypervisor || row.id !== "hypervisor")),
           (family) => change({ ...emptyOs, family }),
+          Boolean(lockedFamily),
         )}
         {select(
           s("توزیع یا محصول", "Distribution or product"),
@@ -115,7 +120,7 @@ export default function OperatingSystemPicker({
             panel,
             [
               { id: "none", label: s("بدون کنترل‌پنل", "No control panel") },
-              ...panelsFor(value).map((p) => ({
+              ...panelsFor(value).filter(p=>p.license!=="commercial").map((p) => ({
                 id: p.id,
                 label:
                   p.name +

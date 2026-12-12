@@ -29,6 +29,11 @@ export const supportDepartments = [
       "Sign-in, verification and recovery",
     ],
   },
+  {
+    id: "feedback",
+    title: ["بازخورد و پیشنهاد", "Feedback & suggestions"],
+    description: ["کیفیت خدمات و پیشنهادهای بهبود", "Service quality and improvement ideas"],
+  },
 ] as const;
 export type SupportDepartment = (typeof supportDepartments)[number]["id"];
 export const supportResourceCategories = [
@@ -49,19 +54,25 @@ export function supportCategoryForKind(kind?: string) {
     ? kind!
     : "general";
 }
-export function routedDepartment(base: string, kind?: string) {
-  return base === "technical" && kind
-    ? "technical-" + supportCategoryForKind(kind)
+export function routedDepartment(base: string, kind?: string, category?: string) {
+  const team = kind ? supportCategoryForKind(kind) : category;
+  return base === "technical" && team && team !== "general" &&
+      supportResourceCategories.some((item) => item.id === team)
+    ? "technical-" + team
     : base;
 }
 export function baseDepartment(id: string) {
   return id.startsWith("technical-") ? "technical" : id;
 }
+export const commissionTransferTopic = "commission-transfer-followup";
+export const commissionTransferSubject = ["پیگیری انتقال پورسانت به اعتبار حساب", "Commission transfer to account credit"] as const;
+
 export interface TicketContext {
   resourceId?: string;
   resourceKind?: string;
   resourceName?: string;
   issueId?: string;
+  serviceCategory?: string;
 }
 export async function resolveSupportContext(
   department: string,
@@ -86,6 +97,7 @@ export async function resolveSupportContext(
       throw Error("Invalid issue");
     context.issueId = input.issueId;
   }
+  if (input?.serviceCategory) context.serviceCategory = input.serviceCategory;
   return validateSupportContext(department, context);
 }
 export function technicalTeam(kind?: string): readonly string[] {
@@ -218,11 +230,100 @@ export const supportIssues: {
     article: "mfa",
   },
 ];
-export function issuesFor(department: string, kind?: string) {
+const virtual = ["vps"];
+const web = ["hosting"];
+const domains = ["domain"];
+const bareMetal = ["dedicated"];
+const machines = [...virtual,...bareMetal];
+const topic = (id:string, department:SupportDepartment, kinds:string[], fa:string,en:string, tips:[string,string],article="choose-infrastructure") =>
+  ({id,department,kinds,title:[fa,en],tips,article});
+supportIssues.push(
+  topic("network-ip","technical",machines,"شبکه، مسیریابی یا IP","Network, routing or IP",
+    ["زمان مشکل، IP مرتبط و نتیجهٔ یک آزمون اتصال را بنویسید.","Include the time, affected IP and a connectivity test result."]),
+  topic("operating-system","technical",machines,"خطای سیستم‌عامل یا نرم‌افزار","Operating system or software error",
+    ["نسخهٔ سیستم‌عامل، نشانه‌ها و آخرین تغییر را بنویسید.","Include the OS version, symptoms and last change."]),
+  topic("reinstall","technical",machines,"بررسی نصب مجدد یا ISO","Reinstall or ISO review",
+    ["سیستم‌عامل موردنظر و وضعیت نسخهٔ پشتیبان را ذکر کنید. این تیکت دستور پاک‌سازی نیست.","Include the target OS and backup status. The ticket does not authorize deletion."]),
+  topic("server-resources","technical",machines,"مصرف منابع یا درخواست ارتقا","Resource usage or upgrade",
+    ["منبع موردنظر، مصرف فعلی و ظرفیت لازم را مشخص کنید.","Name the resource, current usage and required capacity."]),
+  topic("console","technical",virtual,"مشکل کنسول سرور","Server console issue",
+    ["زمان و متن خطای کنسول را بنویسید؛ رمز سرور را درج نکنید.","Include the time and console error without the server password."]),
+  topic("server-backup","technical",machines,"بررسی نسخهٔ پشتیبان سرور","Server backup review",
+    ["تاریخ نسخه و موارد لازم برای بررسی را مشخص کنید.","State the backup date and what you need reviewed."]),
+  topic("firewall","technical",machines,"فایروال یا بسته بودن پورت","Firewall or blocked port",
+    ["پورت و پروتکل، جهت اتصال و نتیجهٔ آزمون را بنویسید.","Include port, protocol, direction and the test result."]),
+  topic("traffic","technical",machines,"ترافیک یا پهنای باند","Traffic or bandwidth",
+    ["بازهٔ زمانی و اختلاف یا افت مشاهده‌شده را شرح دهید.","Describe the time window and any discrepancy or drop."]),
+  topic("mikrotik","technical",virtual,"مشکل RouterOS یا MikroTik","RouterOS or MikroTik issue",
+    ["نسخه، بخش دچار مشکل و خروجی بدون اطلاعات محرمانه را بنویسید.","Include version, affected feature and sanitized output."]),
+  topic("mail","technical",web,"ارسال یا دریافت ایمیل","Email delivery",
+    ["دامنه، زمان و متن خطای برگشتی را بدون محتوای خصوصی ایمیل بنویسید.","Include domain, time and bounce error without private email content."]),
+  topic("hosting-ssl","technical",web,"گواهی SSL یا HTTPS","SSL certificate or HTTPS",
+    ["دامنه و خطای مرورگر یا صدور گواهی را درج کنید.","Include the domain and browser or certificate issuance error."]),
+  topic("database","technical",web,"دیتابیس یا اتصال پایگاه‌داده","Database connectivity",
+    ["نوع دیتابیس و متن خطای بدون نام کاربری و رمز را بنویسید.","State the database type and sanitized error; omit credentials."]),
+  topic("hosting-backup","technical",web,"نسخهٔ پشتیبان هاست","Hosting backup",
+    ["بازهٔ زمانی و فایل یا بخش نیازمند بررسی را مشخص کنید.","State the time window and data that need review."]),
+  topic("hosting-panel","technical",web,"مشکل کنترل‌پنل هاست","Hosting control panel issue",
+    ["بخش دچار مشکل، زمان و متن خطا را درج کنید.","Include the affected area, time and error."]),
+  topic("wordpress","technical",web,"خطا یا تنظیمات وردپرس","WordPress error or configuration",
+    ["نسخهٔ وردپرس، نشانی صفحه و تغییر اخیر را مشخص کنید.","Include WordPress version, page and recent changes."]),
+  topic("hosting-migration","technical",web,"انتقال یا جابه‌جایی سایت","Website migration",
+    ["مبدأ، مقصد، اندازهٔ داده و زمان پیشنهادی را مشخص کنید؛ اطلاعات ورود را نفرستید.","State source, destination, data size and preferred timing. Omit credentials."]),
+  topic("hosting-performance","technical",web,"کندی یا محدودیت منابع هاست","Hosting performance or resource limit",
+    ["زمان کندی، صفحهٔ نمونه و تغییر مصرف را بنویسید.","Include the time, an example page and any usage change."]),
+  topic("hosting-upgrade","technical",web,"ارتقای پلن هاست","Hosting plan upgrade",
+    ["پلن فعلی، ظرفیت موردنیاز و علت ارتقا را ذکر کنید.","Include current plan, desired capacity and the reason for upgrading."]),
+  topic("hosting-domain","technical",web,"افزودن یا اتصال دامنه به هاست","Connect a domain to hosting",
+    ["دامنه، نوع اتصال و خطای قابل مشاهده را ذکر کنید.","Include the domain, connection type and visible error."]),
+  topic("domain-register","technical",domains,"ثبت دامنه","Domain registration",
+    ["نام کامل دامنه و مرحله‌ای که ثبت متوقف شده را ذکر کنید.","Include the full domain and the step where registration stopped."],"renewal"),
+  topic("domain-transfer","technical",domains,"انتقال دامنه","Domain transfer",
+    ["نام دامنه، جهت انتقال و وضعیت فعلی را بنویسید. کد انتقال را داخل پیام نگذارید.","Include domain, transfer direction and current status. Do not include the transfer code."],"renewal"),
+  topic("domain-renewal","technical",domains,"تمدید یا بازیابی دامنه","Domain renewal or restoration",
+    ["نام دامنه، وضعیت انقضا و شمارهٔ فاکتور در صورت وجود را بنویسید.","Include domain, expiry status and invoice number if available."],"renewal"),
+  topic("domain-whois","technical",domains,"وضعیت WHOIS یا اطلاعات تماس","WHOIS or contact status",
+    ["نام دامنه و مورد نیاز به بررسی را بنویسید؛ اطلاعات شخصی غیرضروری ارسال نکنید.","Include the domain and issue. Avoid unnecessary personal information."],"renewal"),
+  topic("domain-lock","technical",domains,"قفل دامنه","Domain lock",
+    ["نام دامنه و عملیاتی را که به دلیل قفل متوقف شده مشخص کنید.","Include the domain and the operation blocked by its lock."],"renewal"),
+  topic("domain-ownership","technical",domains,"تأیید مالکیت دامنه","Domain ownership verification",
+    ["نام دامنه و مرحلهٔ تأیید را بنویسید؛ کد یا مدارک را در پیام عمومی قرار ندهید.","Include domain and verification step; do not paste codes or documents."],"renewal"),
+  topic("hardware","technical",bareMetal,"خطای سخت‌افزار","Hardware failure",
+    ["شناسهٔ سرور، قطعهٔ درگیر و زمان خطا را ذکر کنید.","Include the server ID, affected component and time."]),
+  topic("dedicated-ip","technical",bareMetal,"درخواست IP یا Subnet","Request an IP or subnet",
+    ["تعداد IP، کاربرد و بازهٔ موردنیاز را بنویسید.","Include the address count, intended use and required term."]),
+  topic("raid-storage","technical",bareMetal,"RAID، دیسک یا Storage","RAID, disk or storage",
+    ["شناسهٔ سرور، وضعیت آرایه و رخداد مشاهده‌شده را ذکر کنید.","Include the server ID, array status and observed event."]),
+  topic("management-access","technical",bareMetal,"دسترسی مدیریتی یا iLO","Management access or iLO",
+    ["شناسهٔ سرویس و متن خطا را بنویسید؛ نام کاربری و رمز را نفرستید.","Include the service ID and error. Do not send credentials."]),
+  topic("invoice-review","billing",[],"بررسی صورتحساب","Invoice review",
+    ["شمارهٔ فاکتور و مورد موردنیاز برای بررسی را مشخص کنید.","Include the invoice number and what needs review."],"invoice"),
+  topic("billing-mismatch","billing",[],"مغایرت مالی یا مبلغ نادرست","Billing discrepancy",
+    ["شمارهٔ سند، مبلغ موردانتظار و اختلاف مشاهده‌شده را بنویسید.","Include the invoice, expected amount and discrepancy."],"invoice"),
+  topic("billing-renewal","billing",[],"بررسی پرداخت تمدید","Renewal payment review",
+    ["شناسهٔ سرویس، شمارهٔ پیش‌فاکتور و وضعیت پرداخت را مشخص کنید.","Include the service ID, proforma and payment status."],"renewal"),
+  topic("billing-wallet","billing",[],"بررسی کیف پول","Wallet review",
+    ["نوع تراکنش، مبلغ و زمان را بنویسید. رمز و اطلاعات کامل حساب بانکی را نفرستید.","Include transaction type, amount and time, without banking credentials."],"wallet"),
+  topic("commission-withdrawal-followup","billing",[],"پیگیری برداشت پورسانت","Commission withdrawal follow-up",
+    ["شمارهٔ درخواست برداشت و شرح مشکل را بنویسید.","Include the withdrawal request number and a description."],"wallet"),
+  topic(commissionTransferTopic,"billing",[],...commissionTransferSubject,
+    ["انتقال مربوط به درخواست را با شمارهٔ پیگیری انتخاب کنید.","Select the transfer using its tracking number."],"wallet"),
+  topic("billing-refund","billing",[],"درخواست بررسی بازگشت وجه","Refund review",
+    ["شمارهٔ فاکتور، دلیل درخواست و مرجع پرداخت در صورت وجود را بنویسید.","Include the invoice, reason and payment reference if available."],"invoice"),
+  topic("availability","sales",[],"موجودی، موقعیت یا هزینهٔ سفارش","Availability, location or order quote",
+    ["نوع سرویس، منطقه و منابع موردنیاز را مشخص کنید.","Include service type, region and required capacity."]),
+  topic("identity","security",[],"تغییر هویت یا بازیابی حساب","Identity change or account recovery",
+    ["مرحلهٔ متوقف‌شده را توضیح دهید و مدارک را فقط از مسیر امن درخواست‌شده ارسال کنید.","Describe the step that failed and use the requested secure channel for documents."],"mfa"),
+  topic("service-feedback","feedback",[],"بازخورد دربارهٔ خدمات","Service feedback",
+    ["شرح تجربه، زمان و پیشنهاد مشخص خود را بنویسید.","Describe the experience, date and specific improvement."]),
+);
+
+export function issuesFor(department: string, kind?: string, category?: string) {
+  const team = kind ? supportCategoryForKind(kind) : category;
   return supportIssues.filter(
     (v) =>
       v.department === baseDepartment(department) &&
-      (!v.kinds.length || v.kinds.includes(kind || "")),
+      (!v.kinds.length || v.kinds.includes(kind || "") || v.kinds.includes(team || "")),
   );
 }
 export function validateSupportContext(
@@ -231,15 +332,19 @@ export function validateSupportContext(
 ) {
   if (!supportDepartments.some((v) => v.id === baseDepartment(department)))
     throw Error("Invalid support department");
+  if (context.serviceCategory &&
+    (!supportResourceCategories.some((v) => v.id === context.serviceCategory) ||
+      (context.resourceKind && supportCategoryForKind(context.resourceKind) !== context.serviceCategory)))
+    throw Error("Invalid support category");
   if (
     department.startsWith("technical-") &&
-    department !== routedDepartment("technical", context.resourceKind)
+    department !== routedDepartment("technical", context.resourceKind, context.serviceCategory)
   )
     throw Error("Support team does not match the owned service");
   if (
     context.issueId &&
     context.issueId !== "other" &&
-    !issuesFor(department, context.resourceKind).some(
+    !issuesFor(department, context.resourceKind, context.serviceCategory).some(
       (v) => v.id === context.issueId,
     )
   )

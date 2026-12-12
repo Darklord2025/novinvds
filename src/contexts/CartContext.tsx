@@ -1,3 +1,4 @@
+import {notice} from "@/components/ui/panel-notice";
 import { useLanguage } from "./LanguageContext";
 import React, {
   createContext,
@@ -6,7 +7,9 @@ import React, {
   useCallback,
   ReactNode,
 } from "react";
-import { toast } from "@/components/ui/use-toast";
+import { Link } from "react-router-dom";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 export type CartItem = {
   id: string;
@@ -19,7 +22,21 @@ export type CartItem = {
   meta?: Record<string, any>;
 };
 
+type CartInput = Omit<CartItem,"quantity"> & {quantity?:number};
+const cartStorage = () => location.pathname.startsWith("/__review/") ? "novin.review.cart.v1" : "novin.cart.v1";
+function validLine(item:CartInput) {
+  return item && typeof item.id==="string" && item.id && typeof item.name==="string" && item.name.trim()
+    && Number.isSafeInteger(item.price) && item.price>=0 && Number.isSafeInteger(item.quantity??1)
+    && (item.quantity??1)>0 && ["vps","hosting","dedicated","domain","addon"].includes(item.type);
+}
+function restoreCart():CartItem[] {
+  try {
+    const rows=JSON.parse(sessionStorage.getItem(cartStorage())||"[]");
+    return Array.isArray(rows) ? rows.filter(row=>validLine(row)&&row.quantity>0) : [];
+  } catch {return []}
+}
 interface CartContextValue {
+  addItems: (items:CartInput[])=>void;
   items: CartItem[];
   reward: { code: string; percent: number; capToman: number } | null;
   setReward: (
@@ -39,42 +56,66 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
   const { language } = useLanguage();
-  const [items, setItems] = useState<CartItem[]>([]);
+  const [addedName, setAddedName] = useState("");
+  const pending = React.useRef(false);
+  function dismiss() {
+    pending.current = false;
+    setAddedName("");
+  }
+  const [items, setItems] = useState<CartItem[]>(restoreCart);
+  React.useEffect(()=>{
+    try {
+      if(items.length) sessionStorage.setItem(cartStorage(),JSON.stringify(items));
+      else sessionStorage.removeItem(cartStorage());
+    } catch { /* Continue with the in-memory cart when browser storage is blocked. */ }
+  },[items]);
   const [reward, setReward] = useState<{
     code: string;
     percent: number;
     capToman: number;
   } | null>(null);
 
-  const addItem = useCallback(
-    (item: Omit<CartItem, "quantity"> & { quantity?: number }) => {
-      setItems((prev) => {
-        const existing = prev.find((p) => p.id === item.id);
+  const addItems = useCallback((entries: CartInput[]) => {
+      if (pending.current) return;
+      if (!entries.length || !entries.every(validLine)) {notice("cart-error","error",language==="fa",language==="fa"?"افزودن به سبد خرید ممکن نشد":"Unable to add to cart");return;}
+      pending.current = true;
+      setItems(current => entries.reduce<CartItem[]>((prev,item) => {
+        const hostname = item.meta?.serverIdentity?.hostname;
+        if (typeof hostname === "string") {
+          const id = item.id + "-host-" + hostname;
+          return [
+            ...prev.filter((row) => row.meta?.serverIdentity?.hostname !== hostname),
+            { ...item, id, quantity: 1 },
+          ];
+        }
+        const existing = prev.find(p => (p.id === item.id || p.id.startsWith(item.id + "~")) &&
+          p.price === item.price && p.period === item.period &&
+          JSON.stringify(p.specs) === JSON.stringify(item.specs) && JSON.stringify(p.meta) === JSON.stringify(item.meta));
         if (existing) {
           return prev.map((p) =>
-            p.id === item.id
+            p.id === existing.id
               ? { ...p, quantity: p.quantity + (item.quantity || 1) }
               : p,
           );
         }
-        return [...prev, { ...item, quantity: item.quantity || 1 }];
-      });
-      toast({
-        title: language === "fa" ? "به سبد خرید اضافه شد" : "Added to cart",
-        description: item.name,
-      });
-    },
-    [language],
-  );
+        const id = prev.some(p => p.id === item.id) ? item.id + "~" + crypto.randomUUID() : item.id;
+        return [...prev, { ...item, id, quantity: item.quantity || 1 }];
+      },current));
+      setAddedName(entries.map(item=>item.name).join(" · "));
+    },[language]);
+  const addItem=useCallback((item:CartInput)=>addItems([item]),[addItems]);
 
   const removeItem = useCallback((id: string) => {
     setItems((prev) => prev.filter((p) => p.id !== id));
-  }, []);
+    notice("cart-removed","info",language==="fa",language==="fa"?"کالا از سبد حذف شد":"Item removed");
+  }, [language]);
 
   const updateQuantity = useCallback((id: string, delta: number) => {
     setItems((prev) =>
       prev.map((p) =>
-        p.id === id ? { ...p, quantity: Math.max(1, p.quantity + delta) } : p,
+        p.id === id && !p.meta?.serverIdentity
+          ? { ...p, quantity: Math.max(1, p.quantity + delta) }
+          : p,
       ),
     );
   }, []);
@@ -83,6 +124,31 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
     setItems([]);
     setReward(null);
   }, []);
+
+  React.useEffect(() => {
+    if (location.pathname.startsWith("/__review/")) return;
+    let disposed = false;
+    let unsubscribe: (()=>void) | undefined;
+    const ownerKey = cartStorage()+".owner";
+    void import("@/integrations/supabase/client").then(({supabase})=>{
+      if(disposed) return;
+      const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+        const id=session?.user.id;
+        try {
+          const prior=sessionStorage.getItem(ownerKey);
+          if(event==="SIGNED_OUT" || (prior && prior!==id)) {
+            clear();
+            dismiss();
+            sessionStorage.removeItem(cartStorage());
+          }
+          if(id) sessionStorage.setItem(ownerKey,id);
+          else sessionStorage.removeItem(ownerKey);
+        } catch { if(event==="SIGNED_OUT") clear(); }
+      });
+      unsubscribe=()=>subscription.unsubscribe();
+    }).catch(()=>{ /* Anonymous shopping remains available offline. */ });
+    return ()=>{disposed=true;unsubscribe?.()};
+  },[clear]);
 
   const total = items.reduce((s, i) => s + i.price * i.quantity, 0);
   const count = items.reduce((s, i) => s + i.quantity, 0);
@@ -93,7 +159,7 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
         reward,
         setReward,
         items,
-        addItem,
+        addItem, addItems,
         removeItem,
         updateQuantity,
         clear,
@@ -102,6 +168,21 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
       }}
     >
       {children}
+      {addedName && <Dialog open onOpenChange={open => { if (!open) dismiss(); }}>
+        <DialogContent className="w-[calc(100%-2rem)] max-h-[85dvh] overflow-y-auto rounded-2xl [&>button]:right-auto [&>button]:end-4" dir={language === "fa" ? "rtl" : "ltr"}>
+          <DialogTitle className="pe-8 leading-7">{language === "fa" ? "سرویس به سبد خرید اضافه شد." : "Service added to your cart."}</DialogTitle>
+          <DialogDescription>{language==="fa"?"سرویس انتخابی شما با موفقیت به سبد خرید اضافه شد.":"Your selection was added to the cart."}</DialogDescription>
+          <p className="break-words text-sm" dir="auto">{language==="fa"?addedName.replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[Number(d)]):addedName}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild>
+              <Link to={window.location.pathname.startsWith("/__review/") ? window.location.pathname + "?mode=panel&tab=cart&lang=" + language : "/user-panel?tab=cart"} onClick={dismiss}>
+                {language === "fa" ? "رفتن به سبد خرید" : "View cart"}
+              </Link>
+            </Button>
+            <Button variant="outline" asChild><Link to={window.location.pathname.startsWith("/__review/") ? window.location.pathname+"?mode=panel&tab=order-services&lang="+language : "/user-panel?tab=order-services"} onClick={dismiss}>{language === "fa" ? "ادامه خرید" : "Continue shopping"}</Link></Button>
+          </div>
+        </DialogContent>
+      </Dialog>}
     </CartContext.Provider>
   );
 };

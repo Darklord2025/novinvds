@@ -20,6 +20,12 @@
     "scripts/edge-runtime.d.ts",
     "supabase/functions/_shared/panel.ts",
     "supabase/functions/account-security/index.ts",
-    "supabase/functions/panel-action/index.ts"
+    "supabase/functions/panel-action/index.ts",
+    "supabase/functions/billing-provider/index.ts",
+    "supabase/functions/bank-reconciliation/index.ts",
+    "supabase/functions/infrastructure-worker/index.ts",
+    "supabase/functions/tron-observer/index.ts",
+    "supabase/functions/faucetpay-callback/index.ts",
+    "supabase/functions/domain-renewal-worker/index.ts"
   ]
 }

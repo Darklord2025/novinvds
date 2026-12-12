@@ -15,7 +15,7 @@ import { usePanelData } from "@/contexts/PanelDataContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ColorStat, PanelHeading, usePanelCopy } from "./PanelPrimitives";
-import { downloadCsv } from "@/lib/report-export";
+import { searchText } from "@/lib/localized-number";
 export default function TicketsPage({
   onViewTicket,
   onCreateNewTicket,
@@ -36,7 +36,7 @@ export default function TicketsPage({
   const rows = data.tickets.filter(
     (t) =>
       (filter === "all" || t.status === filter) &&
-      (String(t.number) + " " + t.subject).includes(query),
+      searchText(t.number + " " + t.subject).includes(searchText(query)),
   );
   return (
     <div className="space-y-6">
@@ -137,7 +137,7 @@ export default function TicketsPage({
                 <span className="p-3 h-fit rounded-xl bg-blue-500/10 text-blue-600">
                   <MessageSquare size={20} />
                 </span>
-                <div>
+                <div className="min-w-0 [overflow-wrap:anywhere]">
                   <strong className="block text-sm">
                     {n(t.number)} · {t.subject}
                   </strong>
@@ -153,15 +153,15 @@ export default function TicketsPage({
                   </span>
                 </div>
               </button>
-              <div className="flex gap-2 items-center">
+              <div className="flex flex-wrap gap-2 items-center">
                 <span
                   className={
                     "text-xs px-3 py-1 rounded-full " +
                     (t.status === "closed"
                       ? "bg-muted"
                       : t.status === "answered"
-                        ? "bg-emerald-500/10 text-emerald-600"
-                        : "bg-amber-500/10 text-amber-600")
+                        ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+                        : "bg-amber-500/10 text-amber-800 dark:text-amber-300")
                   }
                 >
                   {labels[t.status]}

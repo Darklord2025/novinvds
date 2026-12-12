@@ -1,4 +1,8 @@
+import AuthActivity from "./AuthActivity";
 import { useEffect, useState } from "react";
+import { getPanelIdleSettings, savePanelIdleSettings, previewIdleWarning } from "@/hooks/usePanelSession";
+import SshKeysSettings from "./SshKeysSettings";
+import { localizedDigits, normalizeDigits } from "@/lib/localized-number";
 import {
   Shield,
   Lock,
@@ -18,16 +22,35 @@ import AuthCaptcha from "@/components/AuthCaptcha";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import AccountActivityPolicy from "./AccountActivityPolicy";
 
 export default function SecurityCenterPage() {
   const { s, fa } = usePanelCopy();
   const { preview, data, savePreferences } = usePanelData();
+  const events:Record<string,string>={
+    "device-operation":s("عملیات دستگاه","Device operation"),"ip-operation":s("عملیات IP","IP operation"),
+    "recovery-operation":s("عملیات بازیابی","Recovery operation"),"dormancy-policy":s("تغییر سیاست حساب راکد","Dormancy policy change"),
+  };
+  const requestEvents=data.requests.filter(request=>events[request.kind] && request.status!=="quoted").slice(0,12);
   const [session, setSession] = useState<{
     expiresAt?: number;
     lastSignIn?: string;
     email?: string;
   } | null>(null);
   const [message, setMessage] = useState("");
+  const [idleMinutes, setIdleMinutes] = useState<number | null>(preview ? 60 : null);
+  const [idleDraft, setIdleDraft] = useState("60");
+  const [idleError, setIdleError] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    getPanelIdleSettings(preview).then((state) => {
+      if (mounted && "minutes" in state) {
+        setIdleMinutes(state.minutes);
+        setIdleDraft(String(state.minutes));
+      }
+    }).catch(() => { if (mounted) setIdleError(true); });
+    return () => { mounted = false; };
+  }, [preview]);
   const [busy, setBusy] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [captchaToken, setCaptchaToken] = useState("");
@@ -174,6 +197,7 @@ export default function SecurityCenterPage() {
           <TabsTrigger value="sessions">
             {s("نشست‌های فعال", "Active sessions")}
           </TabsTrigger>
+          <TabsTrigger value="ssh-keys">{s("کلیدهای SSH", "SSH keys")}</TabsTrigger>
         </TabsList>
         <TabsContent value="settings" className="space-y-5">
           <section className="rounded-2xl border bg-card p-5 space-y-4">
@@ -238,7 +262,7 @@ export default function SecurityCenterPage() {
           </section>
           <AccountSecuritySettings />
           <section className="rounded-2xl border bg-card p-5 space-y-5">
-            <div className="flex justify-between gap-4 items-center">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 items-center">
               <div className="flex gap-3">
                 <Bell className="text-amber-500 shrink-0" />
                 <div>
@@ -300,7 +324,8 @@ export default function SecurityCenterPage() {
             </Button>
           </section>
         </TabsContent>
-        <TabsContent value="activity">
+        <TabsContent value="activity" className="space-y-4">
+          <AuthActivity/>
           <section className="rounded-2xl border bg-card p-5 space-y-4">
             <h3 className="font-bold flex gap-2">
               <Clock className="text-amber-500" />
@@ -314,8 +339,17 @@ export default function SecurityCenterPage() {
               )}
             </p>
           </section>
+          <section className="space-y-3 rounded-2xl border bg-card p-5">
+            <h3 className="font-bold">{s("سوابق درخواست‌های حساب","Account request history")}</h3>
+            {requestEvents.length ? <ul className="divide-y text-sm">{requestEvents.map(request=><li key={request.id} className="flex flex-wrap gap-2 py-2">
+              <span>{events[request.kind]}</span><span className="text-muted-foreground">{date(request.createdAt)}</span>
+              <bdi className="break-all">{request.id}</bdi>
+            </li>)}</ul> : <p className="text-sm text-muted-foreground">{s("درخواستی ثبت نشده است.","No requests recorded.")}</p>}
+          </section>
         </TabsContent>
-        <TabsContent value="sessions">
+        <TabsContent value="sessions" className="space-y-4">
+          <AuthActivity sessions/>
+          <AccountActivityPolicy/>
           <section className="rounded-2xl border bg-card p-5 space-y-4">
             <h3 className="font-bold flex gap-2">
               <Monitor className="text-violet-500" />
@@ -340,6 +374,48 @@ export default function SecurityCenterPage() {
                 )}
               </p>
             </div>
+            <form
+              className="space-y-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void run(async () => {
+                  const minutes = Number(idleDraft);
+                  if (!Number.isInteger(minutes) || minutes < 5 || minutes > 180) return;
+                  const state = await savePanelIdleSettings(minutes,preview);
+                  if (!("minutes" in state)) throw Error("Session unavailable");
+                  setIdleMinutes(minutes);
+                  setMessage(preview
+                    ? s("این تغییر فقط در پیش‌نمایش اعمال شد.", "This change applies to the preview only.")
+                    : s("مدت مجاز عدم فعالیت ذخیره شد.", "Inactivity timeout saved."));
+                });
+              }}
+            >
+              <label htmlFor="panel-idle-minutes" className="block text-sm font-medium">
+                {s("خروج پس از عدم فعالیت (دقیقه)", "Sign out after inactivity (minutes)")}
+              </label>
+              <p id="panel-idle-help" className="text-sm text-muted-foreground">
+                {s("پیش‌فرض ۶۰ دقیقه، بازهٔ ۵ تا ۱۸۰ دقیقه. یک دقیقه پیش از خروج هشدار داده می‌شود.", "Default: 60 minutes. Range: 5 to 180 minutes. You will be warned one minute before sign-out.")}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  id="panel-idle-minutes"
+                  aria-describedby="panel-idle-help"
+                  className="w-28 rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  type="text" inputMode="numeric" dir="ltr" required
+                  value={localizedDigits(idleDraft, fa)} disabled={idleMinutes === null || busy}
+                  onChange={(event) => setIdleDraft(normalizeDigits(event.target.value).replace(/[^0-9]/g, "").slice(0,3))}
+                />
+                <Button type="submit" disabled={idleMinutes === null || busy || Number(idleDraft) < 5 || Number(idleDraft) > 180 || Number(idleDraft) === idleMinutes}>
+                  {s("ذخیرهٔ مدت", "Save timeout")}
+                </Button>
+              </div>
+              {preview && <Button type="button" variant="outline" onClick={previewIdleWarning}>
+                {s("آزمایش هشدار خروج","Test the sign-out warning")}
+              </Button>}
+              {idleError && <p role="alert" className="text-sm text-destructive">
+                {s("خواندن تنظیم نشست ممکن نشد.", "Could not load the session setting.")}
+              </p>}
+            </form>
             <Button
               variant="outline"
               disabled={busy}
@@ -408,6 +484,7 @@ export default function SecurityCenterPage() {
             )}
           </section>
         </TabsContent>
+        <TabsContent value="ssh-keys"><SshKeysSettings /></TabsContent>
       </Tabs>
       <p
         role="status"

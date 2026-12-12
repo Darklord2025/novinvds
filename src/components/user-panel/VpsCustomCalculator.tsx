@@ -1,3 +1,5 @@
+import DollarEstimate from "./DollarEstimate";
+import {vpsLocationCountry} from "@/data/publicGeography";
 import { useState } from "react";
 import {
   customVpsEstimate,
@@ -19,7 +21,7 @@ import { usePanelCopy } from "./PanelPrimitives";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 export default function VpsCustomCalculator() {
-  const { s, n, money, fa } = usePanelCopy(),
+  const { s, n, rawMoney:money, fa } = usePanelCopy(),
     { addItem } = useCart();
   const [resources, setResources] = useState({
       cpu: 2,
@@ -80,7 +82,7 @@ export default function VpsCustomCalculator() {
           "Custom resource estimate. Datacenters use the VPS order catalog; capacity and final rates are checked before payment.",
         )}
       </p>
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(260px,.7fr)] gap-5 items-start">
+      <div className="grid gap-5 items-start">
         <section className="rounded-2xl border bg-card p-5 space-y-5">
           <h2 className="font-bold">{s("منابع دلخواه", "Custom resources")}</h2>
           <div className="grid sm:grid-cols-2 gap-5">
@@ -156,6 +158,12 @@ export default function VpsCustomCalculator() {
             </select>
           </label>
         </section>
+      <OperatingSystemPicker
+        value={os}
+        onChange={setOs}
+        panel={panel}
+        onPanelChange={setPanel}
+      />
         <aside className="rounded-2xl border border-blue-500/20 bg-blue-500/5 p-5 space-y-4">
           <h2 className="font-bold">{s("محاسبه هزینه", "Cost estimate")}</h2>
           {lines.map((l, i) => (
@@ -187,9 +195,10 @@ export default function VpsCustomCalculator() {
                 {s("مالیات ۱۰٪", "10% VAT")}
                 <strong>{money(tax)}</strong>
               </p>
-              <p className="font-bold text-blue-600">
+              <p className="font-bold text-blue-700 dark:text-blue-300">
                 {s("مجموع", "Total")}: {money(subtotal + tax)}
               </p>
+              <DollarEstimate country={dc && vpsLocationCountry(dc.id)} toman={subtotal+tax}/>
             </>
           ) : (
             <p role="alert">
@@ -201,12 +210,6 @@ export default function VpsCustomCalculator() {
           )}
         </aside>
       </div>
-      <OperatingSystemPicker
-        value={os}
-        onChange={setOs}
-        panel={panel}
-        onPanelChange={setPanel}
-      />
       <Button
         disabled={subtotal === null || !dc || !validOs(os)}
         onClick={() => {

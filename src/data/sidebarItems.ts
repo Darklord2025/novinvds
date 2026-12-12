@@ -136,18 +136,6 @@ export const sidebarItems: SidebarItem[] = [
             icon: "monitor",
           },
           {
-            id: "order-vps-linux-ir",
-            label: "لینوکس ایران",
-            en: "Iran Linux VPS",
-            icon: "server",
-          },
-          {
-            id: "order-vps-windows-ir",
-            label: "ویندوز ایران",
-            en: "Iran Windows VPS",
-            icon: "monitor",
-          },
-          {
             id: "order-vps-hourly",
             label: "سرور ساعتی",
             en: "Hourly VPS",
@@ -261,6 +249,9 @@ export const sidebarItems: SidebarItem[] = [
         icon: "globe",
       },
       {
+        id: "order-licenses", label: "لایسنس", en: "Licences", icon: "layers",
+      },
+      {
         id: "order-modules",
         label: "افزونه و نرم‌افزار سرویس",
         en: "Service add-ons and software",
@@ -323,6 +314,7 @@ export const sidebarItems: SidebarItem[] = [
     icon: "message-square",
   },
   { id: "affiliate", label: "همکاری در فروش", en: "Affiliates", icon: "users" },
+  { id: "loyalty", label: "باشگاه مشتریان", en: "Customer club", icon: "award" },
   {
     id: "knowledge-base",
     label: "مرکز دانش",
