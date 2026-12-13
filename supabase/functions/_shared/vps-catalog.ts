@@ -188,6 +188,23 @@ export const hourlyPlans: VpsPlan[] = [
   },
 ];
 
+const prefixes: Record<string, string> = {
+  iran: "ir",
+  germany: "de",
+  netherlands: "nl",
+  france: "fr",
+  uk: "gb",
+  usa: "us",
+  canada: "ca",
+  singapore: "sg",
+  japan: "jp",
+  turkey: "tr",
+  uae: "ae",
+};
+export function vpsLocationCountry(id: string) {
+  return prefixes[id.split("-")[0]] || "";
+}
+
 export const locations = [
   { id: "iran-asiatech", name: "ایران", flag: "🇮🇷", datacenter: "آسیاتک" },
   { id: "iran-pishgaman", name: "ایران", flag: "🇮🇷", datacenter: "پیشگامان" },

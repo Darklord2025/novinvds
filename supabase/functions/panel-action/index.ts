@@ -2,7 +2,7 @@ import {retentionAdvice} from "../_shared/retention-policy.ts";
 import {orderFx} from "../_shared/order-fx.ts";
 import {hostingAccess,hostingFeatures} from "../_shared/hosting-access.ts";
 import {checkAddon,licenceOnly} from "../_shared/service-addons.ts";
-import { validateVpsOrder } from "../_shared/vps-order.ts";
+import { checkVpsQuoteCountries, validateVpsOrder } from "../_shared/vps-order.ts";
 import {merchantSettings,hostedMerchantForm} from "../_shared/faucetpay-merchant.ts";
 const merchantConfig=()=>merchantSettings(Deno.env.get("PANEL_FAUCETPAY_STATUS"),Deno.env.get("PANEL_FAUCETPAY_MERCHANT"),Deno.env.get("PANEL_FAUCETPAY_CALLBACK"),Deno.env.get("PANEL_SITE_ORIGIN"));
 import {cryptoReviewSignals} from "../_shared/crypto-reconciliation.ts";
@@ -511,6 +511,33 @@ Deno.serve(async (req: Request) => {
         throw Error("موجودی آزاد پورسانت کافی نیست / Insufficient available commission");
       return json({receipt:await commissionReceipt(db,uid,check(result).data)});
     }
+    const readInbox = async () => {
+      const { data: notices } = check(
+        await db.from("panel_notifications")
+          .select("*")
+          .or("user_id.eq." + uid + ",user_id.is.null")
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .limit(200),
+      );
+      if (!notices.length) return [];
+      const { data: reads } = check(
+        await db.from("panel_notification_reads")
+          .select("notification_id").eq("user_id", uid)
+          .in("notification_id", notices.map(row => row.id)),
+      );
+      const readIds = new Set(reads.map(row => row.notification_id));
+      return notices.map(row => ({
+        severity: row.event?.severity,
+        id: row.id,
+        title: row.title,
+        body: row.body,
+        important: row.important,
+        at: row.created_at,
+        read: readIds.has(row.id),
+      }));
+    };
+    if (a === "notifications-v1") return json({notifications: await readInbox()});
     if (a === "snapshot") {
       const tables = [
         "panel_profiles",
@@ -569,21 +596,7 @@ Deno.serve(async (req: Request) => {
           .filter((i) => i.data.status === "Paid")
           .reduce((sum, i) => sum + Number(i.settled_toman), 0),
         reward = rewards[0];
-      const { data: notices } = check(
-        await db
-          .from("panel_notifications")
-          .select("*")
-          .or("user_id.eq." + uid + ",user_id.is.null")
-          .order("created_at", { ascending: false })
-          .limit(200),
-      );
-      const { data: reads } = check(
-        await db
-          .from("panel_notification_reads")
-          .select("notification_id")
-          .eq("user_id", uid),
-      );
-      const readIds = new Set(reads.map((r) => r.notification_id));
+      const notifications = await readInbox();
       const [published,loyalty]=await Promise.all([
         db.rpc("panel_live_updates"),
         db.rpc("panel_loyalty_header_v1",{p_user:uid}),
@@ -606,15 +619,7 @@ Deno.serve(async (req: Request) => {
         updates:(updates||[]).map((v:any)=>({id:v.id,kind:v.kind,important:v.important,publishedAt:v.publish_at,
           title:{fa:text(v.title?.fa,200),en:text(v.title?.en,200)},body:{fa:text(v.body?.fa,1200),en:text(v.body?.en,1200)},
           href:panelUpdateLink(v.href),read:readUpdates.has(v.id)})),
-        notifications: notices.map((v) => ({
-          severity:v.event?.severity,
-          id: v.id,
-          title: v.title,
-          body: v.body,
-          important: v.important,
-          at: v.created_at,
-          read: readIds.has(v.id),
-        })),
+        notifications,
         referralReward: referral
           ? {
               eligible: paidToman >= 1000000,
@@ -1510,6 +1515,7 @@ Deno.serve(async (req: Request) => {
         throw Error("نام میزبان تکراری است / Duplicate hostname");
       const q = await provider("cart-quote", { userId: uid, items });
       const fx=orderFx(q);
+      checkVpsQuoteCountries(items, q.items);
       const softwareSelections=matchVpsAppQuote(requestedSoftware,q.softwareSelections);
       if (requestedIdentities.length && (!Array.isArray(q.serverIdentitySelections) ||
         q.serverIdentitySelections.length!==requestedIdentities.length ||

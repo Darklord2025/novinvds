@@ -73,3 +73,42 @@ test("Only current matching evidence produces a read-only reactivation proposal"
  assert.equal(retentionAdvice(f,"u","s",0,false,700),undefined);
  assert.equal(retentionAdvice(f,"v","s",0,false,600),undefined);
 });
+
+import {watchInbox} from "../src/lib/watch-inbox.ts";
+
+test("inbox checks on return without pending requests, pauses when hidden and ignores late replies", async t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const visibility = new EventTarget();
+  visibility.hidden = false;
+  const received = [];
+  let calls = 0, finish;
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  const stop = watchInbox(visibility, async () => {
+    calls++;
+    if (calls === 1) throw Error("offline");
+    if (calls === 2) return ["real-event"];
+    return new Promise(resolve => {finish = resolve});
+  }, rows => received.push(rows), 100);
+  t.mock.timers.tick(100);
+  await flush();
+  t.mock.timers.tick(100);
+  assert.equal(calls,1);
+  t.mock.timers.tick(100);
+  await flush();
+  assert.deepEqual(received,[["real-event"]]);
+  visibility.hidden = true;
+  visibility.dispatchEvent(new Event("visibilitychange"));
+  t.mock.timers.tick(500);
+  assert.equal(calls,2);
+  visibility.hidden = false;
+  visibility.dispatchEvent(new Event("visibilitychange"));
+  visibility.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(calls,3);
+  stop();
+  finish(["previous-session"]);
+  await flush();
+  visibility.dispatchEvent(new Event("visibilitychange"));
+  t.mock.timers.tick(500);
+  assert.equal(calls,3);
+  assert.deepEqual(received,[["real-event"]]);
+});

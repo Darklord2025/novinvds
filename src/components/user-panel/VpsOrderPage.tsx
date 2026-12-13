@@ -187,10 +187,9 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
   const availableLocations = locations.filter(location => {
     const country = vpsLocationCountry(location.id);
     if (mode === "multilocation" && !isApprovedLocation(location.id)) return false;
-    if ((lockedFamily === "linux" || lockedFamily === "windows" || initialProfile === "order-vps") && country === "ir") return false;
     return (!countryFilter || countryFilter === country) && (!initialProfile.endsWith("-ir") || country === "ir");
   });
-  const selectedLocationObj = locations.find((l) => l.id === selectedLocation);
+  const selectedLocationObj = availableLocations.find((l) => l.id === selectedLocation);
 
   const finalPrice = useMemo(() => {
     if (!selectedPlan) return 0;
@@ -205,6 +204,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
   const software=candidate && selectedPlan && !hasControlPanel &&
     vpsAppCompatibility(candidate,osSelection,selectedPlan)==="compatible" ? candidate : undefined;
   const handleOrder = () => {
+    if (!selectedPlan || !selectedLocationObj || !validOs(osSelection) || identityInvalid) return;
     onAddToCart?.({
       plan: selectedPlan,
       mode,
@@ -283,7 +283,8 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
           <Tabs
             value={mode}
             onValueChange={(v) => {
-              setMode(v as any);
+              setMode(v as typeof mode);
+              setSelectedLocation("");
               setStep(1);
               setSelectedPlan(null);
             }}
@@ -437,6 +438,15 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                 {plans.map((plan) => (
                   <Card
                     key={plan.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={selectedPlan?.id === plan.id}
+                    onKeyDown={event => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setSelectedPlan(plan);
+                      }
+                    }}
                     className={`relative cursor-pointer transition-all hover:shadow-lg ${
                       selectedPlan?.id === plan.id
                         ? "border-primary border-2 ring-2 ring-primary/20"
@@ -504,6 +514,15 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
               {availableLocations.map((loc) => (
                 <Card
                   key={loc.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={selectedLocation === loc.id}
+                  onKeyDown={event => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      setSelectedLocation(loc.id);
+                    }
+                  }}
                   className={`cursor-pointer transition-all hover:shadow-md ${
                     selectedLocation === loc.id
                       ? "border-primary border-2 ring-2 ring-primary/20"
@@ -710,7 +729,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
               disabled={step === 1}
               className="gap-2"
             >
-              <ArrowRight className="w-4 h-4" />
+              {fa ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />}
               مرحله قبل
             </Button>
             {step < 4 ? (
@@ -720,7 +739,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                 className="gap-2"
               >
                 مرحله بعد
-                <ArrowLeft className="w-4 h-4" />
+                {fa ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
               </Button>
             ) : null}
           </div>

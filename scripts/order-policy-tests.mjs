@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateVpsOrder } from "../supabase/functions/_shared/vps-order.ts";
+import { checkVpsQuoteCountries, validateVpsOrder } from "../supabase/functions/_shared/vps-order.ts";
 import { parseVpsIdentity } from "../supabase/functions/_shared/vps-identity.ts";
 import { variantsFor } from "../src/data/publicCatalog.ts";
 import { countriesForOffers } from "../src/data/publicGeography.ts";
@@ -19,10 +19,19 @@ test("retired Iranian SKUs never reach sales or checkout, old service records re
     assert.ok(!options.some(v=>v.id==="order-vps-"+key));
     assert.throws(()=>validateVpsOrder(line(key,linux)),/retired/);
   }
-  for(const profile of ["linux","windows","multilocation"]) {
-    assert.ok(!countriesForOffers(options,profile).some(c=>c.id==="ir"));
-    assert.throws(()=>validateVpsOrder(line(profile,profile==="windows"?windows:linux,{location:"iran-shatel"})));
+});
+test("Iran is a location of standard Linux and Windows profiles, never multi-location inventory",()=>{
+  const options = variantsFor("vps");
+  for (const [profile, os] of [["linux",linux],["windows",windows]]) {
+    assert.ok(countriesForOffers(options,profile).some(c=>c.id==="ir"));
+    for (const dc of ["asiatech","pishgaman","shatel","afranet"]) {
+      const location = "iran-"+dc;
+      validateVpsOrder(line(profile,os,{location}));
+      assert.throws(()=>validateVpsOrder(line(profile,os,{location,mode:"multilocation"})),/Invalid VPS mode/);
+      assert.throws(()=>validateVpsOrder(line("multilocation",os,{location,mode:"multilocation"})),/verified multi-location/);
+    }
   }
+  assert.ok(!countriesForOffers(options,"multilocation").some(c=>c.id==="ir"));
 });
 test("checkout locks family, verifies actual image and rejects tampered VPS lines",()=>{
   for(const [profile,os] of [["linux",linux],["windows",windows],["mikrotik",router]]) {
@@ -48,4 +57,18 @@ test("order identity limit matches management and payment accepts only full toma
   assert.throws(()=>parseVpsIdentity({...identity,tags:[...identity.tags,"overflow"]}));
   assert.equal(walletAmount("۱٬۰۰۰٬۰۰۰","IRR")/10,walletAmount("100000","TOMAN"));
   assert.equal(walletAmount("1000001","IRR"),0);
+});
+
+test("quote currency follows selected VPS datacenter, including split or reordered lines",()=>{
+  const ir=line("windows",windows,{location:"iran-shatel"});
+  const de=line("linux",linux);
+  const usd={countryCode:"de",sourceCurrency:"USD"};
+  checkVpsQuoteCountries([ir],[{sourceCurrency:"TOMAN"}]);
+  checkVpsQuoteCountries([de],[usd]);
+  assert.throws(()=>checkVpsQuoteCountries([ir],[usd]));
+  assert.throws(()=>checkVpsQuoteCountries([ir],[{...usd,countryCode:"IR"}]));
+  assert.throws(()=>checkVpsQuoteCountries([ir,de],[usd]));
+  assert.throws(()=>checkVpsQuoteCountries([ir,de],[{...usd,cartItemId:ir.id}]));
+  assert.throws(()=>checkVpsQuoteCountries([ir,de],[{...usd,cartItemId:"other"}]));
+  checkVpsQuoteCountries([ir,de],[{...usd,cartItemId:de.id},{cartItemId:ir.id,countryCode:"IR"},{...usd,cartItemId:de.id}]);
 });

@@ -1,5 +1,5 @@
 import { validOs, panelsFor, type OsSelection } from "./operating-systems.ts";
-import { locations, customVpsEstimate, virtualPlans, hourlyPlans, multilocationPlans } from "./vps-catalog.ts";
+import { locations, vpsLocationCountry, customVpsEstimate, virtualPlans, hourlyPlans, multilocationPlans } from "./vps-catalog.ts";
 import { isApprovedLocation } from "./multilocation-inventory.ts";
 
 type Order = {
@@ -45,9 +45,8 @@ export function validateVpsOrder(item: Order) {
   if (!match) throw Error("Unknown VPS profile");
   const [, profile, id] = match;
   const family = profile === "mikrotik" ? "appliance" : profile;
-  if ((["linux", "windows", "appliance"].includes(family) && os.family !== family) ||
-      ((!profile || family === "linux" || family === "windows") && location.startsWith("iran-")))
-    throw Error("Invalid OS family or region for this VPS product");
+  if (["linux", "windows", "appliance"].includes(family) && os.family !== family)
+    throw Error("Invalid OS family for this VPS product");
   if (profile === "custom") {
     if (id !== "flex" || m?.mode !== "virtual") throw Error("Invalid custom plan");
     customVpsEstimate(m.plan as Parameters<typeof customVpsEstimate>[0]);
@@ -61,4 +60,27 @@ export function validateVpsOrder(item: Order) {
   const plans = mode === "virtual" ? virtualPlans : mode === "hourly" ? hourlyPlans :
     mode === "multilocation" ? multilocationPlans : [];
   if (!plans.some(row => row.id === id)) throw Error("Unknown VPS plan");
+}
+
+// A provider can split a line into several charges. In a mixed cart we must
+// have an unambiguous link for currency or geography claims, never rely on order.
+export function checkVpsQuoteCountries(
+  cart: Order[],
+  lines: { cartItemId?: unknown; countryCode?: unknown; sourceCurrency?: unknown }[],
+) {
+  if (!cart.some(item => item.type === "vps")) return;
+  for (const line of lines) {
+    const usd = line.sourceCurrency === "USD";
+    if (!usd && line.countryCode === undefined) continue;
+    const matches = cart.length === 1 && line.cartItemId === undefined
+      ? cart
+      : cart.filter(item => item.id === line.cartItemId);
+    if (matches.length !== 1) throw Error("Ambiguous quote location");
+    const item = matches[0];
+    if (item.type !== "vps") continue;
+    const country = vpsLocationCountry(String(item.meta?.location ?? ""));
+    if (!country || (country === "ir" && usd) ||
+        typeof line.countryCode !== "string" || country !== line.countryCode.toLowerCase())
+      throw Error("VPS quote does not match the selected country");
+  }
 }

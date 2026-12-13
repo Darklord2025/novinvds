@@ -1,3 +1,4 @@
+import { watchInbox } from "@/lib/watch-inbox";
 import {notice,eventFeedback} from "@/components/ui/panel-notice";
 import {ticketFileProblem,validatedTicketMime,type TicketFile} from "../../supabase/functions/_shared/ticket-files";
 import type { PersonalCalendarEvent } from "@/lib/panel-calendar";
@@ -94,20 +95,26 @@ export function PanelDataProvider({
     }),
     [error, setError] = useState(""),
     [ready, setReady] = useState(preview);
+  const snapshotRevision = useRef(0);
   const refresh = useCallback(async () => {
     if (preview) {
       const demo = await previewOperations();
       setData(demo.snapshot);
       return;
     }
+    const revision = ++snapshotRevision.current;
     try {
       const result = await api("snapshot", {});
+      if (revision !== snapshotRevision.current) return;
       setData(result);
       setError("");
     } catch (e) {
-      setError((e as Error).message);
+      if (revision === snapshotRevision.current) setError((e as Error).message);
     } finally {
-      setReady(true);
+      if (revision === snapshotRevision.current) {
+        snapshotRevision.current++;
+        setReady(true);
+      }
     }
   }, [preview, previewOperations]);
   useEffect(() => {
@@ -124,11 +131,30 @@ export function PanelDataProvider({
       if(!n.read)notice(n.id,n.severity??(n.important?"warning":"info"),language==="fa",language==="fa"?n.title.fa:n.title.en,!!n.important);
     }
   },[data.notifications,ready,error,preview,language]);
-  useEffect(()=>{
-    if(preview||!ready||!data.requests.some(r=>["pending","processing","provider-pending"].includes(r.status)&&(r.kind.endsWith("-operation")||r.kind==="reactivation-review-v1")))return;
-    const timer=setInterval(()=>{if(!document.hidden)void refresh()},15000);
-    return ()=>clearInterval(timer);
-  },[ready,data.requests,preview,refresh]);
+  const trackingOperation = data.requests.some(r =>
+    ["pending","processing","provider-pending"].includes(r.status) &&
+    (r.kind.endsWith("-operation") || r.kind === "reactivation-review-v1"));
+  useEffect(() => {
+    if (preview || !ready) return;
+    if (trackingOperation || error) return watchInbox(document, refresh, () => {});
+    return watchInbox(document, async () => {
+      const revision = snapshotRevision.current;
+      const response = await api("notifications-v1", {});
+      if (!Array.isArray(response.notifications)) throw Error("Invalid inbox");
+      return { revision, rows: response.notifications as NonNullable<PanelSnapshot["notifications"]> };
+    }, ({revision, rows}) => {
+      if (revision !== snapshotRevision.current) return;
+      setData(current => {
+        const previous = current.notifications ?? [];
+        if (previous.length === rows.length && rows.every((row, i) =>
+          row.id === previous[i].id && row.read === previous[i].read &&
+          row.important === previous[i].important && row.severity === previous[i].severity &&
+          row.title.fa === previous[i].title.fa && row.title.en === previous[i].title.en &&
+          row.body.fa === previous[i].body.fa && row.body.en === previous[i].body.en)) return current;
+        return {...current, notifications: rows};
+      });
+    });
+  }, [ready, error, trackingOperation, preview, refresh]);
   const action = async (name: string, payload: Record<string, unknown>, files: File[] = []) => {
     if (ticketFileProblem(files)) throw Error("پیوست مجاز نیست / Invalid attachment");
     if (!preview) {

@@ -1565,4 +1565,40 @@ await db.exec(await readFile("supabase/migrations/20261213093000_panel_notificat
  assert.doesNotMatch(JSON.stringify(rows),/sensitive-name|ssh-ed25519|SHA256:/);
  console.log("Security events SQL passed: email and SSH changes persisted, duplicate avoided and payload redacted.");
 }
+await db.exec(await readFile("supabase/migrations/20261213103000_panel_ticket_events.sql","utf8"));
+{
+  const owner=crypto.randomUUID();
+  await db.query("insert into auth.users(id) values($1)",[owner]);
+  const ticket=await scalar("insert into panel_tickets(user_id,department,subject) values($1,'technical','private-subject') returning id",[owner]);
+  const events=async()=> (await db.query("select * from panel_notifications where event->>'resourceId'=$1",[ticket])).rows;
+  const reply=sender=>db.query("update panel_tickets set status=$1,messages=messages||$2::jsonb where id=$3",
+    [sender==="support"?"answered":"open",JSON.stringify([{sender,body:"private-reply",attachments:["private-file"]}]),ticket]);
+  await reply("support");
+  await reply("customer");
+  await db.query("update panel_tickets set status='closed' where id=$1",[ticket]);
+  await db.query("update panel_tickets set status='closed',messages=messages where id=$1",[ticket]);
+  await db.query("update panel_tickets set status='open' where id=$1",[ticket]);
+  const rows=await events();
+  assert.equal(rows.length,5);
+  assert.deepEqual(rows.map(n=>n.event.messageKey).sort(),
+    ["ticket.closed","ticket.created","ticket.customer_reply","ticket.status_changed","ticket.support_reply"]);
+  assert.ok(rows.every(n=>n.user_id===owner&&n.event.userId===owner&&/[۰-۹]/.test(n.body.fa)&&/#[0-9]/.test(n.body.en)));
+  assert.doesNotMatch(JSON.stringify(rows),/private-/);
+  await db.query("insert into panel_preferences(user_id,data) values($1,$2)",[owner,{ticket:false}]);
+  await reply("support");
+  await db.query("update panel_preferences set data=$2 where user_id=$1",[owner,{inPanel:false}]);
+  await reply("customer");
+  assert.equal((await events()).length,5);
+  const batch=crypto.randomUUID();
+  const files=followFiles.map(file=>({...file,path:[u,batch,file.id].join("/")}));
+  await db.query("insert into panel_ticket_upload_batches(id,user_id,paths) values($1,$2,$3)",[batch,u,files.map(file=>file.path)]);
+  const count=()=>scalar("select count(*)::int from panel_notifications where user_id=$1",[u]);
+  const prior=await count(), balance=await ledgerTotal(u);
+  const existing=await scalar("select id from panel_tickets where user_id=$1 and commission_transfer_id=$2 and status<>'closed' order by number desc limit 1",[u,transferId]);
+  const linked=await createTransferFollowUp(u,transferId,existing??null,batch,files);
+  assert.equal(await count(),prior+1);
+  assert.equal(await scalar("select commission_transfer_id from panel_tickets where id=$1",[linked]),transferId);
+  assert.equal(await ledgerTotal(u),balance);
+  console.log("Ticket inbox SQL passed: persisted owner events, status, both replies, privacy, preferences, single transfer notice with files, unchanged balance.");
+}
 await db.close();

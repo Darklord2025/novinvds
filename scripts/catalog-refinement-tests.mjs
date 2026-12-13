@@ -91,7 +91,12 @@ test('location links keep exact profile/country and reject unlisted pairings',()
  assert.equal(offerCountry(hosting),'ir');assert.throws(()=>countryOfferHref(hosting,'us'));
  const linux=publicVariants.find(v=>v.id==='order-vps-linux');
  const url=new URL(countryOfferHref(linux,'de'),'https://novin.test');assert.equal(url.searchParams.get('profile'),linux.id);assert.equal(url.searchParams.get('country'),'de');
- assert.ok(choicesForCountry(variantsFor('vps'),'linux','ir').every(v=>v.id.endsWith('-ir')));
+ for(const family of ['linux','windows']){
+   const choices=choicesForCountry(variantsFor('vps'),family,'ir');
+   assert.deepEqual(choices.map(v=>v.id),['order-vps-'+family]);
+   assert.equal(new URL(countryOfferHref(choices[0],'ir'),'https://novin.test').searchParams.get('country'),'ir');
+ }
+ assert.deepEqual(choicesForCountry(variantsFor('vps'),'multilocation','ir'),[]);
 });
 test('technical tickets route to service-specific teams, and owned kind prevents misrouting',async()=>{
  for(const [kind,category] of [['vps','vps'],['cloud','vps'],['hourly','vps'],['multilocation','vps'],['dedicated','dedicated'],['hosting','hosting'],['domain','domain'],['addon','license'],['network','network']]){

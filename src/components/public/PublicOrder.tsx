@@ -67,11 +67,11 @@ export default function PublicOrder({
       ? requestedCountry
       : offerCountry(selected),
     canConfigure = !!selectedCountry;
-  const countryName = locationCountries.find((c) => c.id === selectedCountry);
+  const countryName = selectionPending ? undefined : locationCountries.find((c) => c.id === selectedCountry);
   const configurationTitle = withCountryHeading(
     calculator
       ? s("منابع شما. انتخاب شما.", "Your resources. Your choice.")
-      : text(selected.title),
+      : text(selectionPending ? family.title : selected.title),
     countryName ? s(countryName.fa, countryName.en) : undefined,
   );
   useEffect(() => setSelectionPending(false), [route.search]);
