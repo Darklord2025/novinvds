@@ -1,8 +1,14 @@
+import {normalizeDigits} from "@/lib/localized-number";
 import {useState} from "react";
 import {usePanelData} from "@/contexts/PanelDataContext";
 import {usePanelCopy} from "./PanelPrimitives";
 import {Button} from "@/components/ui/button";
 import {settlementSummary,type Credit,type Debt} from "@/lib/credit-policy";
+
+function creditLabel(status:string,s:(fa:string,en:string)=>string){
+ const states:Record<string,string>={NORMAL:s("عادی","Normal"),OVERDUE:s("سررسید گذشته","Overdue"),PAYMENT_WARNING:s("هشدار پرداخت","Payment warning"),RESTRICTED:s("محدودیت مالی","Restricted"),FINANCIAL_LOCKED:s("قفل مالی","Financial lock"),UNDER_REVIEW:s("در حال بررسی","Under review")};
+ return states[status]??status;
+}
 
 export function SettlementSummary({order}:{order:number}){
  const {data:{credit:c}}=usePanelData(),{s,rawMoney}=usePanelCopy();
@@ -23,8 +29,8 @@ export function DebtOverview({credit:c,staff=false}:{credit:Credit;staff?:boolea
     setMessage(r.paid>0?s("پرداخت ثبت شد","Payment recorded")+" · "+money(r.paid):s("پرداختی ثبت نشد","No payment recorded"));
    }catch{setMessage(s("وضعیت را دوباره بررسی کنید.","Check the latest status."))}finally{setBusy(false)}
  }
- const states:Record<string,string>={NORMAL:s("عادی","Normal"),OVERDUE:s("سررسید گذشته","Overdue"),PAYMENT_WARNING:s("هشدار پرداخت","Payment warning"),RESTRICTED:s("محدودیت مالی","Restricted"),FINANCIAL_LOCKED:s("قفل مالی","Financial lock"),UNDER_REVIEW:s("در حال بررسی","Under review")};
- return <section className="nv-panel-card space-y-3"><h2 className="font-bold">{s("وضعیت مالی","Financial status")} · {states[c.status]??c.status}</h2>
+
+ return <section className="nv-panel-card space-y-3"><h2 className="font-bold">{s("وضعیت مالی","Financial status")} · {creditLabel(c.status,s)}</h2>
  <dl className="nv-panel-grid">{[s("اعتبار قابل استفاده","Available"),s("کل بدهی","Debt"),s("مانده خالص","Net balance"),s("معوق","Overdue"),s("کسری تسویه","Funding needed")].map((label,i)=>{
  const v=[c.available,c.debt,c.net,c.overdue,c.needed][i];return <div key={label}><dt>{label}</dt><dd className={v<0?"text-red-600 dark:text-red-400 font-bold":""}>{money(v)}</dd></div>})}</dl>
  {c.services?.map(service=><div key={service.id} className="space-y-2 border-t pt-3">
@@ -58,17 +64,96 @@ export function DebtOverview({credit:c,staff=false}:{credit:Credit;staff?:boolea
  <Button variant="outline" onClick={()=>window.print()}>{s("چاپ سوابق","Print records")}</Button></div>}
  </details>)}<p role="status">{message}</p></section>
 }
+type DebtPage = {
+ total:number;
+ accounts:number;
+ outstanding:number;
+ overdue:number;
+ rows:(Pick<Debt,"id"|"service_id"|"kind"|"resource_id"|"due_at"|"outstanding"|"daily_rate"> & {
+   user_id:string;
+   account_status:string;
+   late_days:number;
+   service_status?:string;
+   warning:"sent"|"final"|"unknown";
+ })[];
+};
+type DebtSearch={search:string;filter:string;offset:number};
+
 export function DebtQueue(){
- const {action}=usePanelData(),{s,rawMoney}=usePanelCopy();
- const [rows,setRows]=useState<(Debt&{user_id:string})[]>([]),[detail,setDetail]=useState<Credit>(),[q,setQ]=useState(""),[status,setStatus]=useState("");
- async function open(userId?:string){
- setDetail(undefined);setStatus("");
- try{const r=await action("finance-debts-v1",{userId});if(userId)setDetail(r);else{setRows(r.rows);if(!r.rows.length)setStatus(s("موردی نیست","No entries"))}}
- catch{setStatus(s("دسترسی فراهم نیست","Access unavailable"))}}
- const list=rows.filter(r=>[r.user_id,r.service_id,r.kind].join(" ").includes(q.trim()));
- return <section className="nv-panel-card space-y-3"><Button variant="outline" onClick={()=>void open()}>{s("بدهی‌های باز","Outstanding debts")}</Button>
- {rows.length>0&&<><input aria-label={s("جست‌وجو","Search")} className="rounded border bg-background p-2 w-full" value={q} onChange={e=>setQ(e.target.value)}/>
- <p>{s("جمع معوق در فهرست","Overdue in this list")} · {rawMoney(list.reduce((t,r)=>t+(Date.parse(r.due_at)<Date.now()?r.outstanding:0),0))}</p>
- {list.map((r,i)=><button className="block text-start break-all" key={i} onClick={()=>void open(r.user_id)}>{r.user_id} · {r.service_id} · {rawMoney(r.outstanding)} · {r.due_at.slice(0,10)}</button>)}</>}
- {detail&&<DebtOverview credit={detail} staff/>}<p role="status">{status}</p></section>
+ const {action}=usePanelData();
+ const {s,rawMoney,fa,n}=usePanelCopy();
+ const [page,setPage]=useState<DebtPage>();
+ const [detail,setDetail]=useState<Credit>();
+ const [selected,setSelected]=useState("");
+ const [q,setQ]=useState("");
+ const [filter,setFilter]=useState("all");
+ const [applied,setApplied]=useState<DebtSearch>({search:"",filter:"all",offset:0});
+ const [status,setStatus]=useState("");
+ const [busy,setBusy]=useState(false);
+ const filters=[
+  ["all",s("همه بدهی‌های باز","All outstanding")],
+  ["overdue",s("سررسید گذشته","Overdue")],
+  ["warning",s("فاقد مدرک اخطار","Missing warning evidence")],
+  ["suspended",s("سرویس معلق","Suspended service")],
+  ["restricted",s("حساب‌های محدود","Restricted accounts")],
+  ["locked",s("قفل مالی","Financial lock")],
+ ];
+ async function open(query:DebtSearch,userId?:string){
+   if(busy)return;
+   setBusy(true);
+   setDetail(undefined);
+   setSelected("");
+   setStatus("");
+   try{
+     if(userId){
+       const credit=await action("finance-debts-v1",{userId});
+       setSelected(userId);
+       setDetail(credit);
+     }else{
+       const result:DebtPage=await action("finance-debts-v1",query);
+       setApplied(query);
+       setPage(result);
+       if(!result.rows.length)setStatus(s("ردیفی یافت نشد.","No matching rows."));
+     }
+   }catch{
+     setPage(undefined);
+     setStatus(s("دسترسی به اطلاعات بدهی فراهم نیست.","Debt records are unavailable."));
+   }finally{setBusy(false)}
+ }
+ return <section className="nv-panel-card space-y-4" aria-busy={busy}>
+  <h2 className="font-bold">{s("بدهی‌های باز","Outstanding debts")}</h2>
+  <form className="flex flex-wrap gap-2" onSubmit={event=>{
+    event.preventDefault();
+    void open({search:normalizeDigits(q.trim()),filter,offset:0});
+  }}>
+   <input aria-label={s("جست‌وجو در بدهی‌ها","Search debts")} placeholder={s("شناسه حساب، سرویس، فاکتور یا منبع","Account, service, invoice or resource ID")}
+    className="min-w-0 flex-auto rounded-xl border bg-background p-3" value={q} maxLength={128} onChange={e=>setQ(e.target.value)}/>
+   <select aria-label={s("وضعیت بدهی","Debt status")} className="max-w-full rounded-xl border bg-background p-3" value={filter} onChange={e=>setFilter(e.target.value)}>
+    {filters.map(([id,label])=><option key={id} value={id}>{label}</option>)}
+   </select>
+   <Button type="submit" disabled={busy}>{s("جست‌وجو","Search")}</Button>
+  </form>
+  {page&&<>
+   <dl className="nv-panel-grid">
+    <div><dt>{s("حساب‌ها","Accounts")}</dt><dd>{n(page.accounts)}</dd></div>
+    <div><dt>{s("بدهی‌های باز","Open charges")}</dt><dd>{n(page.total)}</dd></div>
+    <div><dt>{s("جمع بدهی نتایج","Outstanding across results")}</dt><dd>{rawMoney(page.outstanding)}</dd></div>
+    <div><dt>{s("جمع معوق نتایج","Overdue across results")}</dt><dd>{rawMoney(page.overdue)}</dd></div>
+   </dl>
+   {page.rows.map(r=><article key={r.id} className="space-y-2 border-t pt-3 text-sm">
+    <button className="block text-start break-all font-semibold underline" disabled={busy} onClick={()=>void open(applied,r.user_id)}>
+     <bdi>{r.user_id}</bdi> · <bdi>{r.service_id}</bdi> · {rawMoney(r.outstanding)}
+    </button>
+    <p className="break-all"><bdi>{r.kind} · {r.resource_id}</bdi> · {s("سررسید","Due")} {new Date(r.due_at).toLocaleDateString(fa?"fa-IR":"en-GB")} · {n(r.late_days)} {s("روز تأخیر","days late")}</p>
+    <p>{creditLabel(r.account_status,s)} · {r.service_status==="suspended"?s("سرویس معلق","Service suspended"):s("تعلیق تأیید نشده","No confirmed suspension")} · {r.warning==="final"?s("اخطار نهایی","Final notice"):r.warning==="sent"?s("اخطار ثبت شده","Warning recorded"):s("فاقد مدرک اخطار","No warning evidence")}</p>
+    {r.daily_rate!=null&&<p>{s("نرخ روزانه دوره","Period daily rate")} · {rawMoney(r.daily_rate)}</p>}
+   </article>)}
+   <div className="flex flex-wrap gap-2">
+    <Button variant="outline" disabled={busy||applied.offset===0} onClick={()=>void open({...applied,offset:Math.max(0,applied.offset-40)})}>{s("قبلی","Previous")}</Button>
+    <Button variant="outline" disabled={busy||applied.offset+page.rows.length>=page.total} onClick={()=>void open({...applied,offset:applied.offset+40})}>{s("بعدی","Next")}</Button>
+   </div>
+  </>}
+  {detail&&<div className="space-y-2" tabIndex={-1} autoFocus><bdi className="break-all">{selected}</bdi><DebtOverview credit={detail} staff/></div>}
+  <p role="status">{status}</p>
+ </section>;
 }

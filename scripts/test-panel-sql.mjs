@@ -1457,6 +1457,7 @@ await db.exec(await readFile("supabase/migrations/20261212103000_panel_recovery_
   console.log("Recovery SQL passed: ownership, concurrent holds, revalidation, destructive consent, duplicate provider point rollback and failure notification.");
 }
 await db.exec(await readFile("supabase/migrations/20261213090000_panel_financial_policy.sql","utf8"));
+await db.exec(await readFile("supabase/migrations/20261213100000_panel_debt_queue.sql","utf8"));
 {
  const owner=crypto.randomUUID(),other=crypto.randomUUID(),service="test-debt",request=crypto.randomUUID();
  const scalar=async(sql,args=[])=>Object.values((await db.query(sql,args)).rows[0])[0];
@@ -1468,6 +1469,20 @@ await db.exec(await readFile("supabase/migrations/20261213090000_panel_financial
  await db.query("update auth.users set email='billing@example.test',email_confirmed_at=now() where id=$1",[owner]);
  await db.query("insert into panel_profiles(user_id,data) values($1,$2)",[owner,{kind:"personal",name:"Local buyer",phone:"0000000000",address:"Test street",postalCode:"0000000000",nationalId:"0000000000"}]);
  const debt=await open('disk-a',60000);
+ const queue=(search="",filter="all",offset=0)=>scalar("select panel_debt_queue_v1($1,$2,$3)",[search,filter,offset]);
+ const locked=await queue(owner,'locked');
+ assert.equal(locked.total,1);
+ assert.equal(locked.accounts,1);
+ assert.equal(locked.overdue,60000);
+ assert.equal(locked.rows[0].warning,"final");
+ assert.equal((await queue("DISK-A","overdue")).rows[0].id,debt);
+ assert.equal((await queue("%")).total,0);
+ assert.equal((await queue(other)).total,0);
+ await assert.rejects(queue(owner,"unknown"),/Invalid debt filter/);
+ await assert.rejects(queue(owner,"all",-1),/Invalid debt filter/);
+ await db.exec("set role authenticated");
+ await assert.rejects(queue(),/permission denied/);
+ await db.exec("reset role");
  assert.equal((await state()).net,-60000);
  for(let i=0;i<2;i++)assert.equal(await scalar("select panel_review_debt_v1($1,$2)",[owner,debt]),"locked");
  assert.equal(await scalar("select count(*)::int from panel_debt_events_v1 where debt_id=$1 and kind='locked'",[debt]),1);
@@ -1521,6 +1536,17 @@ await db.exec(await readFile("supabase/migrations/20261213090000_panel_financial
  console.log("Retention SQL passed: partial UTC day, duplicate, released resource, ownership, outstanding debt, one pending review, notification and no automatic restart.");
  await assert.rejects(state(),/permission denied/);
  await db.exec("reset role");
+ await db.query("insert into panel_debts_v1(user_id,service_id,resource_id,kind,starts,ends,due_at,original,outstanding,evidence) select $1,$2,'test-disk-'||x,'disk',current_date-6,current_date-5,current_date-1,1,1,'test-evidence-'||x from generate_series(1,501) x",[owner,service]);
+ const firstPage=await queue(service,"suspended");
+ const lastPage=await queue(service,"suspended",480);
+ assert.equal(firstPage.total,501);
+ assert.equal(firstPage.rows.length,40);
+ assert.equal(lastPage.rows.length,21);
+ assert.equal(lastPage.overdue,501);
+ assert.equal((await queue("test-disk-501","warning")).total,1);
+ assert.equal((await queue(owner,"locked")).total,0);
+ assert.ok(!firstPage.rows.some(r=>lastPage.rows.some(t=>t.id===r.id)));
+ console.log("Debt queue SQL passed: staff gate at RPC, full filtered sums, literal search, lock, suspension, warning and 501 entries.");
  console.log("Debt SQL passed: isolated policy, exposure, limits, overdue lock, allowed funding, partial, manual, replay, unlock and audit.");
 }
 await db.exec(await readFile("supabase/migrations/20261213093000_panel_notification_events.sql","utf8"));

@@ -160,9 +160,11 @@ Deno.serve(async (req: Request) => {
     if(a==="finance-debts-v1"){
       if(!financialPolicy||!ticketStaffAccess(ctx.user.app_metadata,"billing"))return json({error:"Billing access required"},403);
       if(b.userId)return json(await debtRecords(commissionUuid(b.userId)));
-      const rows=check(await db.from("panel_debts_v1").select("user_id,service_id,kind,outstanding,due_at,daily_rate,warning_at,final_at").gt("outstanding",0)
-        .order("due_at").range(0,499)).data;
-      return json({rows});
+      const search=b.search??"", offset=b.offset??0, filter=b.filter??"all";
+      if(typeof search!=="string"||search.length>128||!Number.isSafeInteger(offset)||offset<0||
+        offset>2147483647||typeof filter!=="string"||!["all","warning","overdue","restricted","locked","suspended"].includes(filter))
+        return json({error:"Invalid filter"},400);
+      return json(check(await db.rpc("panel_debt_queue_v1",{p_search:search.trim(),p_filter:filter,p_offset:offset})).data);
     }
     if(a==="reactivation-review-v1"){
       if(!financialPolicy)throw Error("Review unavailable");
