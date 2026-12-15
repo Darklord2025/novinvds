@@ -29,7 +29,7 @@ export const usePanelState = () => {
       "order-domain",
       "order-hosting",
       "security",
-      "cart", "order-services", "order-licenses",
+      "cart", "checkout", "order-services", "order-licenses",
       "domains",
       "wallet",
       "wallet-topup",
@@ -64,7 +64,7 @@ export const usePanelState = () => {
     const tab=params.get("tab");
     if(previousSearch.current!==params.toString()){
       previousSearch.current=params.toString();
-      if((tab==="cart" || tab==="order-services") && tab!==activeTab){
+      if((tab==="cart" || tab==="checkout" || tab==="order-services") && tab!==activeTab){
         setActiveTabState(tab);setSelectedService(null);setSelectedTicket(null);setIsNewTicket(false);return;
       }
     }

@@ -72,3 +72,15 @@ test("quote currency follows selected VPS datacenter, including split or reorder
   assert.throws(()=>checkVpsQuoteCountries([ir,de],[{...usd,cartItemId:"other"}]));
   checkVpsQuoteCountries([ir,de],[{...usd,cartItemId:de.id},{cartItemId:ir.id,countryCode:"IR"},{...usd,cartItemId:de.id}]);
 });
+
+import {validCartLines} from "../supabase/functions/_shared/cart-lines.ts";
+test("cart and checkout reject ambiguous lines, malformed quantities and unsafe totals",()=>{
+  const item={id:"vps-1",type:"vps",quantity:1,name:"Linux",period:"Monthly",price:250000};
+  assert.ok(validCartLines([item],true));
+  assert.ok(validCartLines([{...item,price:undefined}]));
+  for (const bad of [[],[null],[item,item],[{...item,id:" "}],[{...item,type:"license"}],
+    ...[0,NaN,1.2,-1,"1",Number.MAX_SAFE_INTEGER].map(quantity=>[{...item,quantity}])])
+    assert.equal(validCartLines(bad),false);
+  assert.equal(validCartLines([{...item,quantity:10000000}],true),false);
+  assert.equal(validCartLines([{...item,meta:{serverIdentity:{hostname:"host"}},quantity:2}]),false);
+});

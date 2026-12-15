@@ -1,3 +1,4 @@
+import {validCartLines} from "../_shared/cart-lines.ts";
 import {retentionAdvice} from "../_shared/retention-policy.ts";
 import {orderFx} from "../_shared/order-fx.ts";
 import {hostingAccess,hostingFeatures} from "../_shared/hosting-access.ts";
@@ -1444,7 +1445,7 @@ Deno.serve(async (req: Request) => {
       return json({ id, status: "pending", provisioned: false });
     }
     if (a === "cart-invoice") {
-      if (!Array.isArray(b.items) || !b.items.length || b.items.length>100) throw Error("Invalid cart");
+      if (!validCartLines(b.items)) throw Error("Invalid cart");
       for (const item of b.items) {
         if(item.type==="license" || /^licen[cs]e[-:]/i.test(String(item.id)) || licenceOnly(item.meta?.controlPanel) ||
            licenceOnly(item.meta?.addonId))throw Error("Licence sales are unavailable");
@@ -1467,8 +1468,7 @@ Deno.serve(async (req: Request) => {
         )
       )
         throw Error("Demo supplier plans cannot create a payable invoice");
-      if (!Array.isArray(b.items) || !b.items.length || b.items.length > 100)
-        throw Error("Invalid cart");
+
       if (
         b.items.some(
           (i: any) =>

@@ -275,7 +275,7 @@ const PanelContent: React.FC<PanelContentProps> = ({
                 navigationHandlers.handleSidebarClick("checkout")
               }
               onBrowseServices={() =>
-                navigationHandlers.handleSidebarClick("order-vps")
+                navigationHandlers.handleSidebarClick("order-services")
               }
             />
           }

@@ -1,3 +1,4 @@
+import {validCartLines} from "../../supabase/functions/_shared/cart-lines";
 import {notice} from "@/components/ui/panel-notice";
 import { useLanguage } from "./LanguageContext";
 import React, {
@@ -24,15 +25,11 @@ export type CartItem = {
 
 type CartInput = Omit<CartItem,"quantity"> & {quantity?:number};
 const cartStorage = () => location.pathname.startsWith("/__review/") ? "novin.review.cart.v1" : "novin.cart.v1";
-function validLine(item:CartInput) {
-  return item && typeof item.id==="string" && item.id && typeof item.name==="string" && item.name.trim()
-    && Number.isSafeInteger(item.price) && item.price>=0 && Number.isSafeInteger(item.quantity??1)
-    && (item.quantity??1)>0 && ["vps","hosting","dedicated","domain","addon"].includes(item.type);
-}
+
 function restoreCart():CartItem[] {
   try {
     const rows=JSON.parse(sessionStorage.getItem(cartStorage())||"[]");
-    return Array.isArray(rows) ? rows.filter(row=>validLine(row)&&row.quantity>0) : [];
+    return validCartLines(rows,true) ? rows : [];
   } catch {return []}
 }
 interface CartContextValue {
@@ -77,9 +74,9 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
 
   const addItems = useCallback((entries: CartInput[]) => {
       if (pending.current) return;
-      if (!entries.length || !entries.every(validLine)) {notice("cart-error","error",language==="fa",language==="fa"?"افزودن به سبد خرید ممکن نشد":"Unable to add to cart");return;}
-      pending.current = true;
-      setItems(current => entries.reduce<CartItem[]>((prev,item) => {
+      const invalid = () => notice("cart-error","error",language==="fa",language==="fa"?"اطلاعات یا تعداد اقلام سبد معتبر نیست.":"Invalid cart item or quantity.");
+      if (!entries.length || entries.some(item=>!validCartLines([{...item,quantity:item.quantity??1}],true))) return invalid();
+      const next = entries.reduce<CartItem[]>((prev,item) => {
         const hostname = item.meta?.serverIdentity?.hostname;
         if (typeof hostname === "string") {
           const id = item.id + "-host-" + hostname;
@@ -100,9 +97,16 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
         }
         const id = prev.some(p => p.id === item.id) ? item.id + "~" + crypto.randomUUID() : item.id;
         return [...prev, { ...item, id, quantity: item.quantity || 1 }];
-      },current));
+      },items);
+      if (!validCartLines(next,true)) return invalid();
+      pending.current = true;
+      setItems(next);
       setAddedName(entries.map(item=>item.name).join(" · "));
-    },[language]);
+    },[language,items]);
+  React.useEffect(() => {
+    if (addedName) notice("cart-added","success",language==="fa",
+      language==="fa"?"سرویس به سبد خرید اضافه شد.":"Service added to your cart.");
+  }, [addedName,language]);
   const addItem=useCallback((item:CartInput)=>addItems([item]),[addItems]);
 
   const removeItem = useCallback((id: string) => {
@@ -111,14 +115,15 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
   }, [language]);
 
   const updateQuantity = useCallback((id: string, delta: number) => {
-    setItems((prev) =>
-      prev.map((p) =>
-        p.id === id && !p.meta?.serverIdentity
-          ? { ...p, quantity: Math.max(1, p.quantity + delta) }
-          : p,
-      ),
-    );
-  }, []);
+    const next = items.map(row => row.id === id && !row.meta?.serverIdentity
+      ? {...row, quantity: row.quantity + delta} : row);
+    if (!validCartLines(next,true)) {
+      notice("cart-quantity","warning",language==="fa",language==="fa"?"تعداد انتخابی معتبر نیست.":"Invalid quantity.");
+      return;
+    }
+    setItems(next);
+    notice("cart-quantity","info",language==="fa",language==="fa"?"تعداد به‌روز شد.":"Quantity updated.");
+  }, [items,language]);
 
   const clear = useCallback(() => {
     setItems([]);

@@ -141,7 +141,7 @@ const CartPage: React.FC<CartPageProps> = ({
       {
         <div className="space-y-6">
           {/* Header */}
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap gap-3 items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 bg-gradient-to-br from-primary to-indigo-600 rounded-xl flex items-center justify-center">
                 <ShoppingCart className="w-6 h-6 text-white" />
@@ -151,12 +151,12 @@ const CartPage: React.FC<CartPageProps> = ({
                 <p className="text-muted-foreground text-sm">
                   {items.length > 0
                     ? n(count)+" "+s("آیتم در سبد خرید","items in your cart")
-                    : "سبد خرید شما خالی است"}
+                    : s("سبد خرید شما خالی است","Your cart is empty")}
                 </p>
               </div>
             </div>
+          {items.length>0 && <Button variant="outline" onClick={onBrowseServices}>{s("ادامه خرید","Continue shopping")}</Button>}
           </div>
-
           {quoteOnly && (
             <p className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm leading-7">
               {demoOnly
@@ -180,8 +180,9 @@ const CartPage: React.FC<CartPageProps> = ({
                   سبد خرید شما خالی است
                 </h3>
                 <p className="text-muted-foreground mb-6">
-                  برای شروع، از بخش سفارش سرویس جدید استفاده کنید
+                  {s("برای شروع، از بخش سفارش سرویس جدید استفاده کنید","Choose a service to begin.")}
                 </p>
+                <Button onClick={onBrowseServices}>{s("سفارش سرویس جدید","Order a new service")}</Button>
               </CardContent>
             </Card>
           ) : (
@@ -237,7 +238,7 @@ const CartPage: React.FC<CartPageProps> = ({
                           {/* Quantity */}
                           <div className="flex items-center gap-2">
                             <button
-                              disabled={!!item.meta?.serverIdentity}
+                              disabled={!!item.meta?.serverIdentity || item.quantity <= 1}
                               aria-label={
                                 s("کاهش تعداد ", "Decrease quantity ") +
                                 item.name
