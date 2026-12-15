@@ -16,12 +16,18 @@ import { previewSnapshot } from "/src/lib/panel-demo.ts";
 const session={user:{id:"local-fixture",email:"sample@example.invalid"}};
 const snapshot=previewSnapshot();
 snapshot.services.find(s=>s.id==="CLD-2211").billingCycle="Daily";
+snapshot.services.find(s=>s.id==="VPS-1234").availableAddonIds=["backup-50","malware","litespeed"];
+if(location.search.includes("section=software"))snapshot.services.find(s=>s.id==="HRL-3456").status="suspended";
 window.mockCalls=[];
+
 export const supabase={auth:{getSession:async()=>({data:{session}}),onAuthStateChange:fn=>{queueMicrotask(()=>fn("INITIAL_SESSION",session));return {data:{subscription:{unsubscribe(){}}}}},mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},functions:{invoke:async(name,{body})=>{window.mockCalls.push(body.action);if(body.action==='server-properties-v1')return {data:{properties:{tags:[],description:""}}};
 if(body.action==='server-properties-save-v1'){
   await new Promise(resolve=>setTimeout(resolve,950));
   if(body.properties.description==="failure")return {error:{message:"offline MOCK"}};
   return {data:{properties:body.properties}};
+}
+if(body.action==='device-details-v1' && ["VPS-1234","VPS-5678","HRL-3456"].includes(body.serviceId) && location.search.includes("section=software")){
+  return {data:{operationsEnabled:true,device:{state:"running",datacenterId:"test-dc",uptimeSeconds:null,observedAt:new Date().toISOString(),os:body.serviceId==="VPS-5678"?"Windows Server 2022":"Debian 12",compute:{cores:1,ramMiB:1024},drives:[{attached:true,bytes:15*1024**3}],operations:[],changes:[]}}};
 }
 if(name==='account-security')return {data:{expired:false,minutes:60,remainingMs:3600000,required:false}};if(body.action==='snapshot')return {data:structuredClone(snapshot)};if(body.action==='notifications-v1')return {data:{notifications:snapshot.notifications||[]}};return {error:{message:"offline MOCK"}}}}}
 `});if(u.pathname==='/api/market-rates')return r.fulfill({json:{usdToman:90000,receivedAt:new Date().toISOString(),fxAsOf:new Date().toISOString(),crypto:[]}});if(u.pathname.startsWith('/api/'))return r.abort();return r.continue()});await page.addInitScript(lang=>{localStorage.setItem('novin.language',lang);localStorage.setItem("nv-theme","dark")},lang);page.on('pageerror',e=>{console.error(e.message.slice(0,120));process.exitCode=1;});return page};
@@ -198,6 +204,32 @@ await p.close();
   assert.equal(await p.evaluate(()=>window.mockCalls.filter(a=>a==="server-properties-save-v1").length),2);
   console.log("MOCK account: form submit, processing, confirmed save and rejected save");
   await p.close();
+}
+
+
+{
+  const p=await open("en");
+  await p.goto(origin+"/user-panel?tab=vps-management&service=VPS-1234&section=software");
+  const button=name=>p.getByRole("button",{name:"Check installation "+name,exact:true});
+  await button("Caddy").waitFor();
+  assert.ok(await button("Caddy").isEnabled());
+  assert.ok(await button("WordPress").isDisabled());
+  const target=p.getByRole("combobox",{name:/Installation server/});
+  assert.equal(await target.locator('option[value="HRL-3456"]').count(),0);
+  await button("Caddy").scrollIntoViewIfNeeded();
+  await p.screenshot({path:out+"applications.png"});
+  await target.selectOption("VPS-5678");
+  await p.getByText("OS outside reference profile",{exact:true}).first().waitFor();
+  assert.ok(await button("Caddy").isDisabled());
+  assert.equal(await p.evaluate(()=>window.mockCalls.includes("device-quote-v1")),false);
+  await p.goto(origin+"/user-panel?tab=order-modules");
+  await p.getByRole("combobox",{name:"Target service"}).selectOption("VPS-1234");
+  assert.equal(await p.getByRole("checkbox").count(),1);
+  await p.getByRole("checkbox").check();
+  await p.getByRole("combobox",{name:"Target service"}).selectOption("VPS-5678");
+  assert.ok(await p.getByRole("button",{name:"Add selected add-ons to cart"}).isDisabled());
+  await p.close();
+  console.log("MOCK applications: hardware, OS, suspension, license and target change checked");
 }
 
 } finally { await browser.close(); }

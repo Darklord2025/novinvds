@@ -98,6 +98,12 @@ export function licenceListing(id:string) {
 export function licenceOnly(id: string) {
   return licenceListing(id)?.status==="coming-soon";
 }
+export function eligibleAddonIds(kind:string, data:{status?:string;availableAddonIds?:unknown}, verifiedAt:unknown) {
+  if (typeof verifiedAt!=="string" || !Number.isFinite(Date.parse(verifiedAt)) || data?.status!=="active") return [];
+  const allowed=data.availableAddonIds;
+  if (!Array.isArray(allowed)) return [];
+  return addonsFor(kind).filter(option=>!licenceOnly(option.id) && allowed.includes(option.id)).map(option=>option.id);
+}
 export function checkAddon(kind:string,id:string) {
   const product=addonsFor(kind).find(p=>p.id===id);
   if (!product || licenceOnly(id)) throw Error("Unavailable add-on or licence");

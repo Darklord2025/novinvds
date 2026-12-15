@@ -2,7 +2,7 @@ import {validCartLines} from "../_shared/cart-lines.ts";
 import {retentionAdvice} from "../_shared/retention-policy.ts";
 import {orderFx} from "../_shared/order-fx.ts";
 import {hostingAccess,hostingFeatures} from "../_shared/hosting-access.ts";
-import {checkAddon,licenceOnly} from "../_shared/service-addons.ts";
+import {eligibleAddonIds,checkAddon,licenceOnly} from "../_shared/service-addons.ts";
 import { checkVpsQuoteCountries, validateVpsOrder } from "../_shared/vps-order.ts";
 import {merchantSettings,hostedMerchantForm} from "../_shared/faucetpay-merchant.ts";
 const merchantConfig=()=>merchantSettings(Deno.env.get("PANEL_FAUCETPAY_STATUS"),Deno.env.get("PANEL_FAUCETPAY_MERCHANT"),Deno.env.get("PANEL_FAUCETPAY_CALLBACK"),Deno.env.get("PANEL_SITE_ORIGIN"));
@@ -15,7 +15,7 @@ import {ticketRequest,publicTicketMessages,writeTicketWithFiles} from "../_share
 import {canViewPanelTicket,ticketBucket,ticketStaffAccess,type StoredTicketFile} from "../_shared/ticket-files.ts";
 import { commissionReceipt, commissionTransferDetail, commissionTransferSearch, commissionUuid,
   duplicateTransferTicket } from "../_shared/commission-transfers.ts";
-import {findVpsApp,matchVpsAppQuote,readVpsAppRequest,readInstalledVpsApps,vpsAppCatalogVersion,type VpsAppQuoteRequest} from "../_shared/vps-app-catalog.ts";
+import {requireAppTarget,matchVpsAppQuote,readVpsAppRequest,readInstalledVpsApps,vpsAppCatalogVersion,type VpsAppQuoteRequest} from "../_shared/vps-app-catalog.ts";
 import { commissionTransferTopic, resolveSupportContext } from "../_shared/support-routing.ts";
 import {panelUpdateLink} from "../_shared/panel-update-links.ts";
 import {proratedHostingUpgrade} from "../_shared/hosting-upgrade.ts";
@@ -242,13 +242,13 @@ Deno.serve(async (req: Request) => {
         if (!["vps","dedicated","cloud","hourly","multilocation"].includes(row.kind)
           || !row.verified_at || !Number.isFinite(Date.parse(row.verified_at)))
           throw Error("Verified server required");
-        return {identity:infrastructureIdentity(row.data),status:row.data?.status};
+        return {identity:infrastructureIdentity(row.data),status:row.data?.status,kind:row.kind};
       };
       if (a === "server-management-identity-v1") {
         const source = await serverIdentity(b.serviceId).catch(() => null);
         return json({serverId:source?.identity.providerServerId ?? null});
       }
-      const {identity:source,status:subscriptionStatus} = await serverIdentity(b.serviceId);
+      const {identity:source,status:subscriptionStatus,kind:subscriptionKind} = await serverIdentity(b.serviceId);
       const readDevice = async () => readDeviceDetails(await provider("device/details-v1",{userId:uid,service:source}),source,Date.now(),uid);
       const readApps = async () => readInstalledVpsApps(await provider("software/installed-v1",{userId:uid,service:source}),source);
       if (a === "device-details-v1"){
@@ -261,7 +261,8 @@ Deno.serve(async (req: Request) => {
           device.consoleAvailable=false;
           device.consoleModes=[];
         }
-        return json({device:deviceAccess(device,subscriptionStatus,Deno.env.get("PANEL_INFRASTRUCTURE_PROVIDER_ENABLED")==="true")});
+        const operationsEnabled=Deno.env.get("PANEL_INFRASTRUCTURE_PROVIDER_ENABLED")==="true" && ["active","expiring"].includes(subscriptionStatus);
+        return json({operationsEnabled,device:deviceAccess(device,subscriptionStatus,operationsEnabled)});
       }
       if(a==="cloud-init-draft-v1"){
         if(Deno.env.get("PANEL_INFRASTRUCTURE_PROVIDER_ENABLED")!=="true")throw Error("Provider unavailable");
@@ -327,6 +328,13 @@ Deno.serve(async (req: Request) => {
             q.data?.sourceIdentity?.datacenterId!==source.datacenterId || q.data?.sourceIdentity?.providerId!==source.providerId)
             throw Error("Device quote not owned by this service");
           const selection=deviceRequest(q.data.request);
+          if(q.status==="quoted" || q.status==="awaiting_funds"){
+            if(selection.operation==="install-app")requireAppTarget(subscriptionKind,selection.resourceId,await readDevice());
+            if(selection.operation==="start-app" || selection.operation==="stop-app"){
+              const app=(await readApps()).find(entry=>entry.id===selection.resourceId);
+              if(!app?.operations?.includes(selection.operation))throw Error("Installed application operation unavailable");
+            }
+          }
           if(selection.operation==="configure-vm" && selection.change==="network-interface" && q.data.configurationTarget?.action!=="connect" &&
             (b.confirmDevice!==source.providerServerId || b.continueAfterFunding===true))throw Error("Explicit NIC confirmation required");
           if(selection.operation==="configure-vm" && destructiveChange(selection.change) &&
@@ -378,9 +386,7 @@ Deno.serve(async (req: Request) => {
             quotedTarget=configurationTarget(option,parsed.fingerprint);
           }
         } else if (request.operation === "install-app") {
-          const inventory = await own("panel_inventory",b.serviceId);
-          if (!["vps","cloud","hourly","multilocation"].includes(inventory.kind) || !findVpsApp(request.resourceId))
-            throw Error("Invalid application target");
+          requireAppTarget(subscriptionKind,request.resourceId,await readDevice());
         } else if (request.operation==="start-app" || request.operation==="stop-app") {
           const app=(await readApps()).find(entry=>entry.id===request.resourceId);
           if (!app?.operations?.includes(request.operation)) throw Error("Installed application operation unavailable");
@@ -675,7 +681,7 @@ Deno.serve(async (req: Request) => {
         })),
         services: inventory
           .filter((i) => i.kind !== "domain")
-          .map((i) => ({ ...i.data, id: i.id, kind: i.kind })),
+          .map((i) => ({ ...i.data, id: i.id, kind: i.kind, availableAddonIds:eligibleAddonIds(i.kind,i.data,i.verified_at) })),
         domains: inventory
           .filter((i) => i.kind === "domain")
           .map((i) => ({ ...i.data, id: i.id,autoRenew:i.domain_auto_renew ?? i.data.autoRenew===true,
@@ -1454,7 +1460,7 @@ Deno.serve(async (req: Request) => {
           const source=await own("panel_inventory",text(item.meta?.serviceId,128));
           if(!source.verified_at || source.data?.status!=="active")throw Error("Active owned service required");
           const addon=checkAddon(source.kind,text(item.meta.addonId,80));
-          if(!Array.isArray(source.data?.availableAddonIds)||!source.data.availableAddonIds.includes(addon.id))throw Error("Add-on not confirmed by provider");
+          if(!eligibleAddonIds(source.kind,source.data,source.verified_at).includes(addon.id))throw Error("Add-on not confirmed by provider");
           item.meta={serviceId:source.id,addonId:addon.id,period:addon.period==="یکبار"?"once":"monthly"};
         }
         validateVpsOrder(item);

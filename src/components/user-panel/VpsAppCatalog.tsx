@@ -127,7 +127,7 @@ export default function VpsAppCatalog({os,resources,selected,onSelect,serviceId,
               {onSelect && <Button size="sm" variant={selected===app.id?"default":"outline"} aria-pressed={selected===app.id}
                 disabled={status!=="compatible"} onClick={()=>onSelect(app.id)}>
                 {selected===app.id?s("انتخاب شده","Selected"):s("انتخاب برای استعلام","Select for quote")}</Button>}
-              {panel && serviceId && verifiedTarget && <DeviceAction serviceId={serviceId} request={{operation:"install-app",resourceId:app.id}}
+              {panel && serviceId && verifiedTarget && <DeviceAction disabled={status!=="compatible"} serviceId={serviceId} request={{operation:"install-app",resourceId:app.id}}
                 label={s("استعلام نصب","Check installation")+" "+app.name}/>}
               <a href={app.docs} target="_blank" rel="noopener noreferrer" className="text-primary underline">{s("راهنمای رسمی","Official guide")}</a>
             </div>

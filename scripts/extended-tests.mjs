@@ -1074,3 +1074,18 @@ test("interactive actions use confirmed outcomes and never treat a queued or unv
     assert.equal(level({},"server-properties-save-v1"),"error");
   }
 });
+
+import {requireAppTarget} from "../supabase/functions/_shared/vps-app-catalog.ts";
+import {eligibleAddonIds} from "../supabase/functions/_shared/service-addons.ts";
+test("installed service checks use only attached capacity and an approved OS and product",()=>{
+  const device={os:"Debian 12",compute:{cores:1,ramMiB:1024},drives:[{attached:true,bytes:15*1024**3},{attached:false,bytes:500*1024**3}]};
+  requireAppTarget("vps","caddy",device);
+  assert.throws(()=>requireAppTarget("vps","wordpress",device));
+  assert.throws(()=>requireAppTarget("dedicated","caddy",device));
+  for (const change of [{os:"Windows Server 2022"},{os:null},{compute:{}},{drives:null},{drives:device.drives.slice(1)}])
+    assert.throws(()=>requireAppTarget("cloud","caddy",{...device,...change}));
+  const state={status:"active",availableAddonIds:["backup-50","litespeed","malware","unknown"]};
+  assert.deepEqual(eligibleAddonIds("vps",state,"2026-01-01"),["backup-50"]);
+  assert.deepEqual(eligibleAddonIds("vps",state,null),[]);
+  assert.deepEqual(eligibleAddonIds("vps",{...state,status:"suspended"},"2026-01-01"),[]);
+});

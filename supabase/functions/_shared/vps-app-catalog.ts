@@ -1,3 +1,4 @@
+import type { DeviceDetails } from "./device-operations.ts";
 export interface VpsApp {
   id:string;
   name:string;
@@ -30,6 +31,28 @@ export function vpsAppCompatibility(app:VpsApp,os:{product:string;version:string
   const {cpu,ram,disk}=resources;
   if (!Number.isFinite(cpu) || !Number.isFinite(ram) || !Number.isFinite(disk)) return "unknown";
   return cpu!>=app.minimum.cpu && ram!>=app.minimum.ram && disk!>=app.minimum.disk ? "compatible" : "resources";
+}
+export function applicationTarget(device: Pick<DeviceDetails,"os"|"compute"|"drives">) {
+  // Do not infer platform from an app filter, location, VM name or IP.
+  const label=device.os?.trim().toLowerCase();
+  const os=label==="ubuntu 24.04 lts" || label==="ubuntu 24.04"
+    ? {product:"ubuntu",version:"24.04 LTS"}
+    : label==="debian 12" ? {product:"debian",version:"12"}
+    : label ? {product:"unsupported",version:""} : undefined;
+  const {cores,ramMiB}=device.compute;
+  const attached=device.drives?.filter(d=>d.attached).map(d=>d.bytes)??[];
+  // A capacity check only. Free space and final compatibility require a provider quote.
+  return {os,resources:{
+    cpu:typeof cores==="number"?cores:undefined,
+    ram:typeof ramMiB==="number"?ramMiB/1024:undefined,
+    disk:attached.length?Math.max(...attached)/1024**3:undefined,
+  }};
+}
+export function requireAppTarget(kind:string, appId:string, device:DeviceDetails) {
+  const app=findVpsApp(appId);
+  const {os,resources}=applicationTarget(device);
+  if (!["vps","cloud","hourly","multilocation"].includes(kind) || !app || !os ||
+      vpsAppCompatibility(app,os,resources)!=="compatible") throw Error("Incompatible or unverified application target");
 }
 export type VpsAppRequest = {appId:string;catalogVersion:number};
 export type VpsAppQuoteRequest = VpsAppRequest & {cartItemId:string};

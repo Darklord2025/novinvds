@@ -41,7 +41,7 @@ export function useDeviceDetails(serviceId:string) {
   const actionRef=useRef(action);
   actionRef.current=action;
   const [revision,setRevision]=useState(0);
-  const [report,setReport]=useState<{serviceId:string;device:DeviceDetails}>();
+  const [report,setReport]=useState<{serviceId:string;device:DeviceDetails;operationsEnabled:boolean}>();
   const [state,setState]=useState<"loading"|"unavailable"|"ready">(preview?"unavailable":"loading");
   useEffect(()=>{
     if (!serviceId || (preview && new URLSearchParams(location.search).get("lab")!=="device")) return;
@@ -51,13 +51,13 @@ export function useDeviceDetails(serviceId:string) {
     void actionRef.current("device-details-v1",{serviceId}).then(result=>{
       if (!result.device) throw Error("Device unavailable");
       if (active) {
-        setReport({serviceId,device:result.device});
+        setReport({serviceId,device:result.device,operationsEnabled:result.operationsEnabled===true});
         setState("ready");
       }
     }).catch(()=>{if(active)setState("unavailable");});
     return ()=>{active=false;};
   },[preview,revision,serviceId]);
-  return {device:report?.serviceId===serviceId?report.device:undefined,state,preview,refresh:()=>setRevision(value=>value+1)};
+  return {operationsEnabled:report?.serviceId===serviceId && report.operationsEnabled,device:report?.serviceId===serviceId?report.device:undefined,state,preview,refresh:()=>setRevision(value=>value+1)};
 }
 
 export function DeviceRuntime({details}:{details:ReturnType<typeof useDeviceDetails>}) {
@@ -81,7 +81,7 @@ export function DeviceRuntime({details}:{details:ReturnType<typeof useDeviceDeta
     {device && <div className="grid gap-3 text-sm sm:grid-cols-3">
       <div><p className="text-muted-foreground">{s("وضعیت","State")}</p><p>{states[device.state]}</p></div>
       <div><p className="text-muted-foreground">{s("مدت فعالیت","Uptime")}</p>
-        <p>{device.uptimeSeconds===null?s("در دسترس نیست","Unavailable"):
+        <p>{device.uptimeSeconds==null?s("در دسترس نیست","Unavailable"):
           s(n(Math.floor(device.uptimeSeconds/60))+" دقیقه",n(Math.floor(device.uptimeSeconds/60))+" minutes")}</p></div>
       <div><p className="text-muted-foreground">{s("زمان دریافت","Observed at")}</p>
         <time dateTime={device.observedAt}>{new Date(device.observedAt).toLocaleString(fa?"fa-IR":"en-US")}</time></div>
