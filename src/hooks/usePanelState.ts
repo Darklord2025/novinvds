@@ -64,6 +64,15 @@ export const usePanelState = () => {
     const tab=params.get("tab");
     if(previousSearch.current!==params.toString()){
       previousSearch.current=params.toString();
+      const service=params.get("service");
+      if(tab && service && servicePages.has(tab) && tab.endsWith("-management") &&
+        (tab!==activeTab || service!==selectedService)){
+        setActiveTabState(tab);
+        setSelectedService(service);
+        setSelectedTicket(null);
+        setIsNewTicket(false);
+        return;
+      }
       if((tab==="cart" || tab==="checkout" || tab==="order-services") && tab!==activeTab){
         setActiveTabState(tab);setSelectedService(null);setSelectedTicket(null);setIsNewTicket(false);return;
       }
@@ -78,7 +87,7 @@ export const usePanelState = () => {
     if(activeTab!=="wallet-topup")url.delete("funding");
     writeTicketRoute(url,isNewTicket,selectedTicket,selectedService);
     if(url.toString()!==location.search.slice(1))setParams(url,{replace:true});
-  },[activeTab,selectedService,selectedTicket,isNewTicket,setParams]);
+  },[activeTab,selectedService,selectedTicket,isNewTicket,setParams,params]);
   const [searchQuery, setSearchQuery] = useState("");
 
   // State for notifications and details

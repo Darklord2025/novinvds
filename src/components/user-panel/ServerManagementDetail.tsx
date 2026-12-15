@@ -39,10 +39,11 @@ export default function ServerManagementDetail({serverId,onBack,onRenew}:{
   const [localSection,setLocalSection]=useState<{serviceId:string;section:string}>();
   const [keyRevision,setKeyRevision]=useState(0);
   const service=getServiceById(serverId);
-  const details=useDeviceDetails(service?.kind!=="hosting" ? service?.id ?? "" : "");
+  const server=service && ["vps","cloud","hourly","dedicated","multilocation"].includes(service.kind) ? service : undefined;
+  const details=useDeviceDetails(server?.id ?? "");
   const {device}=details;
   const back=onBack && <BackButton variant="outline" onClick={onBack}>{s("بازگشت به سرویس‌ها","Back to services")}</BackButton>;
-  if (!service || service.kind==="hosting")
+  if (!server || !service)
     return <div className="space-y-4">{back}<p role="status">{s("سرویس در دسترس نیست.","Service unavailable.")}</p></div>;
 
   const statuses={
@@ -159,8 +160,8 @@ export default function ServerManagementDetail({serverId,onBack,onRenew}:{
           {service.kind==="dedicated"&&<Button variant="outline" onClick={()=>changeSection("upgrade")}>{s("ارتقای سخت‌افزار","Hardware upgrades")}</Button>}
         </nav>
         {(service.kind==="hourly"||service.billingCycle==="Hourly") && <HourlyUsage serviceId={service.id}/>}
-        {service.billingCycle==="Daily" && <p>{s("دوره روزانه تا","Daily term through")} <bdi>{service.expiry}</bdi></p>}
-        {service.kind==="multilocation" && <p>{device?.region} · <bdi>{device?.datacenterId}</bdi> · {s("انتقال IP فقط در شبکه سازگار همان ارائه‌دهنده و دیتاسنتر مجاز است.","IP moves require the same provider, datacenter and a compatible network.")}</p>}
+        {service.billingCycle==="Daily" && <p>{s("دوره روزانه تا","Daily term through")} <bdi>{localize(service.expiry,fa)}</bdi></p>}
+        {service.kind==="multilocation" && <p>{device && <><bdi>{device.region}</bdi> · <bdi>{device.datacenterId}</bdi> · </>}{s("انتقال IP فقط در شبکه سازگار همان ارائه‌دهنده و دیتاسنتر مجاز است.","IP moves require the same provider, datacenter and a compatible network.")}</p>}
         <InfrastructureStatus serviceId={service.id} kind="device-operation" label={operation=>deviceOperationName(operation,fa)}
           renderExtra={id=><OperationProgress serviceId={service.id} requestId={id}/>}/>
         <InfrastructureStatus serviceId={service.id} kind="ip-operation"/>

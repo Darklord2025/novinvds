@@ -26,7 +26,7 @@ import { sessionPhase, SESSION_WARNING } from "../src/hooks/usePanelSession.ts";
 import { createNavigationHandlers } from "../src/services/panelNavigationService.tsx";
 import { addonsFor } from "../src/data/serviceAddons.ts";
 import {
-  deviceRequest,readDeviceConsole,readDeviceDetails,readDeviceProgress,readDeviceQuote,
+  deviceRequest,deviceAccess,readDeviceConsole,readDeviceDetails,readDeviceProgress,readDeviceQuote,
 } from "../supabase/functions/_shared/device-operations.ts";
 import {backupSchedule,readRecoveryQuote,recoveryQuoteInput} from "../supabase/functions/_shared/infrastructure-review.ts";
 import {infrastructureOutcome,infrastructureRevalidated} from "../supabase/functions/_shared/infrastructure-outcome.ts";
@@ -43,6 +43,20 @@ test("device data is bound to the owned provider identity and omits undisclosed 
     secret:"private-data"};
   const device=readDeviceDetails(response,source,now);
   assert.equal(device.state,"running");
+  for (const [status,enabled] of [["suspended",true],["active",false],["expired",true],[undefined,true]]) {
+    const view=deviceAccess({...device,consoleAvailable:true,consoleModes:["vnc"],
+      powerSchedules:{options:[{id:"option"}],active:[{id:"active"}]},
+      drives:[{...device.drives[0],operations:["resize-drive"]}],changes:[{change:"clone"}]},status,enabled);
+    assert.deepEqual(view.operations,[]);
+    assert.deepEqual(view.drives[0].operations,[]);
+    assert.deepEqual(view.changes,[]);
+    assert.equal(view.consoleAvailable,false);
+    assert.deepEqual(view.consoleModes,[]);
+    assert.deepEqual(view.powerSchedules.options,[]);
+    assert.equal(view.powerSchedules.active.length,1);
+    assert.equal(view.state,"running");
+  }
+  assert.deepEqual(deviceAccess(device,"expiring",true).operations,["shutdown"]);
   assert.equal(device.network[0].addresses[1].family,6);
   assert.equal(device.drives[0].bootOrder,1);
   assert.deepEqual(device.compute,{cores:4});

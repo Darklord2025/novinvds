@@ -223,6 +223,17 @@ export function readDeviceDetails(value: unknown, source: Identity, now = Date.n
     cloudInit:cloudInit ? {enabled:cloudInit.enabled===true,metadataConfigured:cloudInit.metadataConfigured===true} : null };
 }
 
+// A provider may expose read-only inventory for an inactive subscription.
+// Keep the observed state and history, but never offer write or console access.
+export function deviceAccess(device: DeviceDetails, status: unknown, enabled: boolean): DeviceDetails {
+  if (enabled && (status === "active" || status === "expiring")) return device;
+  return {
+    ...device, operations: [], changes: [], consoleAvailable: false, consoleModes: [],
+    drives: device.drives?.map(drive => ({...drive, operations: []})) ?? null,
+    powerSchedules: device.powerSchedules && {...device.powerSchedules, options: []},
+  };
+}
+
 export function availableDeviceOperation(request:DeviceRequest, device:DeviceDetails) {
   const operation=request.operation;
   if (operation==="power-schedule") {

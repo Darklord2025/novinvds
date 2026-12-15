@@ -26,7 +26,7 @@ import { parseVpsIdentity } from "../_shared/vps-identity.ts";
 import { blankServerProperties, panelServerKinds, serverProperties, validServerTag } from "../_shared/server-properties.ts";
 import { infrastructureIdentity, ipReviewRequest, readIpReview, readRecoveryReview, recoveryQuoteInput, readRecoveryQuote,
   availableRecovery, destructiveRecovery, requireRecoveryConsent } from "../_shared/infrastructure-review.ts";
-import { availableDeviceOperation, deviceRequest, readDeviceConsole, readDeviceDetails, readDeviceProgress, readDeviceQuote } from "../_shared/device-operations.ts";
+import { availableDeviceOperation, deviceRequest, readDeviceConsole, deviceAccess, readDeviceDetails, readDeviceProgress, readDeviceQuote } from "../_shared/device-operations.ts";
 import { bankReconciliationEvidence } from "../_shared/bank-reconciliation.ts";
 import { parsePanelPublicKey } from "../_shared/ssh-public-key.ts";
 import { deterministicFinanceAdvisor } from "../_shared/finance-advice.ts";
@@ -242,13 +242,13 @@ Deno.serve(async (req: Request) => {
         if (!["vps","dedicated","cloud","hourly","multilocation"].includes(row.kind)
           || !row.verified_at || !Number.isFinite(Date.parse(row.verified_at)))
           throw Error("Verified server required");
-        return infrastructureIdentity(row.data);
+        return {identity:infrastructureIdentity(row.data),status:row.data?.status};
       };
       if (a === "server-management-identity-v1") {
         const source = await serverIdentity(b.serviceId).catch(() => null);
-        return json({serverId:source?.providerServerId ?? null});
+        return json({serverId:source?.identity.providerServerId ?? null});
       }
-      const source = await serverIdentity(b.serviceId);
+      const {identity:source,status:subscriptionStatus} = await serverIdentity(b.serviceId);
       const readDevice = async () => readDeviceDetails(await provider("device/details-v1",{userId:uid,service:source}),source,Date.now(),uid);
       const readApps = async () => readInstalledVpsApps(await provider("software/installed-v1",{userId:uid,service:source}),source);
       if (a === "device-details-v1"){
@@ -261,7 +261,7 @@ Deno.serve(async (req: Request) => {
           device.consoleAvailable=false;
           device.consoleModes=[];
         }
-        return json({device});
+        return json({device:deviceAccess(device,subscriptionStatus,Deno.env.get("PANEL_INFRASTRUCTURE_PROVIDER_ENABLED")==="true")});
       }
       if(a==="cloud-init-draft-v1"){
         if(Deno.env.get("PANEL_INFRASTRUCTURE_PROVIDER_ENABLED")!=="true")throw Error("Provider unavailable");
@@ -415,7 +415,7 @@ Deno.serve(async (req: Request) => {
         return json({...await readRecovery(),recoveryDestructiveEnabled,
           operationsEnabled:Deno.env.get("PANEL_INFRASTRUCTURE_PROVIDER_ENABLED")==="true" && ["active","expiring"].includes(service.data?.status)});
       }
-      const target = b.mode === "reassign" ? await serverIdentity(b.targetServiceId) : undefined;
+      const target = b.mode === "reassign" ? (await serverIdentity(b.targetServiceId)).identity : undefined;
       const request = ipReviewRequest(source,b.mode,target);
       const response: unknown = await provider("network/ip-review-v1",{userId:uid,...request});
       const quote = readIpReview(response,request);

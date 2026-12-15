@@ -1,3 +1,4 @@
+import ServiceOperationsMenu from "./ServiceOperationsMenu";
 import { useServicePrice } from "@/hooks/useServicePrice";
 import { inToman } from "@/lib/billing";
 import BackButton from "./BackButton";
@@ -186,16 +187,18 @@ export default function WHMCSServicesPage({
                 )}
               </p>
             )}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
-                className="flex-1"
+                className="flex-1 gap-1 px-2"
                 onClick={() => onManageService(v.id, v.kind)}
               >
                 <Settings size={15} />
                 {s("مدیریت", "Manage")}
               </Button>
+              <ServiceOperationsMenu service={v}/>
               <Button
                 variant="outline"
+                className="gap-1 px-2"
                 onClick={() => onRenewService(v.id, v.kind)}
               >
                 <RefreshCw size={15} />

@@ -15,6 +15,7 @@ const browser=await chromium.launch({channel:'msedge',headless:true});try{const 
 import { previewSnapshot } from "/src/lib/panel-demo.ts";
 const session={user:{id:"local-fixture",email:"sample@example.invalid"}};
 const snapshot=previewSnapshot();
+snapshot.services.find(s=>s.id==="CLD-2211").billingCycle="Daily";
 window.mockCalls=[];
 export const supabase={auth:{getSession:async()=>({data:{session}}),onAuthStateChange:fn=>{queueMicrotask(()=>fn("INITIAL_SESSION",session));return {data:{subscription:{unsubscribe(){}}}}},mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},functions:{invoke:async(name,{body})=>{window.mockCalls.push(body.action);if(name==='account-security')return {data:{expired:false,minutes:60,remainingMs:3600000,required:false}};if(body.action==='snapshot')return {data:structuredClone(snapshot)};if(body.action==='notifications-v1')return {data:{notifications:snapshot.notifications||[]}};return {error:{message:"offline MOCK"}}}}}
 `});if(u.pathname==='/api/market-rates')return r.fulfill({json:{usdToman:90000,receivedAt:new Date().toISOString(),fxAsOf:new Date().toISOString(),crypto:[]}});if(u.pathname.startsWith('/api/'))return r.abort();return r.continue()});await page.addInitScript(lang=>{localStorage.setItem('novin.language',lang);localStorage.setItem("nv-theme","dark")},lang);page.on('pageerror',e=>{console.error(e.message.slice(0,120));process.exitCode=1;});return page};
@@ -95,6 +96,7 @@ assert.equal(new URL(p.url()).searchParams.get("tab"),"order-services");
 console.log("MOCK account: both modal routes, count, remove, empty cart, checkout and reload passed");
 await p.close();
 }
+
 {
   const p=await open("en");
   const currency=p.locator("select:has(option[value='USD'])").first();
@@ -121,6 +123,52 @@ await p.close();
   await card("HOST-1122").getByText(/2\.54 USD/).waitFor({state:"hidden"});
   await p.close();
   console.log("MOCK account: scope of USD, invoice, wallet and preference after reload passed");
+}
+
+
+{
+  const p=await open('en',390);
+  for(const [id,title,section] of [
+    ["VPS-1234","Server controls and history","operations"],
+    ["DED-9012","Hardware controls and history","operations"],
+    ["HRL-3456","Operations and hourly usage","operations"],
+    ["CLD-2211","Operations and daily term","operations"],
+    ["MUL-7745","Operations and IP move rules","operations"],
+    ["HOST-7890","Files / FTP","files"],
+    ["VPS-1234","Schedules","schedules"]
+  ]) {
+    await p.goto(origin+"/user-panel?tab=servers");
+    const card=p.locator("article").filter({hasText:id});
+    await card.getByRole("button",{name:"Operations",exact:true}).click();
+    await p.getByRole("menuitem",{name:title,exact:true}).waitFor();
+    if(section==="files")assert.equal(await p.getByRole("menuitem",{name:"Schedules"}).count(),0);
+    await p.waitForTimeout(300);
+    if(id.startsWith("DED"))await p.screenshot({path:out+"menu-dedicated.png"});
+    await p.getByRole("menuitem",{name:title,exact:true}).click();
+    const check=async()=>{
+      await p.locator('[role="tab"][aria-selected="true"]').filter({hasText:new RegExp("^"+(section==="files"?"Files / FTP":section)+"$","i")}).waitFor();
+      const query=new URL(p.url()).searchParams;
+      assert.equal(query.get("service"),id);
+      assert.equal(query.get("section"),section);
+      if(section==="operations") {
+        await p.getByText("Verified power controls are unavailable for this device.",{exact:true}).waitFor();
+        assert.equal(await p.getByText("Power schedules",{exact:true}).count(),0);
+      }
+      if(section==="files") {
+        await p.getByText("Verified panel access is unavailable.",{exact:true}).waitFor();
+        assert.ok(await p.getByRole("button",{name:"FTP accounts",exact:true}).isDisabled());
+      }
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),id+" width");
+      assert.equal(await p.evaluate(()=>window.mockCalls.some(a=>a?.endsWith("confirm-v1"))),false);
+    };
+    await check();
+    await p.reload();
+    await check();
+    await p.locator('[role="tabpanel"][data-state="active"]').first().scrollIntoViewIfNeeded();
+    await p.screenshot({path:out+id+"-"+section+".png"});
+    console.log("MOCK navigation and reload",id,section);
+  }
+  await p.close();
 }
 
 } finally { await browser.close(); }
