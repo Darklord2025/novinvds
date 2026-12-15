@@ -32,8 +32,8 @@ export default function CurrencyControl({
           aria-label={fa ? "واحد نمایش قیمت‌ها" : "Price display currency"}
           title={
             fa
-              ? "فقط نمایش؛ مبلغ اصلی فاکتور و پرداخت تغییر نمی‌کند."
-              : "Display only; invoice and settlement amounts remain unchanged."
+              ? "فقط برای قیمت خدمات خارجی با کشور مشخص"
+              : "Only for foreign services with a known country"
           }
           value={currency}
           onChange={(e) => setCurrency(e.target.value as "TOMAN" | "USD")}
@@ -46,8 +46,8 @@ export default function CurrencyControl({
       {detailed && (
         <p className="text-xs text-muted-foreground leading-7">
           {fa
-            ? "نمایش دلار، برآورد با نرخ مرجع آنلاین است؛ نرخ تسویه درگاه و مبلغ اصلی سند جداگانه تأیید می‌شوند."
-            : "USD displays an estimate using online reference FX. Gateway settlement rates and original document amounts are confirmed separately."}
+            ? "معادل تقریبی دلار فقط برای خدمات خارجی با کشور مشخص است. قیمت خدمات ایران، موجودی، بدهی، فاکتور و مبلغ پرداخت تغییر نمی‌کند."
+            : "USD estimates apply only to known foreign services. Iranian prices, balances, debt, invoices and payment amounts stay unchanged."}
           {currency === "USD" && (
             <span className="block" role="status">
               {rate

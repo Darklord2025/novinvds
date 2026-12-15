@@ -1,5 +1,3 @@
-import { displayUsdNumber } from "@/lib/display-currency";
-import { useDisplayCurrency } from "@/contexts/DisplayCurrencyContext";
 import { inToman, type Currency } from "@/lib/billing";
 import { usePanelCopy } from "./PanelPrimitives";
 export default function MoneyAmount({
@@ -12,8 +10,7 @@ export default function MoneyAmount({
   stacked?: boolean;
 }) {
   const { n, s } = usePanelCopy();
-  const display = useDisplayCurrency(),
-    amount = display.value(inToman(value, currency));
+  const amount = inToman(value, currency);
   return (
     <span
       className={
@@ -23,17 +20,10 @@ export default function MoneyAmount({
       }
     >
       <bdi dir="ltr" className="tabular-nums whitespace-nowrap font-inherit">
-        {amount === null
-          ? "—"
-          : (display.currency === "USD" ? "≈ " : "") +
-            n(
-              display.currency === "USD"
-                ? displayUsdNumber(amount)
-                : amount.toLocaleString("en-US", { maximumFractionDigits: 1 }),
-            )}
+        {n(amount.toLocaleString("en-US", { maximumFractionDigits: 1 }))}
       </bdi>
       <small className="font-normal text-xs whitespace-nowrap">
-        {display.currency === "USD" ? s("دلار", "USD") : s("تومان", "Toman")}
+        {s("تومان", "Toman")}
       </small>
     </span>
   );

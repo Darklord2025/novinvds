@@ -1,4 +1,3 @@
-import { useDisplayCurrency } from "@/contexts/DisplayCurrencyContext";
 import { panelDate } from "@/lib/panel-date";
 import { searchText } from "@/lib/localized-number";
 import MoneyAmount from "./MoneyAmount";
@@ -56,7 +55,6 @@ export default function InvoicesPage({
   initialMode?: "view" | "pay";
 }) {
   const { data, preview, action } = usePanelData();
-  const display = useDisplayCurrency();
   const { fa, s, n, money } = usePanelCopy();
   const [selectedId, setSelectedId] = useState<string | null>(
       initialInvoiceId ?? null,
@@ -187,14 +185,6 @@ export default function InvoicesPage({
           </div>
         }
       />
-      {display.currency === "USD" && (
-        <p className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4 text-xs leading-7">
-          {s(
-            "معادل دلاری فقط برای نمایش است؛ سند اصلی، فایل PDF و مبلغ قابل پرداخت بر مبنای تومان باقی می‌مانند.",
-            "USD equivalents are for display only. Original documents, PDFs and payable amounts remain in Toman.",
-          )}
-        </p>
-      )}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
         <ColorStat
           title={s("همه فاکتورها", "All invoices")}

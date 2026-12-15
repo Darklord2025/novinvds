@@ -1,3 +1,4 @@
+import { useServicePrice } from "@/hooks/useServicePrice";
 import { inToman } from "@/lib/billing";
 import BackButton from "./BackButton";
 import { useState } from "react";
@@ -22,7 +23,7 @@ import {
 } from "@/lib/service-filters";
 import ServiceFilters from "./ServiceFilters";
 import { serviceIPs } from "@/lib/serviceIdentity";
-import { formatMoney } from "@/lib/billing";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 interface Props {
@@ -41,8 +42,9 @@ export default function WHMCSServicesPage({
   onBack,
   initialKind = "all",
 }: Props) {
+  const servicePrice = useServicePrice();
   const { userServices, preview } = useServiceCatalog(),
-    { fa, s, n, money } = usePanelCopy();
+    { fa, s, n } = usePanelCopy();
   const [kind, setKind] = useState<ServiceFilter>(
       initialKind === "cloud" ? "daily" : initialKind,
     ),
@@ -171,7 +173,7 @@ export default function WHMCSServicesPage({
               </p>
             </div>
             <p className="font-bold text-sm">
-              {money(inToman(v.amount, v.currency))}{" "}
+              {servicePrice(inToman(v.amount, v.currency), v.country)}{" "}
               <span className="font-normal text-xs text-muted-foreground">
                 / {cycleLabel(v.billingCycle, fa)}
               </span>

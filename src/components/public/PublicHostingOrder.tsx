@@ -1,3 +1,4 @@
+import { useServicePrice } from "@/hooks/useServicePrice";
 import HostingFixedOptions from "@/components/user-panel/HostingFixedOptions";
 import HostingFixedSummary from "@/components/user-panel/HostingFixedSummary";
 import { hostingAddonEstimate, hostingResources } from "../../../supabase/functions/_shared/hosting-order";
@@ -34,7 +35,8 @@ import { useSiteCopy } from "./site-copy";
 import { DirectionArrow } from "./SiteLayout";
 
 export default function PublicHostingOrder({ profile }: { profile: string }) {
-  const { s, n, money } = useSiteCopy(),
+  const servicePrice = useServicePrice();
+  const { s, n } = useSiteCopy(),
     [params] = useSearchParams(),
     navigate = useNavigate(),
     { addItem } = useCart();
@@ -419,8 +421,8 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
                     )}
                   </span>
                   <bdi>
-                    {money(
-                      line.total * (period === "yearly" && !usage ? 12 : 1),
+                    {servicePrice(
+                      line.total * (period === "yearly" && !usage ? 12 : 1), country,
                     )}
                   </bdi>
                 </div>
@@ -432,7 +434,7 @@ export default function PublicHostingOrder({ profile }: { profile: string }) {
           {trial
             ? s("بدون هزینهٔ تست", "No trial charge")
             : valid
-              ? money(total)
+              ? servicePrice(total, country)
               : "—"}
           <small>
             {trial

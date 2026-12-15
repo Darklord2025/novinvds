@@ -95,4 +95,32 @@ assert.equal(new URL(p.url()).searchParams.get("tab"),"order-services");
 console.log("MOCK account: both modal routes, count, remove, empty cart, checkout and reload passed");
 await p.close();
 }
+{
+  const p=await open("en");
+  const currency=p.locator("select:has(option[value='USD'])").first();
+  const go=tab=>p.goto(origin+"/user-panel?tab="+tab);
+  await go("invoices");
+  await p.getByText("INV-1001",{exact:true}).waitFor();
+  await currency.selectOption("USD");
+  await p.reload();
+  await p.getByText("INV-1001",{exact:true}).waitFor();
+  assert.equal(await currency.inputValue(),"USD");
+  assert.match(await p.locator("body").innerText(),/236,500\s+Toman/);
+  await p.screenshot({path:out+"invoices-usd.png"});
+  await go("wallet");
+  await p.getByText("Usage overview",{exact:true}).waitFor();
+  assert.match(await p.locator("body").innerText(),/950,000\s+Toman/);
+  await go("servers");
+  const card=id=>p.locator("article").filter({hasText:id});
+  await card("HOST-1122").getByText(/2\.54 USD/).waitFor();
+  assert.doesNotMatch(await card("HOST-7890").innerText(),/USD/);
+  assert.doesNotMatch(await card("VPS-1234").innerText(),/USD/);
+  await card("HOST-1122").scrollIntoViewIfNeeded();
+  await p.screenshot({path:out+"services-usd.png"});
+  await currency.selectOption("TOMAN");
+  await card("HOST-1122").getByText(/2\.54 USD/).waitFor({state:"hidden"});
+  await p.close();
+  console.log("MOCK account: scope of USD, invoice, wallet and preference after reload passed");
+}
+
 } finally { await browser.close(); }
