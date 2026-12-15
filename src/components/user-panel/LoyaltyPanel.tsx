@@ -16,7 +16,8 @@ type Reward = {
 type Claim = { id: string; title: Copy; cost: number; state: string; created_at: string; expires_at?: string };
 type Club = {
   balance: number; qualifying: number; qualifyingDays: number; level: Level; next: Level | null;
-  rules: { event: string; points: number; toman_per_unit?: number; max_points: number }[];
+  tiers?: Level[];
+  rules: { verifiedCount?: number; earned?: number; event: string; points: number; toman_per_unit?: number; max_points: number }[];
   history: { id: string; event: string; type: string; points: number; note?: string; at: string }[];
   rewards: Reward[]; claims: Claim[];
 };
@@ -38,15 +39,17 @@ export default function LoyaltyPanel() {
   const claimInFlight = useRef(false);
   const [club, setClub] = useState<Club | null>(null);
   const [error, setError] = useState(false);
+  const [attempt,retry]=useState(0);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   useEffect(() => {
     let active = true;
+    setError(false);
     void call.current("loyalty-status", {})
       .then(result => { if (active) setClub(result.club); })
       .catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
 
   const text = (copy: Copy) => fa ? copy.fa : copy.en;
   const events: Record<string, string> = {
@@ -84,9 +87,11 @@ export default function LoyaltyPanel() {
   if (!club) return (
     <p className="p-4 text-sm text-muted-foreground" role={error ? "alert" : "status"}>
       {error ? s("دریافت وضعیت باشگاه ممکن نیست.", "The club could not be loaded.") : s("در حال دریافت وضعیت باشگاه…", "Loading club status…")}
+      {error && <Button variant="outline" className="ms-2" onClick={()=>retry(value=>value+1)}>{s("تلاش دوباره","Try again")}</Button>}
     </p>
   );
 
+  const visibleTiers = club.tiers?.length ? club.tiers : preview ? tiers.map((tier,rank)=>({...tier,rank,threshold:undefined})) : [club.level,...(club.next?[club.next]:[])];
   const currentTier = tiers.find(tier => tier.id === club.level.id);
   const LevelIcon = currentTier?.Icon ?? Award;
   const threshold = club.next?.threshold ?? 0;
@@ -136,7 +141,8 @@ export default function LoyaltyPanel() {
       <section aria-labelledby="club-tiers" className="space-y-3">
         <h2 id="club-tiers" className="text-lg font-bold">{s("سطوح عضویت", "Membership tiers")}</h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {tiers.map(({ id, title, Icon }, rank) => {
+          {visibleTiers.map(({ id, title, rank, threshold:required }) => {
+            const Icon=tiers.find(tier=>tier.id===id)?.Icon??Award;
             const current = club.level.id === id;
             const next = club.next?.id === id ? club.next : null;
             return <div key={id} aria-current={current ? "step" : undefined} className={`nv-club-tier nv-club-tier-${id}`}>
@@ -144,7 +150,8 @@ export default function LoyaltyPanel() {
               <h3 className="font-bold">{text(current ? club.level.title : next?.title ?? title)}</h3>
               <p className="text-xs text-muted-foreground">{current ? s("سطح فعلی", "Current tier")
                 : next ? n(next.threshold) + s(" امتیاز واجدشرایط", " qualifying points")
-                : club.level.rank > rank ? s("پشت سر گذاشته‌اید", "Reached") : s("سطح بالاتر", "Higher tier")}</p>
+                : club.level.rank > rank ? s("پشت سر گذاشته‌اید", "Reached") : s("سطح بالاتر", "Higher tier")}
+                {!next && required!==undefined && <span className="block mt-1">{s("حداقل امتیاز واجدشرایط","Minimum qualifying points")} · {n(required)}</span>}</p>
             </div>;
           })}
         </div>
@@ -193,7 +200,11 @@ export default function LoyaltyPanel() {
         </section>
 
         <section aria-labelledby="club-earn" className="nv-club-section space-y-4">
-          <h2 id="club-earn" className="flex items-center gap-2 text-lg font-bold"><Sparkles size={20} />{s("راه‌های کسب امتیاز", "Ways to earn points")}</h2>
+          <h2 id="club-earn" className="flex items-center gap-2 text-lg font-bold"><Sparkles size={20} />{s("مأموریت‌ها و قوانین امتیاز", "Quests and earning rules")}</h2>
+          <p className="text-xs text-muted-foreground leading-6">
+            {s("فقط فعالیت‌های تأییدشده و برگشت‌نخورده در دورهٔ عضویت محاسبه می‌شوند. امتیاز باشگاه از موجودی و پورسانت جداست.",
+              "Only verified, unreversed activities in the qualifying period count. Club points are separate from wallet funds and commissions.")}
+          </p>
           {club.rules.length ? <ul className="divide-y">
             {club.rules.map(rule => {
               const Icon = ruleIcons[rule.event as keyof typeof ruleIcons] ?? Sparkles;
@@ -202,10 +213,14 @@ export default function LoyaltyPanel() {
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold">{events[rule.event] || rule.event}</h3>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {n(rule.points)} {s("امتیاز", "points")}
+                    {n(rule.points)} {s("امتیاز", rule.points===1?"point":"points")}
                     {rule.toman_per_unit ? s(" به ازای هر ", " per ") + rawMoney(rule.toman_per_unit) : ""}
-                    {" · "}{s("سقف ", "Cap ")}{n(rule.max_points)}
+                    {" · "}{s("سقف هر رویداد ", "Per-event cap ")}{n(rule.max_points)}
                   </p>
+                  {rule.verifiedCount!==undefined && rule.earned!==undefined && <p className="mt-2 text-sm font-medium">
+                    {s("فعالیت تأییدشده","Verified activities")} · {n(rule.verifiedCount)}
+                    {" · "}{s("امتیاز کسب‌شده","Points earned")} · {n(rule.earned)}
+                  </p>}
                 </div>
               </li>;
             })}

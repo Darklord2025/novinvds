@@ -491,7 +491,7 @@ Deno.serve(async (req: Request) => {
       return json({read:true});
     }
     if (a === "loyalty-status") {
-      const {data:club}=check(await db.rpc("panel_loyalty_snapshot",{p_user:uid}));
+      const {data:club}=check(await db.rpc("panel_loyalty_progress_v1",{p_user:uid}));
       return json({club});
     }
     if (a === "loyalty-claim") {

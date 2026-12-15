@@ -29,6 +29,10 @@ if(body.action==='server-properties-save-v1'){
 if(body.action==='device-details-v1' && ["VPS-1234","VPS-5678","HRL-3456"].includes(body.serviceId) && location.search.includes("section=software")){
   return {data:{operationsEnabled:true,device:{state:"running",datacenterId:"test-dc",uptimeSeconds:null,observedAt:new Date().toISOString(),os:body.serviceId==="VPS-5678"?"Windows Server 2022":"Debian 12",compute:{cores:1,ramMiB:1024},drives:[{attached:true,bytes:15*1024**3}],operations:[],changes:[]}}};
 }
+if(body.action==='loyalty-status'){
+  const tiers=[{id:'base',rank:0,threshold:0,title:{fa:'پایه',en:'Base'}},{id:'silver',rank:1,threshold:50,title:{fa:'نقره‌ای',en:'Silver'}},{id:'gold',rank:2,threshold:150,title:{fa:'طلایی',en:'Gold'}},{id:'platinum',rank:3,threshold:400,title:{fa:'پلاتینیوم',en:'Platinum'}}];
+  return {data:{club:{balance:12,qualifying:12,qualifyingDays:365,level:tiers[0],next:tiers[1],tiers,rules:[{event:'purchase',points:1,toman_per_unit:100000,max_points:1000,verifiedCount:2,earned:12}],history:[],claims:[],rewards:[]}}};
+}
 if(name==='account-security')return {data:{expired:false,minutes:60,remainingMs:3600000,required:false}};if(body.action==='snapshot')return {data:structuredClone(snapshot)};if(body.action==='notifications-v1')return {data:{notifications:snapshot.notifications||[]}};return {error:{message:"offline MOCK"}}}}}
 `});if(u.pathname==='/api/market-rates')return r.fulfill({json:{usdToman:90000,receivedAt:new Date().toISOString(),fxAsOf:new Date().toISOString(),crypto:[]}});if(u.pathname.startsWith('/api/'))return r.abort();return r.continue()});await page.addInitScript(lang=>{localStorage.setItem('novin.language',lang);localStorage.setItem("nv-theme","dark")},lang);page.on('pageerror',e=>{console.error(e.message.slice(0,120));process.exitCode=1;});return page};
 for(const [lang,w] of [['fa',1440],['en',390]]){
@@ -232,4 +236,23 @@ await p.close();
   console.log("MOCK applications: hardware, OS, suspension, license and target change checked");
 }
 
+
+for(const [lang,width] of [["en",390],["fa",1440]]) {
+  const p=await open(lang,width);
+  await p.goto(origin+"/user-panel?tab=loyalty");
+  const progress=p.getByRole("progressbar");
+  await progress.waitFor();
+  assert.equal(await progress.getAttribute("aria-valuenow"),"12");
+  assert.equal(await progress.getAttribute("aria-valuemax"),"50");
+  const counts=p.getByText(/Verified activities|فعالیت تأییدشده/).first();
+  await counts.waitFor();
+  assert.match(await counts.innerText(),lang==="en"?/2.*12/:/۲.*۱۲/);
+  assert.match(await p.locator(".nv-club-tier-platinum").innerText(),lang==="en"?/400/:/۴۰۰/);
+  await counts.scrollIntoViewIfNeeded();
+  await p.screenshot({path:out+"club-"+lang+".png"});
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  assert.equal(await p.evaluate(()=>window.mockCalls.includes("loyalty-claim")),false);
+  await p.close();
+  console.log("MOCK club rules, level, threshold and qualifying activity",lang);
+}
 } finally { await browser.close(); }

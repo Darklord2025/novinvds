@@ -1631,4 +1631,25 @@ await db.exec(await readFile("supabase/migrations/20261215090000_panel_operation
   assert.equal(await ledgerTotal(owner),balance);
   console.log("Operation SQL passed: scoped history, attention events, no duplicate, preference, redaction, unchanged balance.");
 }
+await db.exec(await readFile("supabase/migrations/20261215100000_panel_loyalty_progress.sql","utf8"));
+{
+  const owner=await scalar("insert into auth.users(id) values(gen_random_uuid()) returning id");
+  const other=await scalar("insert into auth.users(id) values(gen_random_uuid()) returning id");
+  const balance=await ledgerTotal(owner);
+  const progress=user=>scalar("select panel_loyalty_progress_v1($1)",[user]);
+  const earn=()=>scalar("select panel_record_loyalty_event($1,'purchase','local-test',200000,'synthetic evidence')",[owner]);
+  const first=await earn();
+  assert.equal(first,await earn());
+  const purchase=async user=>(await progress(user)).rules.find(r=>r.event==="purchase");
+  assert.equal((await purchase(owner)).verifiedCount,1);
+  assert.equal((await purchase(owner)).earned,2);
+  assert.equal((await purchase(other)).verifiedCount,0);
+  assert.equal((await progress(owner)).tiers.length,4);
+  await db.query("select panel_reverse_loyalty_event($1,'refund','synthetic evidence')",[first]);
+  assert.equal((await purchase(owner)).earned,0);
+  assert.equal((await purchase(owner)).verifiedCount,0);
+  assert.equal(await ledgerTotal(owner),balance);
+  assert.equal(await scalar("select has_function_privilege('authenticated','public.panel_loyalty_progress_v1(uuid)','execute')"),false);
+  console.log("Club SQL passed: scoped progress, reversal, repeated evidence, unchanged wallet, service-only read.");
+}
 await db.close();
