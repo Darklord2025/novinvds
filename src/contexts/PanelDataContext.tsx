@@ -1,5 +1,6 @@
 import { watchInbox } from "@/lib/watch-inbox";
-import {notice,eventFeedback} from "@/components/ui/panel-notice";
+import {eventFeedback,shouldNotify} from "@/lib/panel-feedback";
+import {notice} from "@/components/ui/panel-notice";
 import {ticketFileProblem,validatedTicketMime,type TicketFile} from "../../supabase/functions/_shared/ticket-files";
 import type { PersonalCalendarEvent } from "@/lib/panel-calendar";
 import { previewCommissionReceipt } from "@/lib/preview-commission";
@@ -132,7 +133,7 @@ export function PanelDataProvider({
     }
   },[data.notifications,ready,error,preview,language]);
   const trackingOperation = data.requests.some(r =>
-    ["pending","processing","provider-pending"].includes(r.status) &&
+    ["pending","processing","provider-pending","awaiting_funds"].includes(r.status) &&
     (r.kind.endsWith("-operation") || r.kind === "reactivation-review-v1"));
   useEffect(() => {
     if (preview || !ready) return;
@@ -158,14 +159,14 @@ export function PanelDataProvider({
   const action = async (name: string, payload: Record<string, unknown>, files: File[] = []) => {
     if (ticketFileProblem(files)) throw Error("پیوست مجاز نیست / Invalid attachment");
     if (!preview) {
-      const inform=/confirm-v1$|ticket-(create|close|reply)|^withdraw$|^cart-invoice$|invoice-pay|funding-receipt|ssh-key-(save|delete)|-save(-v1)?$|^renewal$|^debt-pay-v1$|^hosting-upgrade/.test(name);
-      const eventId=name+"-"+String(payload.requestId||payload.serviceId||payload.id||payload.invoiceId||"account");
+      const inform=shouldNotify(name,payload);
+      const eventId=inform ? crypto.randomUUID() : "";
       const fa=language==="fa";
       if(inform)notice(eventId,"processing",fa,fa?"در حال ارسال درخواست":"Submitting request");
       let result;
       try{result=await api(name,payload,files)}
       catch(e){if(inform)notice(eventId,"error",fa,fa?"ثبت درخواست تأیید نشد":"Request could not be confirmed");throw e}
-      if(inform){const [kind,label]=eventFeedback(name,result?.status,fa);notice(eventId,kind,fa,label)}
+      if(inform){const [kind,label]=eventFeedback(name,result,fa);notice(eventId,kind,fa,label)}
       if(["hosting-access-v1","finance-debts-v1"].includes(name))return result;
       if (name === "loyalty-status" && result.club?.level) {
         const {balance,level}=result.club;

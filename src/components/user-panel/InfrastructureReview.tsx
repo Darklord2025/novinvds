@@ -108,6 +108,7 @@ export function InfrastructureStatus({serviceId,kind,label,renderExtra,productKi
     return name ? (product==="snapshot"?s("اسنپ‌شات","Snapshot"):s("پشتیبان","Backup"))+" · "+s(...name) : "";
   };
   const labels:Record<string,string> = {
+    quoted:s("استعلام","Quoted"),
     pending:s("در صف اجرا","Queued"),
     awaiting_funds:s("در انتظار افزایش موجودی","Awaiting funding"),
     requote:s("استعلام تازه لازم است","A new quote is required"),
@@ -136,6 +137,12 @@ export function InfrastructureStatus({serviceId,kind,label,renderExtra,productKi
             void action("recovery-cancel-continuation-v1",{requestId:row.id})
               .catch((failure) => setError(failure.message)).finally(() => setCancelling(false));
           }}>{s("لغو ادامهٔ خودکار","Cancel automatic continuation")}</Button>}
+        {kind!=="device-operation" && !!row.deviceHistory?.length && <details className="w-full text-xs">
+          <summary className="cursor-pointer">{s("تاریخچه عملیات","Operation history")}</summary>
+          <ol className="space-y-1 py-2">{row.deviceHistory.map(({at,status},index)=>
+            <li key={index}>{labels[status]??status} · <time dateTime={at}>{new Date(at).toLocaleString(fa?"fa-IR":"en-US")}</time></li>
+          )}</ol>
+        </details>}
         {renderExtra?.(row.id,row.status)}
       </li>)}</ul>
     {requests.length>limit && <Button size="sm" variant="outline" onClick={()=>setLimit(value=>value+8)}>{s("درخواست‌های بیشتر","More requests")}</Button>}

@@ -11,6 +11,19 @@ import { usePanelCopy } from "./PanelPrimitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { searchText } from "@/lib/localized-number";
+import type { Severity } from "@/components/ui/panel-notice";
+
+const severityText:Record<Severity,[string,string]>={
+  success:["موفق","Success"], error:["ناموفق","Error"], warning:["نیاز به توجه","Attention"],
+  info:["اطلاع‌رسانی","Info"], processing:["در حال پردازش","Processing"], security:["امنیت","Security"],
+};
+function NoticeStatus({severity,fa}:{severity?:Severity;fa:boolean}) {
+  if(!severity || !Object.prototype.hasOwnProperty.call(severityText,severity))return null;
+  return <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+    <i aria-hidden className="size-2 rounded-full" style={{backgroundColor:"var(--nv-"+severity+")"}}/>
+    {severityText[severity][fa?0:1]}
+  </span>;
+}
 export default function PanelNotifications({
   importantOnly = false,
   onView,
@@ -43,6 +56,7 @@ export default function PanelNotifications({
           {s("بازگشت به اعلان‌ها", "Back to notifications")}
         </BackButton>
         <article className="rounded-2xl border bg-card p-6 space-y-5 [overflow-wrap:anywhere]">
+          <NoticeStatus severity={notification.severity} fa={fa}/>
           <h1 className="text-xl font-bold">
             {notification.title[fa ? "fa" : "en"]}
           </h1>
@@ -129,6 +143,7 @@ export default function PanelNotifications({
               <MailOpen size={20} />
             </span>
             <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
+              <NoticeStatus severity={v.severity} fa={fa}/>
               <h2 className="font-bold text-sm">{v.title[fa ? "fa" : "en"]}</h2>
               <p className="text-sm text-muted-foreground mt-3 leading-7 line-clamp-2">
                 {v.body[fa ? "fa" : "en"]}

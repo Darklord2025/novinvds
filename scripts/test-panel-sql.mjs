@@ -1601,4 +1601,34 @@ await db.exec(await readFile("supabase/migrations/20261213103000_panel_ticket_ev
   assert.equal(await ledgerTotal(u),balance);
   console.log("Ticket inbox SQL passed: persisted owner events, status, both replies, privacy, preferences, single transfer notice with files, unchanged balance.");
 }
+await db.exec(await readFile("supabase/migrations/20261215090000_panel_operation_events.sql","utf8"));
+{
+  const owner=await scalar("insert into auth.users(id) values(gen_random_uuid()) returning id");
+  const balance=await ledgerTotal(owner);
+  const create=kind=>scalar("insert into panel_requests(user_id,kind,status,data) values($1,$2,'quoted',$3) returning id",
+    [owner,kind,{serviceId:"test-service",secret:"do-not-expose",deviceHistory:[{status:"fake"}]}]);
+  const transition=(id,status)=>db.query("update panel_requests set status=$2 where id=$1",[id,status]);
+  const events=async id=>(await db.query("select event from panel_notifications where user_id=$1 and event->>'operationId'=$2 order by created_at",[owner,id])).rows.map(r=>r.event);
+  for(const kind of ["ip-operation","recovery-operation","device-operation"]){
+    const id=await create(kind);
+    await transition(id,"awaiting_funds");
+    await transition(id,"awaiting_funds");
+    await transition(id,"requote");
+    const rows=await events(id);
+    assert.deepEqual(rows.map(e=>e.status),["awaiting_funds","requote"]);
+    assert.ok(rows.every(e=>e.userId===owner&&e.resourceId==="test-service"&&e.eventId&&e.messageKey&&e.severity==="warning"));
+    assert.ok(!JSON.stringify(rows).includes("do-not-expose"));
+    const history=await scalar("select data->'deviceHistory' from panel_requests where id=$1",[id]);
+    assert.deepEqual(history.map(e=>e.status),["quoted","awaiting_funds","requote"]);
+    assert.ok(history.every(e=>Object.keys(e).length===2&&Date.parse(e.at)));
+  }
+  const id=await create("ip-operation");
+  await transition(id,"failed");
+  assert.equal((await events(id))[0].severity,"error");
+  await db.query("insert into panel_preferences(user_id,data) values($1,$2)",[owner,{inPanel:false}]);
+  await transition(id,"review-required");
+  assert.equal((await events(id)).length,1);
+  assert.equal(await ledgerTotal(owner),balance);
+  console.log("Operation SQL passed: scoped history, attention events, no duplicate, preference, redaction, unchanged balance.");
+}
 await db.close();

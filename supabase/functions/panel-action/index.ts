@@ -694,7 +694,7 @@ Deno.serve(async (req: Request) => {
           serviceId: ["ip-operation","recovery-operation","device-operation"].includes(r.kind) ? r.data?.serviceId : undefined,
           operation: r.kind==="device-operation" ? (r.data?.request?.operation==="configure-vm" ? r.data.request.change : r.data?.request?.operation) :
             r.kind==="recovery-operation" ? [r.data?.request?.kind,r.data?.request?.operation].join(":") : undefined,
-          deviceHistory: r.kind==="device-operation" && Array.isArray(r.data?.deviceHistory)
+          deviceHistory: ["device-operation","ip-operation","recovery-operation"].includes(r.kind) && Array.isArray(r.data?.deviceHistory)
             ? r.data.deviceHistory.map(({status,at}:{status:string;at:string})=>({status,at})) : undefined,
           createdAt: r.created_at,
         })),

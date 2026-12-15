@@ -1051,3 +1051,26 @@ test("FaucetPay uses merchant checkout and independently verified records",async
  assert.equal((await check(record)).p_units,"1234567");
  for(const bad of [{valid:false},{currency1:"BTC"},{currency2:"TRX"},{custom:"x"},{amount1:"1.00000001"},{amount2:"1"},{amount2:"0.1e1"},{amount2:null},{amount1:"0",amount2:"0"}])await assert.rejects(check({...record,...bad}));
 });
+
+import {shouldNotify,eventFeedback} from "../src/lib/panel-feedback.ts";
+test("interactive actions use confirmed outcomes and never treat a queued or unverified payment as success",()=>{
+  for (const name of ["snapshot","device-details-v1","notifications-v1","device-progress-v1","hosting-access-v1"])
+    assert.equal(shouldNotify(name,{}),false);
+  assert.equal(shouldNotify("hosting-access-v1",{feature:"files"}),true);
+  for(const name of ["commission-transfer-create-v1","domain-request","profile","calendar-create-v1","device-confirm-v1","ticket-create","ticket-survey","wallet-funding-receipt-v1"])
+    assert.equal(shouldNotify(name,{}),true);
+  for(const fa of [false,true]) {
+    const level=(response,name="device-confirm-v1")=>eventFeedback(name,response,fa)[0];
+    assert.equal(level({status:"completed"}),"success");
+    assert.equal(level({status:"failed"}),"error");
+    assert.equal(level({status:"awaiting_funds"}),"warning");
+    assert.equal(level({status:"insufficient_funds"}),"warning");
+    assert.equal(level({receipt:{status:"pending"}}),"processing");
+    assert.equal(level({status:"provider-pending"}),"processing");
+    assert.equal(level({status:"receipt_submitted"},"wallet-funding-receipt-v1"),"info");
+    assert.equal(level({ok:true},"ssh-key-save-v1"),"security");
+    assert.equal(level({ok:true},"finance-review-bank-v1"),"info");
+    assert.equal(level({checkoutUrl:"local"},"invoice-pay"),"info");
+    assert.equal(level({},"server-properties-save-v1"),"error");
+  }
+});

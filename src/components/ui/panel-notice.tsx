@@ -13,13 +13,3 @@ export function notice(id:string,severity:Severity,fa:boolean,text:string,import
    {!important&&<i key={severity+text} aria-hidden/>}
  </div>,{id,duration});
 }
-export function eventFeedback(name:string,status:string,fa:boolean):[Severity,string]{
- const s=(a:string,b:string)=>fa?a:b;
- if(["failed","rejected","cancelled"].includes(status))return ["error",s("درخواست انجام نشد","Request was not completed")];
- if(["processing","provider-pending"].includes(status))return ["processing",s("در حال اجرای عملیات","Operation in progress")];
- if(["review-required","awaiting-funds"].includes(status))return ["warning",s("درخواست نیاز به پیگیری دارد","Request needs attention")];
- if(/security|ssh-key|password/.test(name))return ["security",s("درخواست امنیتی دریافت شد","Security request received")];
- if(status==="completed"||status==="settled")return ["success",s("انجام عملیات تأیید شد","Completion confirmed")];
- if(name==="cart-invoice")return ["info",s("پیش‌فاکتور ثبت شد","Proforma created")];
- return ["info",s("درخواست ثبت شد","Request received")];
-}

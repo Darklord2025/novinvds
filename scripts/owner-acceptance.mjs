@@ -17,7 +17,13 @@ const session={user:{id:"local-fixture",email:"sample@example.invalid"}};
 const snapshot=previewSnapshot();
 snapshot.services.find(s=>s.id==="CLD-2211").billingCycle="Daily";
 window.mockCalls=[];
-export const supabase={auth:{getSession:async()=>({data:{session}}),onAuthStateChange:fn=>{queueMicrotask(()=>fn("INITIAL_SESSION",session));return {data:{subscription:{unsubscribe(){}}}}},mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},functions:{invoke:async(name,{body})=>{window.mockCalls.push(body.action);if(name==='account-security')return {data:{expired:false,minutes:60,remainingMs:3600000,required:false}};if(body.action==='snapshot')return {data:structuredClone(snapshot)};if(body.action==='notifications-v1')return {data:{notifications:snapshot.notifications||[]}};return {error:{message:"offline MOCK"}}}}}
+export const supabase={auth:{getSession:async()=>({data:{session}}),onAuthStateChange:fn=>{queueMicrotask(()=>fn("INITIAL_SESSION",session));return {data:{subscription:{unsubscribe(){}}}}},mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},functions:{invoke:async(name,{body})=>{window.mockCalls.push(body.action);if(body.action==='server-properties-v1')return {data:{properties:{tags:[],description:""}}};
+if(body.action==='server-properties-save-v1'){
+  await new Promise(resolve=>setTimeout(resolve,950));
+  if(body.properties.description==="failure")return {error:{message:"offline MOCK"}};
+  return {data:{properties:body.properties}};
+}
+if(name==='account-security')return {data:{expired:false,minutes:60,remainingMs:3600000,required:false}};if(body.action==='snapshot')return {data:structuredClone(snapshot)};if(body.action==='notifications-v1')return {data:{notifications:snapshot.notifications||[]}};return {error:{message:"offline MOCK"}}}}}
 `});if(u.pathname==='/api/market-rates')return r.fulfill({json:{usdToman:90000,receivedAt:new Date().toISOString(),fxAsOf:new Date().toISOString(),crypto:[]}});if(u.pathname.startsWith('/api/'))return r.abort();return r.continue()});await page.addInitScript(lang=>{localStorage.setItem('novin.language',lang);localStorage.setItem("nv-theme","dark")},lang);page.on('pageerror',e=>{console.error(e.message.slice(0,120));process.exitCode=1;});return page};
 for(const [lang,w] of [['fa',1440],['en',390]]){
   const p=await open(lang,w),fa=lang==='fa';
@@ -168,6 +174,29 @@ await p.close();
     await p.screenshot({path:out+id+"-"+section+".png"});
     console.log("MOCK navigation and reload",id,section);
   }
+  await p.close();
+}
+
+
+{
+  const p=await open("en");
+  await p.goto(origin+"/user-panel?tab=vps-management&service=VPS-1234&section=properties");
+  const field=p.locator("textarea").first();
+  const color=async(text,rgb)=>{
+    const item=p.locator(".nv-notice").filter({hasText:text});
+    await item.waitFor();
+    assert.equal(await item.evaluate(el=>getComputedStyle(el).borderTopColor),rgb);
+  };
+  for (const [value,message,rgb] of [["owner-test","Panel properties saved","rgb(16, 185, 129)"],["failure","Request could not be confirmed","rgb(239, 68, 68)"]]){
+    await field.fill(value);
+    await p.getByRole("button",{name:"Save panel properties",exact:true}).click();
+    await color("Submitting request","rgb(6, 182, 212)");
+    await color(message,rgb);
+    await p.waitForTimeout(300);
+    await p.screenshot({path:out+"properties-"+value+".png"});
+  }
+  assert.equal(await p.evaluate(()=>window.mockCalls.filter(a=>a==="server-properties-save-v1").length),2);
+  console.log("MOCK account: form submit, processing, confirmed save and rejected save");
   await p.close();
 }
 
