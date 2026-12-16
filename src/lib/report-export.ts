@@ -69,10 +69,18 @@ export function printReport(
     table.appendChild(tr);
   });
   win.document.body.appendChild(table);
-  logo.onload = () => {
+  // A stalled logo request must not suppress the print dialog indefinitely.
+  let printed = false;
+  const reportDocument = win.document;
+  const requestPrint = () => {
+    if (printed || win.closed || !logo.isConnected) return;
+    printed = true;
+    win.clearTimeout(fallback);
+    if (win.document !== reportDocument) return;
     win.focus();
     win.print();
   };
-  logo.onerror = () => win.print();
+  const fallback = win.setTimeout(requestPrint, 2500);
+  logo.onload = logo.onerror = requestPrint;
   logo.src = location.origin + "/brand/novinvds-logo.png";
 }

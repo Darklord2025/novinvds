@@ -115,15 +115,15 @@ export default function FinanceBankQueue({onBack,onViewTicket}:{onBack:()=>void;
     {message && <p role="status" className="font-medium">{message}</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {rows && !rows.length && <p>{s("درخواستی در صف بررسی یا تسویه نیست.","No requests are awaiting review or settlement.")}</p>}
-    <ul className="grid gap-2">{rows?.map((row) => <li key={row.id}
+    <ul className="grid grid-cols-1 gap-2">{rows?.map((row) => <li key={row.id}
       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
-      <div>
+      <div className="min-w-0 [overflow-wrap:anywhere]">
         <p className="font-medium">{row.kind==="bank-verification" ? s("مالکیت حساب بانکی","Bank ownership")
           : row.kind==="bank-deposit" ? s("واریز بانکی","Bank deposit") : s("برداشت","Withdrawal")}
           {row.data.amountToman ? " · "+money(row.data.amountToman) : ""}</p>
         <p className="text-sm text-muted-foreground">
           {row.status==="approved" ? s("در انتظار تسویه","Awaiting settlement") : s("در انتظار بررسی","Awaiting review")}
-          {row.data.reference && <> · <bdi>{row.data.reference}</bdi></>}
+          {row.data.reference && <> · <bdi dir="ltr">{row.data.reference}</bdi></>}
           {row.data.receiptTicketNumber && <> · {s("تیکت رسید","Receipt ticket")} {n(row.data.receiptTicketNumber)}</>}
         </p>
       </div>

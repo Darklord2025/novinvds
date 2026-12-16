@@ -27,6 +27,8 @@ export const usePanelState = () => {
   const [activeTab, setActiveTabState] = useState(() =>
     [...leaves(sidebarItems), ...servicePages,
       "order-domain",
+      "order-vps",
+      "order-dedicated",
       "order-hosting",
       "security",
       "cart", "checkout", "order-services", "order-licenses",

@@ -20,8 +20,9 @@ snapshot.services.find(s=>s.id==="VPS-1234").availableAddonIds=["backup-50","mal
 if(location.search.includes("section=software"))snapshot.services.find(s=>s.id==="HRL-3456").status="suspended";
 snapshot.credit={status:"NORMAL",available:500,net:-3500,debt:4000,overdue:0,needed:3500,restricted:false,events:[],rows:[{id:"12345678-1000-4000-8000-111111111111",service_id:"VPS-1234",resource_id:"disk-mock",kind:"disk",starts:"2026-01-01",ends:"2026-01-02",due_at:"2026-01-12",original:4000,outstanding:4000,updated_at:"2026-01-02"}]};
 window.mockCalls=[];
+snapshot.financeReview=location.search.includes("fixture=reviewer");
 
-export const supabase={auth:{getSession:async()=>({data:{session}}),onAuthStateChange:fn=>{queueMicrotask(()=>fn("INITIAL_SESSION",session));return {data:{subscription:{unsubscribe(){}}}}},mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},functions:{invoke:async(name,{body})=>{window.mockCalls.push(body.action);if(body.action==='server-properties-v1')return {data:{properties:{tags:[],description:""}}};
+export const supabase={auth:{getUser:async()=>({data:{user:session.user}}),getSession:async()=>({data:{session}}),onAuthStateChange:fn=>{queueMicrotask(()=>fn("INITIAL_SESSION",session));return {data:{subscription:{unsubscribe(){}}}}},mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},functions:{invoke:async(name,{body})=>{window.mockCalls.push(body.action);if(body.action==='server-properties-v1')return {data:{properties:{tags:[],description:""}}};
 if(body.action==='server-properties-save-v1'){
   await new Promise(resolve=>setTimeout(resolve,950));
   if(body.properties.description==="failure")return {error:{message:"offline MOCK"}};
@@ -30,6 +31,8 @@ if(body.action==='server-properties-save-v1'){
 if(body.action==='device-details-v1' && ["VPS-1234","VPS-5678","HRL-3456"].includes(body.serviceId) && location.search.includes("section=software")){
   return {data:{operationsEnabled:true,device:{state:"running",datacenterId:"test-dc",uptimeSeconds:null,observedAt:new Date().toISOString(),os:body.serviceId==="VPS-5678"?"Windows Server 2022":"Debian 12",compute:{cores:1,ramMiB:1024},drives:[{attached:true,bytes:15*1024**3}],operations:[],changes:[]}}};
 }
+if(body.action==='finance-bank-requests-v1')return {data:{merchantStatus:'DISABLED',requests:[{id:'review-mock',kind:'bank-deposit',status:'pending',data:{reference:"TEST-"+"12345678".repeat(6),amountToman:1050000,receipt:{paymentAt:"2026-01-21T11:23:00Z",lastFour:"1234",notes:"ReceiptMOCK".repeat(9)}}}]}};
+if(body.action==='finance-debts-v1')return {data:body.userId?snapshot.credit:{total:1,accounts:1,outstanding:4000,overdue:4000,rows:[{...snapshot.credit.rows[0],user_id:"87654321-aaaa-1000-8080-111111111111",account_status:"NORMAL",late_days:2,warning:"unknown"}]}};
 if(body.action==='loyalty-status'){
   const tiers=[{id:'base',rank:0,threshold:0,title:{fa:'پایه',en:'Base'}},{id:'silver',rank:1,threshold:50,title:{fa:'نقره‌ای',en:'Silver'}},{id:'gold',rank:2,threshold:150,title:{fa:'طلایی',en:'Gold'}},{id:'platinum',rank:3,threshold:400,title:{fa:'پلاتینیوم',en:'Platinum'}}];
   return {data:{club:{balance:12,qualifying:12,qualifyingDays:365,level:tiers[0],next:tiers[1],tiers,rules:[{event:'purchase',points:1,toman_per_unit:100000,max_points:1000,verifiedCount:2,earned:12}],history:[],claims:[],rewards:[]}}};
@@ -285,5 +288,79 @@ for(const [lang,width] of [["en",390],["fa",1440]]) {
   assert.equal(await send.count(),0);
   await p.close();
   console.log("MOCK account: reload dispute, edit message, bound request and unavailable charge");
+}
+for (const lang of ['fa','en']){
+  const p=await open(lang,360);
+  await p.goto(origin+'/user-panel?tab=finance-bank');
+  await p.getByText(/This page is available to authorized|این صفحه فقط برای کارمند/).waitFor();
+  assert.ok(!(await p.evaluate(()=>window.mockCalls.includes("finance-bank-requests-v1"))));
+  await p.goto(origin+'/user-panel?tab=finance-bank&fixture=reviewer');
+  await p.getByRole('button',{name:/Open request|باز کردن درخواست/}).click();
+  await p.getByRole('button',{name:/^Search$|^جست‌وجو$/}).click();
+  await p.locator('article button').filter({hasText:"VPS-"}).first().click();
+  await p.locator('main details').first().waitFor({state:"attached"});
+  await p.evaluate(()=>document.fonts.ready);
+  await p.getByRole('button',{name:/Open request|باز کردن درخواست/}).scrollIntoViewIfNeeded();
+  await p.screenshot({path:out+'staff-'+lang+'.png'});
+  const overflow=await p.locator("main").evaluate(el=>el.scrollWidth-el.clientWidth);
+  assert.equal(overflow,0,"Mobile review must keep the entire reference visible");
+  console.log("MOCK mobile reviewer and denied customer",lang,overflow);
+  assert.ok(await p.getByRole('button',{name:/Approve review|تأیید بررسی/}).isDisabled());
+  await p.close();
+}
+for (const lang of ['fa','en']){
+  const p=await open(lang,390);
+  const fa=lang==="fa";
+  for(const name of ["transactions","wallet-usage"]){
+    const usage=name==="wallet-usage";
+    await p.goto(origin+"/user-panel?tab="+name);
+    const table=p.locator("main .nv-ledger");
+    await table.locator("tbody tr").first().waitFor();
+    await p.evaluate(()=>document.fonts.ready);
+    assert.ok(await table.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    assert.equal(await table.locator("tbody tr").count(),usage?3:4);
+    assert.ok(await table.locator("tbody tr").first().locator("td").last().isVisible());
+    assert.equal(await table.locator("tbody tr").first().locator(".nv-ledger-label:visible").count(),usage?5:6);
+    await p.screenshot({path:out+name+'-mobile-'+lang+'.png'});
+    const exporting=p.waitForEvent('download');
+    await p.getByRole('button',{name:usage?/^Download report$|^دانلود گزارش$/:/Export transactions|دانلود گزارش تراکنش/}).click();
+    const download=await exporting;
+    assert.equal(download.suggestedFilename(),name+'.csv');
+    const csv=(await import('node:fs')).readFileSync(await download.path(),'utf8');
+    assert.equal(csv.trim().split(/\r?\n/).length,usage?4:5);
+    assert.ok(csv.includes(fa?'وضعیت':'Status'));
+    if(usage){
+      await p.evaluate(()=>{const popup=window.open.bind(window);window.open=(...args)=>{const win=popup(...args);win.print=()=>win.document.body.dataset.requested=(win.document.body.dataset.requested||'')+'y';return win}});
+      const popup=p.waitForEvent('popup');
+      await p.getByRole('button',{name:/Print report|چاپ گزارش/}).click();
+      const report=await popup;
+      await report.locator("body[data-requested=y]").waitFor({timeout:5000});
+      assert.equal(await report.locator('table tr').count(),4);
+      assert.equal(await report.locator('html').getAttribute('dir'),fa?'rtl':'ltr');
+      await report.locator("img").dispatchEvent("load");
+      assert.equal(await report.locator("body").getAttribute("data-requested"),"y");
+      await report.close();
+    }
+    await p.setViewportSize({width:1440,height:960});
+    assert.equal(await table.locator(".nv-ledger-label:visible").count(),0);
+    assert.ok(await table.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await p.setViewportSize({width:390,height:960});
+    console.log("MOCK ledger",lang,name,"layout and CSV passed");
+  }
+  await p.close();
+}
+for(const [lang,w] of [["fa",390],["en",1440]]) {
+  const page=await open(lang,w);
+  for(const [tab,head] of [["order-dedicated",/Dedicated server configuration request|درخواست کانفیگ سرور اختصاصی/],["order-vps",/Order a VPS|سفارش سرور مجازی/]]){
+    await page.goto(origin+"/user-panel?tab="+tab);
+    await page.getByText(head).first().waitFor();
+    await page.reload();
+    await page.getByText(head).first().waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("tab"),tab);
+    assert.ok(await page.locator("main").evaluate(el=>el.clientWidth+1>=el.scrollWidth));
+    await page.screenshot({path:out+tab+'-'+lang+'.png'});
+  }
+  await page.close();
+  console.log("MOCK account order roots and refresh",lang);
 }
 } finally { await browser.close(); }

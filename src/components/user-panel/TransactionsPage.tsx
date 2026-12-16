@@ -106,12 +106,12 @@ export default function TransactionsPage({ onBack }: { onBack?: () => void }) {
           {s("دانلود گزارش تراکنش", "Export transactions")}
         </Button>
       </div>
-      <div className="overflow-x-auto border rounded-2xl bg-card">
+      <div className="nv-ledger overflow-x-auto border rounded-2xl bg-card">
         <table className="w-full text-start text-sm">
           <thead className="bg-blue-500/5">
             <tr>
               {headers.map((h) => (
-                <th key={h} className="p-4 text-start">
+                <th scope="col" key={h} className="p-4 text-start">
                   {h}
                 </th>
               ))}
@@ -132,6 +132,7 @@ export default function TransactionsPage({ onBack }: { onBack?: () => void }) {
                         : "")
                     }
                   >
+                    <span className="nv-ledger-label text-muted-foreground" aria-hidden="true">{headers[j]}</span>
                     {j === 4 ? <bdi>{rawMoney(rows[i].amountToman)}</bdi> : <bdi>{v}</bdi>}
                   </td>
                 ))}

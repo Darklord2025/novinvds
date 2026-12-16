@@ -321,6 +321,24 @@
 .panel-content-motion > div > :nth-child(2){animation-delay:30ms}
 .panel-content-motion > div > :nth-child(3){animation-delay:55ms}
 .panel-content-motion > div > :nth-child(4){animation-delay:80ms}
+/* Stack the fields of the same ledger row when the available panel is narrow. */
+.nv-ledger { container: ledger / inline-size; }
+.nv-ledger-label { display: none; }
+@container ledger (width < 40rem) {
+  .nv-ledger thead { @apply sr-only; }
+  .nv-ledger table, .nv-ledger tbody { display: block; }
+  .nv-ledger tbody tr { display: grid; gap: .5rem; padding: 1rem; }
+  .nv-ledger tbody tr:first-child { border-top: 0; }
+  .nv-ledger tbody td {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: .75rem;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  .nv-ledger-label { display: block; text-align: start; }
+  .nv-ledger td bdi { justify-self: end; }
+}
 .panel-shell table:where(:not(.invoice-document *)) { color: hsl(var(--foreground)); }
 .panel-shell :where(input, textarea)::placeholder { color: hsl(var(--muted-foreground)); }
 .panel-shell :where(input, select, textarea):disabled { color: hsl(var(--muted-foreground)); opacity: 1; }

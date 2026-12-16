@@ -118,12 +118,12 @@ export default function WalletUsagePage({ onBack }: { onBack: () => void }) {
       {!rangeError && <div className="rounded-2xl border bg-card p-5">
         <UsageDonut ledger={rows} />
       </div>}
-      <div className="rounded-2xl border overflow-x-auto">
+      <div className="nv-ledger rounded-2xl border overflow-x-auto">
         <table className="w-full text-sm text-start">
           <thead className="bg-muted">
             <tr>
               {headers.map((h) => (
-                <th key={h} className="p-3 text-start">
+                <th scope="col" key={h} className="p-3 text-start">
                   {h}
                 </th>
               ))}
@@ -134,6 +134,7 @@ export default function WalletUsagePage({ onBack }: { onBack: () => void }) {
               <tr key={i} className="border-t">
                 {row.map((v, j) => (
                   <td key={j} className="p-3">
+                    <span className="nv-ledger-label text-muted-foreground" aria-hidden="true">{headers[j]}</span>
                     <bdi>{j === 3 ? rawMoney(-rows[i].amountToman) : v}</bdi>
                   </td>
                 ))}
