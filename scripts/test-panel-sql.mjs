@@ -1652,4 +1652,36 @@ await db.exec(await readFile("supabase/migrations/20261215100000_panel_loyalty_p
   assert.equal(await scalar("select has_function_privilege('authenticated','public.panel_loyalty_progress_v1(uuid)','execute')"),false);
   console.log("Club SQL passed: scoped progress, reversal, repeated evidence, unchanged wallet, service-only read.");
 }
+await db.exec(await readFile("supabase/migrations/20261215110000_panel_ticket_debt_guard.sql","utf8"));
+{
+  const owner=crypto.randomUUID(), other=crypto.randomUUID(), service="test-dispute-"+crypto.randomUUID();
+  await db.query("insert into auth.users(id) values($1),($2)",[owner,other]);
+  await db.query("insert into panel_inventory values ($1,$2,'vps','{}',now())",[service,owner]);
+  await db.query("insert into panel_credit_policy_v1(user_id,approval,accepted_at,auto_allocate,restrict_after,lock_after,retention_days,cap_toman,enabled) values($1,'local fixture',now()-interval '30 days',false,'1 day','3 days',30,1000000,true)",[owner]);
+ await db.query("update auth.users set email='billing@example.test',email_confirmed_at=now() where id=$1",[owner]);
+ await db.query("insert into panel_profiles(user_id,data) values($1,$2)",[owner,{kind:"personal",name:"Local buyer",phone:"0000000000",address:"Test street",postalCode:"0000000000",nationalId:"0000000000"}]);
+  const unrelated=await scalar("insert into panel_invoices(user_id,data) values($1,'{}') returning id",[owner]);
+  const debt=await scalar("insert into panel_debts_v1(user_id,service_id,resource_id,kind,starts,ends,due_at,original,outstanding,evidence) values ($1,$2,'test-disk','disk',current_date-2,current_date-1,current_date,4000,4000,$3) returning id",[owner,service,crypto.randomUUID()]);
+  const before=await ledgerTotal(owner);
+  const context={issueId:"debt-review",serviceCategory:"general",debtId:debt,debtServiceId:"wrong"};
+  const submit=(user,dept="billing")=>scalar("insert into panel_tickets(user_id,department,subject,context) values($1,$2,'local dispute',$3) returning id",[user,dept,context]);
+  await assert.rejects(submit(other),/Charge unavailable/);
+  await assert.rejects(submit(owner,"technical"),/Invalid debt review/);
+  const ticket=await submit(owner);
+
+  await assert.rejects(db.query("update panel_tickets set invoice_id=$2 where id=$1",[ticket,unrelated]),/Charge unavailable/);
+  await assert.rejects(db.query("update panel_tickets set context='{}' where id=$1",[ticket]),/Debt link/);
+  await db.query("update panel_tickets set subject='Edited by user' where id=$1",[ticket]);
+  const verify=async id=>assert.deepEqual(await scalar("select context from panel_tickets where id=$1",[id]),{...context,debtServiceId:service});
+  await verify(ticket);
+  const batch=crypto.randomUUID();
+  const files=followFiles.map(file=>({...file,path:[owner,batch,file.id].join("/")}));
+  await db.query("insert into panel_ticket_upload_batches(id,user_id,paths) values($1,$2,$3)",[batch,owner,files.map(file=>file.path)]);
+  const attached=await scalar("select panel_ticket_write_with_files($1,$2,null,'Dispute','billing',$3,null,'Details',$4,null)",
+    [owner,batch,context,JSON.stringify(files)]);
+  await verify(attached);
+  assert.equal(await scalar("select outstanding from panel_debts_v1 where id=$1",[debt]),4000);
+  assert.equal(await ledgerTotal(owner),before);
+  console.log("Charge dispute SQL passed: ownership, department, invoice check, fixed link, attachments and unchanged balances.");
+}
 await db.close();

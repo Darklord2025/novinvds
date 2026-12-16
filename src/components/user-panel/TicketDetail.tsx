@@ -145,6 +145,9 @@ export default function TicketDetail({
           }}><Receipt size={16} />{s("نمایش صورتحساب","View linked invoice")}</Button>
         </div>
       )}
+      {ticket.context?.debtId && <p className="rounded-xl border bg-card p-4 text-sm break-all">
+        {s("شناسه بدهی","Charge ID")} · <bdi>{ticket.context.debtId}</bdi> · <bdi>{ticket.context.debtServiceId}</bdi>
+      </p>}
       {ticket.commissionTransferId && <LinkedCommissionTransfer ticketId={ticket.id} />}
       <TicketGuidance department={ticket.department} category={ticket.context?.serviceCategory} />
       <div className="space-y-4">

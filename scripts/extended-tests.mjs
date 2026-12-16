@@ -1089,3 +1089,13 @@ test("installed service checks use only attached capacity and an approved OS and
   assert.deepEqual(eligibleAddonIds("vps",state,null),[]);
   assert.deepEqual(eligibleAddonIds("vps",{...state,status:"suspended"},"2026-01-01"),[]);
 });
+
+import {resolveSupportContext as resolveDebtContext} from "../supabase/functions/_shared/support-routing.ts";
+test("debt review cannot substitute a client service or another department",async()=>{
+  const input={debtId:"12345678-1000-4000-8000-111111111111",issueId:"debt-review",serviceCategory:"general"};
+  const resolve=(d,p)=>resolveDebtContext(d,p,async()=>assert.fail());
+  assert.deepEqual(await resolve("billing",{...input,debtServiceId:"fake"}),input);
+  await assert.rejects(resolve("technical",input));
+  await assert.rejects(resolve("billing",{...input,debtId:""}));
+  await assert.rejects(resolve("billing",{...input,issueId:"other"}));
+});

@@ -18,6 +18,7 @@ const snapshot=previewSnapshot();
 snapshot.services.find(s=>s.id==="CLD-2211").billingCycle="Daily";
 snapshot.services.find(s=>s.id==="VPS-1234").availableAddonIds=["backup-50","malware","litespeed"];
 if(location.search.includes("section=software"))snapshot.services.find(s=>s.id==="HRL-3456").status="suspended";
+snapshot.credit={status:"NORMAL",available:500,net:-3500,debt:4000,overdue:0,needed:3500,restricted:false,events:[],rows:[{id:"12345678-1000-4000-8000-111111111111",service_id:"VPS-1234",resource_id:"disk-mock",kind:"disk",starts:"2026-01-01",ends:"2026-01-02",due_at:"2026-01-12",original:4000,outstanding:4000,updated_at:"2026-01-02"}]};
 window.mockCalls=[];
 
 export const supabase={auth:{getSession:async()=>({data:{session}}),onAuthStateChange:fn=>{queueMicrotask(()=>fn("INITIAL_SESSION",session));return {data:{subscription:{unsubscribe(){}}}}},mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},functions:{invoke:async(name,{body})=>{window.mockCalls.push(body.action);if(body.action==='server-properties-v1')return {data:{properties:{tags:[],description:""}}};
@@ -32,6 +33,10 @@ if(body.action==='device-details-v1' && ["VPS-1234","VPS-5678","HRL-3456"].inclu
 if(body.action==='loyalty-status'){
   const tiers=[{id:'base',rank:0,threshold:0,title:{fa:'پایه',en:'Base'}},{id:'silver',rank:1,threshold:50,title:{fa:'نقره‌ای',en:'Silver'}},{id:'gold',rank:2,threshold:150,title:{fa:'طلایی',en:'Gold'}},{id:'platinum',rank:3,threshold:400,title:{fa:'پلاتینیوم',en:'Platinum'}}];
   return {data:{club:{balance:12,qualifying:12,qualifyingDays:365,level:tiers[0],next:tiers[1],tiers,rules:[{event:'purchase',points:1,toman_per_unit:100000,max_points:1000,verifiedCount:2,earned:12}],history:[],claims:[],rewards:[]}}};
+}
+if(body.action==='ticket-create' && body.context?.issueId==='debt-review'){
+  window.disputePayload={department:body.department,debtId:body.context.debtId,issueId:body.context.issueId,message:body.body};
+  return {error:{message:"offline MOCK"}};
 }
 if(name==='account-security')return {data:{expired:false,minutes:60,remainingMs:3600000,required:false}};if(body.action==='snapshot')return {data:structuredClone(snapshot)};if(body.action==='notifications-v1')return {data:{notifications:snapshot.notifications||[]}};return {error:{message:"offline MOCK"}}}}}
 `});if(u.pathname==='/api/market-rates')return r.fulfill({json:{usdToman:90000,receivedAt:new Date().toISOString(),fxAsOf:new Date().toISOString(),crypto:[]}});if(u.pathname.startsWith('/api/'))return r.abort();return r.continue()});await page.addInitScript(lang=>{localStorage.setItem('novin.language',lang);localStorage.setItem("nv-theme","dark")},lang);page.on('pageerror',e=>{console.error(e.message.slice(0,120));process.exitCode=1;});return page};
@@ -254,5 +259,31 @@ for(const [lang,width] of [["en",390],["fa",1440]]) {
   assert.equal(await p.evaluate(()=>window.mockCalls.includes("loyalty-claim")),false);
   await p.close();
   console.log("MOCK club rules, level, threshold and qualifying activity",lang);
+}
+
+{
+  const p=await open("en");
+  await p.goto(origin+"/user-panel?tab=wallet");
+  await p.locator("summary").filter({hasText:"VPS-1234"}).click();
+  await p.getByRole("link",{name:"Dispute charge"}).click();
+  const id="12345678-1000-4000-8000-111111111111";
+  await p.getByText(id,{exact:true}).waitFor();
+  await p.reload();
+  await p.getByText(id,{exact:true}).waitFor();
+  const send=p.getByRole("button",{name:"Create ticket",exact:true});
+  assert.ok(await send.isDisabled());
+  await p.getByRole("textbox",{name:"Your message"}).fill("Please review this disk charge");
+  assert.ok(await send.isEnabled());
+  await p.screenshot({path:out+"charge-dispute.png"});
+  const address=p.url();
+  await send.click();
+  await p.waitForFunction(()=>window.disputePayload);
+  assert.deepEqual(await p.evaluate(()=>window.disputePayload),{department:"billing",debtId:id,issueId:"debt-review",message:"Please review this disk charge"});
+  assert.ok(!await p.evaluate(()=>window.mockCalls.includes("debt-pay-v1")));
+  await p.goto(address.replace(id,"22345678-1000-4000-8000-111111111111"));
+  await p.getByText("The linked charge is unavailable for this account.",{exact:true}).waitFor();
+  assert.equal(await send.count(),0);
+  await p.close();
+  console.log("MOCK account: reload dispute, edit message, bound request and unavailable charge");
 }
 } finally { await browser.close(); }

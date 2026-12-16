@@ -60,7 +60,7 @@ export function DebtOverview({credit:c,staff=false}:{credit:Credit;staff?:boolea
  {c.events.filter(e=>e.debt_id===d.id).map(e=><div key={e.id} className="break-all">{date(e.at)} · {e.kind} · {money(e.amount)} <bdi>{e.ledger_id}</bdi></div>)}
  {!staff&&<div className="flex flex-wrap gap-2">
  {d.outstanding>0&&<Button disabled={busy||c.available<=0} onClick={()=>void pay(d)}>{s("پرداخت با کیف پول","Pay with wallet")}</Button>}
- <Button variant="outline" asChild><a href={"/user-panel?tab=tickets&newTicket=1&department=billing"+(d.invoice_id?"&invoice="+encodeURIComponent(d.invoice_id):"")}>{s("بررسی بدهی","Dispute charge")}</a></Button>
+ <Button variant="outline" asChild><a href={"/user-panel?tab=tickets&newTicket=1&department=billing&debt="+encodeURIComponent(d.id)+(d.invoice_id?"&invoice="+encodeURIComponent(d.invoice_id):"")}>{s("بررسی بدهی","Dispute charge")}</a></Button>
  <Button variant="outline" onClick={()=>window.print()}>{s("چاپ سوابق","Print records")}</Button></div>}
  </details>)}<p role="status">{message}</p></section>
 }

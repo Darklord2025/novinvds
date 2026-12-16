@@ -801,6 +801,12 @@ Deno.serve(async (req: Request) => {
         const resource = await own("panel_inventory", id);
         return {id:resource.id,kind:resource.kind,name:text(resource.kind === "domain" ? resource.data.domain : resource.data.name,253)};
       });
+      if (context.debtId) {
+        if (!financialPolicy || b.commissionTransferId!=null) throw Error("Debt review unavailable");
+        const debt=await own("panel_debts_v1",context.debtId);
+        if (b.invoiceId && debt.invoice_id!==b.invoiceId) throw Error("Unrelated invoice");
+        context.debtServiceId=debt.service_id;
+      }
       if (context.issueId === commissionTransferTopic || b.commissionTransferId != null) {
         if (context.issueId !== commissionTransferTopic || department !== "billing" || b.invoiceId || context.resourceId ||
             (context.serviceCategory && context.serviceCategory !== "general"))

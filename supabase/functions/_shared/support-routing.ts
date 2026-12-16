@@ -68,6 +68,8 @@ export const commissionTransferTopic = "commission-transfer-followup";
 export const commissionTransferSubject = ["پیگیری انتقال پورسانت به اعتبار حساب", "Commission transfer to account credit"] as const;
 
 export interface TicketContext {
+  debtId?: string;
+  debtServiceId?: string;
   resourceId?: string;
   resourceKind?: string;
   resourceName?: string;
@@ -82,6 +84,14 @@ export async function resolveSupportContext(
   ) => Promise<{ id: string; kind: string; name: string }>,
 ): Promise<TicketContext> {
   const context: TicketContext = {};
+  if (input?.debtId!=null || input?.issueId==="debt-review") {
+    if (department!=="billing" || input.issueId!=="debt-review" || input.serviceCategory!=="general" ||
+        input.resourceId || typeof input.debtId!=="string" ||
+        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.debtId))
+      throw Error("Invalid debt review");
+    // The edge handler verifies ownership and resolves the service and invoice.
+    return {debtId:input.debtId,issueId:"debt-review",serviceCategory:"general"};
+  }
   if (input?.resourceId) {
     if (typeof input.resourceId !== "string" || input.resourceId.length > 253)
       throw Error("Invalid service ID");
