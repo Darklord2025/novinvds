@@ -458,4 +458,18 @@ for (const mock of [true,false]){
  console.log("P0-04 language switch + reload, cart",mock?"MOCK":"DEMO");
  await p.close();
 }
+for (const lang of ['fa','en']){
+ const p=await open(lang,lang==="en"?390:1440);
+ await p.goto(origin+"/user-panel?tab=dashboard");
+ await p.getByRole("button",{name:/Account menu|منوی حساب کاربری/}).first().click();
+ await p.getByText(/Connection location unknown|موقعیت اتصال نامشخص/).first().click();
+ const dialog=p.getByRole('dialog');
+ await dialog.getByText(/Public IP|آی‌پی عمومی/).waitFor();
+ await p.screenshot({path:out+"connection-"+lang+".png"});
+ assert.equal(await p.evaluate(()=>window.mockCalls.filter(a=>a==="connection-info-v1").length),1);
+ await dialog.getByRole("button",{name:/Security and sign-in history|امنیت و سابقه ورود/}).click();
+ await p.waitForURL(/tab=security/);
+ await p.close();
+ console.log("PROPOSAL-01 unknown state, security route MOCK",lang);
+}
 } finally { await browser.close(); }

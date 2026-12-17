@@ -1,3 +1,7 @@
+import { useRef } from "react";
+import { Globe } from "lucide-react";
+import { Dialog,DialogContent,DialogTitle,DialogDescription } from "@/components/ui/dialog";
+import type { connectionInfo } from "../../../supabase/functions/_shared/connection-info";
 import { useEffect, useState } from "react";
 import {
   Bell,
@@ -42,6 +46,27 @@ export default function HeaderMenus({
     [selected, setSelected] = useState(""),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
+  const [detail,setDetail]=useState(false);
+  const [info,setInfo]=useState<Awaited<ReturnType<typeof connectionInfo>>>();
+  const fetchInfo=useRef(action);
+  fetchInfo.current=action;
+  const visible=open==="account"||detail;
+  useEffect(()=>{
+    setInfo(undefined);
+    if(!visible || preview || !ready)return;
+    let current=true;
+    void fetchInfo.current("connection-info-v1",{}).then(result=>{
+      if(current && result?.checkedAt)setInfo(result);
+    }).catch(()=>{ /* unknown when no signed ingress is available */ });
+    return ()=>{current=false};
+  },[visible,preview,ready,data.profile.email,data.profile.username]);
+  const connection=info && "ip" in info?info:undefined;
+  const code=connection?.country;
+  const country=code && /^[A-Z]{2}$/.test(code)
+    ? new Intl.DisplayNames(fa?"fa":"en",{type:"region",fallback:"none"}).of(code):undefined;
+  const origin=info?.status==="iran"?s("اتصال از ایران","Connected from Iran"):
+    info?.status==="international" && country?s("اتصال بین‌المللی","International connection")+" · "+country:
+    s("موقعیت اتصال نامشخص","Connection location unknown");
   const items = [...(data.notifications || [])].sort(
     (a, b) => Date.parse(b.at) - Date.parse(a.at),
   );
@@ -334,6 +359,9 @@ export default function HeaderMenus({
               {money(accountWallet(data).balance)}
             </bdi>
           </DropdownMenuItem>
+          <DropdownMenuItem className="cursor-pointer gap-2 rounded-xl px-3 py-2 text-xs" onSelect={()=>setDetail(true)}>
+            <Globe size={16} className="shrink-0 text-primary"/>{origin}
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           {message && (
             <p
@@ -356,6 +384,28 @@ export default function HeaderMenus({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <Dialog open={detail} onOpenChange={setDetail}>
+        <DialogContent dir={fa?"rtl":"ltr"} className="max-w-[min(26rem,92vw)] text-start">
+          <DialogTitle className="px-5">{s("اطلاعات اتصال","Connection information")}</DialogTitle>
+          <DialogDescription>{origin}. {s("موقعیت بر اساس IP تقریبی است.","Location is an estimate based on your IP.")}</DialogDescription>
+          <dl className="divide-y text-sm">
+            {[
+              [s("آی‌پی عمومی","Public IP"),connection?.ip],
+              [s("نسخه","Version"),connection && "IPv"+connection.version],
+              [s("کشور","Country"),country && country+" · "+code],
+              ...(connection?.isp?[[s("ارائه‌دهنده","ISP"),connection.isp]]:[]),
+              ...(connection?.asn?[["ASN","AS"+connection.asn]]:[]),
+              [s("آخرین بررسی","Last checked"),info && date(info.checkedAt)]
+            ].map(([label,value])=><div key={label} className="flex items-start justify-between gap-3 py-3">
+              <dt className="shrink-0 text-muted-foreground">{label}</dt>
+              <dd className="min-w-0 break-all text-end"><bdi>{value||"—"}</bdi></dd>
+            </div>)}
+          </dl>
+          {onNavigate && <Button onClick={()=>{setDetail(false);navigate("security")}}>
+            {s("امنیت و سابقه ورود","Security and sign-in history")}
+          </Button>}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

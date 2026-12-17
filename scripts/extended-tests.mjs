@@ -1099,3 +1099,31 @@ test("debt review cannot substitute a client service or another department",asyn
   await assert.rejects(resolve("billing",{...input,debtId:""}));
   await assert.rejects(resolve("billing",{...input,issueId:"other"}));
 });
+
+import { connectionInfo } from "../supabase/functions/_shared/connection-info.ts";
+import { createHmac } from "node:crypto";
+test("connection-info-v1 requires fresh ingress proof bound to this exact account authorization",async()=>{
+  const now=Date.now(), secret="a".repeat(36);
+  async function check(ip,country,offset=0,tamper={}){
+    const raw=JSON.stringify({ip,country,at:now+offset,asn:15169,isp:"Test ISP",other:"ignored"});
+    const signature=createHmac("sha256",secret).update("connection-info-v1\nBearer fixture\n"+raw).digest("hex");
+    return connectionInfo(new Headers({authorization:"Bearer fixture","x-forwarded-for":"10.1.1.1",
+      "x-novin-connection":raw,"x-novin-signature":signature,...tamper}),secret,now);
+  }
+  const unknown=await connectionInfo(new Headers({"x-forwarded-for":"8.8.8.8"}),undefined,now);
+  assert.equal(unknown.status,"unknown");
+  assert.equal("ip" in unknown,false);
+  for(const ip of ["127.0.0.1","192.168.1.1","100.64.1.1","::1","fc00::1","2001:db8::1","::ffff:8.8.8.8","8.8.8.8, 1.1.1.1","8.8.8.999"])
+    assert.deepEqual(await check(ip,"IR"),unknown);
+  assert.deepEqual(await check("8.8.8.8","DE",-31000),unknown);
+  assert.deepEqual(await check("8.8.8.8","DE",0,{authorization:"Bearer other"}),unknown);
+  assert.deepEqual(await check("8.8.8.8","DE",0,{"x-novin-signature":"0".repeat(64)}),unknown);
+  const ir=await check("8.8.8.8","IR");
+  assert.equal(ir.status,"iran");
+  assert.equal(ir.version,4);
+  assert.equal("other" in ir,false);
+  const foreign=await check("2606:4700:4700::1111","DE");
+  assert.equal(foreign.status,"international");
+  assert.equal(foreign.version,6);
+  assert.equal((await check("8.8.8.8","ZZ")).status,"unknown");
+});

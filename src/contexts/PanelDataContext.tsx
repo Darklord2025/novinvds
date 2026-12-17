@@ -170,7 +170,7 @@ export function PanelDataProvider({
         throw Error(message);
       }
       if(inform){const [kind,label]=eventFeedback(name,result,fa);notice(eventId,kind,fa,label)}
-      if(["hosting-access-v1","finance-debts-v1"].includes(name))return result;
+      if(["connection-info-v1","hosting-access-v1","finance-debts-v1"].includes(name))return result;
       if (name === "loyalty-status" && result.club?.level) {
         const {balance,level}=result.club;
         setData(current=>({...current,loyalty:{balance,level}}));

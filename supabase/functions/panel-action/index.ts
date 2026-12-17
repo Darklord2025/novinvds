@@ -1,3 +1,4 @@
+import { connectionInfo } from "../_shared/connection-info.ts";
 import {validCartLines} from "../_shared/cart-lines.ts";
 import {retentionAdvice} from "../_shared/retention-policy.ts";
 import {orderFx} from "../_shared/order-fx.ts";
@@ -132,6 +133,7 @@ Deno.serve(async (req: Request) => {
       );
       return data;
     };
+    if(a==="connection-info-v1")return json(await connectionInfo(req.headers,Deno.env.get("NOVIN_CONNECTION_INGRESS_SECRET")));
     if(a==="hosting-access-v1"){
       const row=await own("panel_inventory",text(b.serviceId,128));
       const origin=String(row.data?.controlPanelOrigin||""),panel=String(row.data?.panel||"");
