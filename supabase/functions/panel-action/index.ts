@@ -1025,6 +1025,7 @@ Deno.serve(async (req: Request) => {
         merchantConfig() ? db.rpc("panel_faucetpay_ready_v1") : null,
       ]);
       return json({verified:!!owner.data,destinations:destinations.data ?? [],gateways:gateways?.data ?? [],
+        checkoutConfigured:Boolean(Deno.env.get("PANEL_PROVIDER_URL") && Deno.env.get("PANEL_PROVIDER_KEY") && Deno.env.get("PANEL_CHECKOUT_HOSTS")?.trim()),
         cryptoEnabled:tron?.data===true,faucetpayEnabled:merchant?.data===true,
         partialFailure:!!(owner.error || destinations.error || gateways?.error || tron?.error || merchant?.error)});
     }

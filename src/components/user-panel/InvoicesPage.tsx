@@ -65,6 +65,7 @@ export default function InvoicesPage({
     [formal, setFormal] = useState<string | null>(null),
     [method, setMethod] = useState<InvoicePaymentMethod>("card"),
     [message, setMessage] = useState("");
+  const [configured,setConfigured]=useState(false);
   const [cryptoEnabled,setCryptoEnabled]=useState(false);
   const [paying, setPaying] = useState(false);
   const inFlight = React.useRef(false);
@@ -73,10 +74,11 @@ export default function InvoicesPage({
   api.current=action;
   React.useEffect(()=>{
     setCryptoEnabled(false);
+    setConfigured(false);
     setMethod("card");
     if(!selectedId || mode!=="pay")return;
     let active=true;
-    void api.current("wallet-funding-options-v1",{}).then(value=>{if(active)setCryptoEnabled(value.cryptoEnabled===true);}).catch(()=>{if(active)setCryptoEnabled(false);});
+    void api.current("wallet-funding-options-v1",{}).then(value=>{if(active){setConfigured(value.checkoutConfigured===true);setCryptoEnabled(value.cryptoEnabled===true);if(!preview&&!value.checkoutConfigured&&value.cryptoEnabled===true)setMethod("crypto");}}).catch(()=>{if(active)setCryptoEnabled(false);});
     return ()=>{active=false;};
   },[selectedId,mode]);
   const invoices = data.invoices;
@@ -99,7 +101,7 @@ export default function InvoicesPage({
       );
   async function pay() {
     if (inFlight.current || !selected || !canPayInvoice(selected.status) ||
-        renewalQuoteExpired(selected) || (method === "crypto" && !cryptoEnabled)) return;
+        renewalQuoteExpired(selected) || (method === "crypto" ? !cryptoEnabled : !preview && !configured)) return;
     inFlight.current = true;
     setPaying(true);
     setMessage("");
@@ -379,13 +381,13 @@ export default function InvoicesPage({
               {mode === "pay" && canPayInvoice(selected.status) && !renewalQuoteExpired(selected) && (
                 <div className="rounded-xl border p-4 space-y-4">
                   <fieldset disabled={paying} className="min-w-0">
-                  <PaymentOptions cryptoEnabled={cryptoEnabled}
+                  <PaymentOptions preview={preview} checkoutConfigured={configured} cryptoEnabled={cryptoEnabled}
                     includeWallet
                     value={method}
                     onChange={setMethod}
                   />
                   </fieldset>
-                  <Button disabled={paying || (method === "crypto" && !cryptoEnabled)} onClick={pay}>
+                  <Button disabled={paying || (method === "crypto" ? !cryptoEnabled : !preview && !configured)} onClick={pay}>
                     {s("ادامه پرداخت", "Continue payment")}
                   </Button>
                   <p role="status">{message}</p>

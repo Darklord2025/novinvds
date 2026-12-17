@@ -19,7 +19,7 @@ export default function ProformaInvoicePage({
   onBack?: () => void;
   onProfile?: () => void;
 }) {
-  const { data, action } = usePanelData();
+  const { data, action, preview } = usePanelData();
   const [message, setMessage] = useState("");
   const { items, reward } = useCart();
   const canAttachKeys = items.some((item) => item.type === "vps" && item.meta?.osSelection?.family === "linux");
@@ -44,6 +44,7 @@ export default function ProformaInvoicePage({
   const fa = language === "fa";
   const [method, setMethod] = useState<InvoicePaymentMethod>("card"),
     [payment, setPayment] = useState(false);
+  const [configured,setConfigured]=useState(false);
   const [cryptoEnabled, setCryptoEnabled] = useState(false);
   const inFlight = useRef(false);
   const [submitting, setSubmitting] = useState(false);
@@ -52,7 +53,7 @@ export default function ProformaInvoicePage({
     if (!payment) return;
     let active = true;
     void actionRef.current("wallet-funding-options-v1", {}).then(result => {
-      if (active) setCryptoEnabled(result.cryptoEnabled === true);
+      if (active) { setConfigured(result.checkoutConfigured===true); setCryptoEnabled(result.cryptoEnabled === true); if(!preview&&!result.checkoutConfigured&&result.cryptoEnabled===true)setMethod("crypto"); }
     }).catch(() => { if (active) setCryptoEnabled(false); });
     return () => { active = false; };
   }, [payment]);
@@ -128,7 +129,7 @@ export default function ProformaInvoicePage({
             </Button>
           ) : (
             <div className="space-y-4">
-              <PaymentOptions
+              <PaymentOptions preview={preview} checkoutConfigured={configured}
                 cryptoEnabled={cryptoEnabled}
                 includeWallet
                 value={method}

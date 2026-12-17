@@ -22,7 +22,8 @@ snapshot.credit={status:"NORMAL",available:500,net:-3500,debt:4000,overdue:0,nee
 window.mockCalls=[];
 snapshot.financeReview=location.search.includes("fixture=reviewer");
 
-export const supabase={auth:{getUser:async()=>({data:{user:session.user}}),getSession:async()=>({data:{session}}),onAuthStateChange:fn=>{queueMicrotask(()=>fn("INITIAL_SESSION",session));return {data:{subscription:{unsubscribe(){}}}}},mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},functions:{invoke:async(name,{body})=>{window.mockCalls.push(body.action);if(location.search.includes('fixture=actions')){
+export const supabase={auth:{getUser:async()=>({data:{user:session.user}}),getSession:async()=>({data:{session}}),onAuthStateChange:fn=>{queueMicrotask(()=>fn("INITIAL_SESSION",session));return {data:{subscription:{unsubscribe(){}}}}},mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},functions:{invoke:async(name,{body})=>{window.mockCalls.push(body.action);if(location.search.includes('fixture=payment')&&body.action==='wallet-funding-options-v1')return {data:{checkoutConfigured:true,cryptoEnabled:false}};
+if(location.search.includes('fixture=actions')){
   if(body.action==='hosting-access-v1')return {data:{enabled:['login','ftp']}};
   if(body.action==='device-details-v1'){
     const dedicated=body.serviceId==='DED-9012', windows=body.serviceId==='VPS-5678';
@@ -406,5 +407,30 @@ for(const tab of ["dashboard","servers"]){
  console.log("P0-06",tab,"network filter absent");
 }
 await p.close();
+}
+for(const lang of ['fa','en']){
+  const p=await open(lang,1440);
+  await p.addInitScript(()=>sessionStorage.setItem("novin.cart.v1",JSON.stringify([{id:"quote-test",type:"vps",name:"Compute C1",price:299000,quantity:1,period:"Monthly",meta:{country:"de"}}])));
+  await p.goto(origin+"/user-panel?tab=checkout&fixture=payment");
+  await p.getByRole("button",{name:/ادامه به بررسی پرداخت|Continue to payment review/}).click();
+  const group=p.getByRole('radiogroup').last(),radios=group.getByRole('radio');
+  await p.waitForFunction(()=>document.querySelector('[role=radio]:enabled'));
+  assert.equal(await radios.count(),5);
+  assert.ok(await radios.last().isDisabled());
+  for(const w of [1440,390]){
+    await p.setViewportSize({width:w,height:930});
+    await group.scrollIntoViewIfNeeded();
+    const geometry=await group.evaluate(el=>[...el.querySelectorAll("label")].map(l=>[l,...l.children].map(c=>c.getBoundingClientRect().x)));
+    const sign=lang==="fa"?-1:1;
+    if(w>400)assert.ok(sign*(geometry[1][0]-geometry[0][0])>0);
+    for(const [,r,i,t] of geometry)assert.ok(sign*(i-r)>0 && sign*(t-i)>0,JSON.stringify(geometry));
+    await p.screenshot({path:out+"payment-"+lang+w+".png"});
+  }
+  await radios.first().click();
+  const key=lang==="fa"?"ArrowLeft":"ArrowRight";await p.keyboard.down(key);await p.waitForTimeout(120);await p.keyboard.up(key);
+  await p.waitForTimeout(200);
+  assert.equal(await radios.nth(1).getAttribute('aria-checked'),'true');
+  await p.close();
+  console.log("P0-03 payment positions, keyboard, disabled USDT",lang);
 }
 } finally { await browser.close(); }
