@@ -1,3 +1,4 @@
+import { useServicePrice } from "@/hooks/useServicePrice";
 import BackButton from "./BackButton";
 import { useServiceCatalog } from "@/contexts/PanelDataContext";
 import React, { useState } from "react";
@@ -22,6 +23,7 @@ export default function ServiceRenewalPage({
 }) {
   const { getServiceById, getDomainById } = useServiceCatalog();
   const { action } = usePanelData();
+  const servicePrice=useServicePrice();
   const { s, n, money } = usePanelCopy();
   const service = getServiceById(serviceId),
     domain = getDomainById(serviceId);
@@ -171,7 +173,7 @@ export default function ServiceRenewalPage({
               <span>
                 {oneTime
                   ? s("پس از استعلام", "After quote")
-                  : money(totals.subtotal)}
+                  : servicePrice(totals.subtotal,service?.country)}
               </span>
             </div>
             <div className="flex justify-between text-sm">
@@ -179,7 +181,7 @@ export default function ServiceRenewalPage({
               <span>
                 {oneTime
                   ? s("پس از استعلام", "After quote")
-                  : money(totals.tax)}
+                  : servicePrice(totals.tax,service?.country)}
               </span>
             </div>
             <div className="flex justify-between border-t pt-4 font-bold">
@@ -187,7 +189,7 @@ export default function ServiceRenewalPage({
               <span>
                 {oneTime
                   ? s("پس از استعلام", "After quote")
-                  : money(totals.total)}
+                  : servicePrice(totals.total,service?.country)}
               </span>
             </div>
             <Button

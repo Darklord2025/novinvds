@@ -1,3 +1,6 @@
+import { foreignCart, lineCountry } from "@/hooks/useServicePrice";
+import { invoiceTotals } from "@/lib/billing";
+import DollarEstimate from "./DollarEstimate";
 import { draftLabels } from "@/lib/cart-display";
 import BackButton from "./BackButton";
 import { usePanelData } from "@/contexts/PanelDataContext";
@@ -106,6 +109,7 @@ export default function ProformaInvoicePage({
             </Button>}
           </section>}
           <InvoiceDocument invoice={invoice} />
+          {foreignCart(items) && <DollarEstimate country={lineCountry(items[0])} toman={invoiceTotals(invoice).total}/>}
           <p className="text-sm text-muted-foreground">
             {fa
               ? "مالیات سفارش جدید ۱۰٪ است. قیمت نهایی و موجودی پیش از صدور توسط ارائه‌دهنده تایید می‌شود."

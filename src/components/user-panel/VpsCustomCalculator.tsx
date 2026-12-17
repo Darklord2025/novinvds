@@ -1,3 +1,4 @@
+import { useServicePrice } from "@/hooks/useServicePrice";
 import DollarEstimate from "./DollarEstimate";
 import {vpsLocationCountry} from "@/data/publicGeography";
 import { useState } from "react";
@@ -21,6 +22,7 @@ import { usePanelCopy } from "./PanelPrimitives";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 export default function VpsCustomCalculator() {
+  const servicePrice=useServicePrice();
   const { s, n, rawMoney:money, fa } = usePanelCopy(),
     { addItem } = useCart();
   const [resources, setResources] = useState({
@@ -171,10 +173,10 @@ export default function VpsCustomCalculator() {
               <p>{l.name}</p>
               <div className="flex justify-between gap-3 tabular-nums">
                 <small>
-                  {n(l.quantity)} × {money(l.rate)}
+                  {n(l.quantity)} × {servicePrice(l.rate,dc && vpsLocationCountry(dc.id))}
                 </small>
                 <strong className="whitespace-nowrap">
-                  {money(l.quantity * l.rate)}
+                  {servicePrice(l.quantity * l.rate,dc && vpsLocationCountry(dc.id))}
                 </strong>
               </div>
             </div>
@@ -189,14 +191,14 @@ export default function VpsCustomCalculator() {
             <>
               <p className="flex flex-wrap justify-between gap-2 text-sm">
                 {s("جمع دوره انتخابی", "Selected term subtotal")}
-                <strong className="tabular-nums">{money(subtotal)}</strong>
+                <strong className="tabular-nums">{servicePrice(subtotal,dc && vpsLocationCountry(dc.id))}</strong>
               </p>
               <p className="flex flex-wrap justify-between gap-2 text-sm">
                 {s("مالیات ۱۰٪", "10% VAT")}
-                <strong>{money(tax)}</strong>
+                <strong>{servicePrice(tax,dc && vpsLocationCountry(dc.id))}</strong>
               </p>
               <p className="font-bold text-blue-700 dark:text-blue-300">
-                {s("مجموع", "Total")}: {money(subtotal + tax)}
+                {s("مجموع", "Total")}: {servicePrice(subtotal + tax,dc && vpsLocationCountry(dc.id),true)}
               </p>
               <DollarEstimate country={dc && vpsLocationCountry(dc.id)} toman={subtotal+tax}/>
             </>

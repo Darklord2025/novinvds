@@ -38,7 +38,6 @@ export function DisplayCurrencyProvider({ children }: { children: ReactNode }) {
     } catch {}
   }, [currency]);
   useEffect(() => {
-    if (currency !== "USD") return;
     let active = true;
     const refresh = () => {
       setAt(Date.now());
@@ -64,7 +63,7 @@ export function DisplayCurrencyProvider({ children }: { children: ReactNode }) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [currency]);
+  }, []);
   const rate = referenceUsdRate(snapshot, at);
   return (
     <DisplayCurrencyContext.Provider

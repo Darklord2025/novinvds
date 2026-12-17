@@ -1,3 +1,4 @@
+import { useServicePrice, lineCountry, foreignCart } from "@/hooks/useServicePrice";
 import {SettlementSummary} from "./DebtOverview";
 import { usePanelCopy } from "./PanelPrimitives";
 import { usePanelData } from "@/contexts/PanelDataContext";
@@ -45,6 +46,7 @@ const CartPage: React.FC<CartPageProps> = ({
   onBrowseServices,
 }) => {
   const { items, count, removeItem, updateQuantity, reward, setReward } = useCart();
+  const servicePrice=useServicePrice();
   const { money, s, n, fa } = usePanelCopy();
   const { action,data } = usePanelData();
   const [discountMessage, setDiscountMessage] = useState("");
@@ -267,7 +269,7 @@ const CartPage: React.FC<CartPageProps> = ({
                           {/* Price */}
                           <div className="text-center">
                             <p className="font-bold text-lg">
-                              {money(item.price * item.quantity)}
+                              {servicePrice(item.price * item.quantity,lineCountry(item))}
                             </p>
                           </div>
 
@@ -378,7 +380,7 @@ const CartPage: React.FC<CartPageProps> = ({
                           ? s("برآورد با مالیات:", "Estimate incl. tax:")
                           : s("مبلغ قابل پرداخت:", "Amount payable:")}
                       </span>
-                      <span className="text-primary">{money(total)}</span>
+                      <span className="text-primary">{foreignCart(items)?servicePrice(total,lineCountry(items[0])):money(total)}</span>
                     </div>
 
                     <SettlementSummary order={total}/>

@@ -21,7 +21,7 @@ export function draftLabels(item:CartItem, fa:boolean):CartItem {
   }
   if(item.type==="hosting" && meta?.catalogId) {
     const plan=hostingPlans.find(p=>p.id===meta.catalogId);
-    if(plan && [plan.fa,plan.en].includes(name))name=s(plan.fa,plan.en);
+    if(plan && (plan.fa===name||plan.en===name))name=s(plan.fa,plan.en);
     if(meta.catalogId==="custom" && ["هاست سفارشی","Custom hosting"].includes(name)) name=s("هاست سفارشی","Custom hosting");
     const country=countries.find(c=>c.id===meta.country);
     specs=specs?.map((v,i)=>i===2 && country && [country.fa,country.en].includes(v)

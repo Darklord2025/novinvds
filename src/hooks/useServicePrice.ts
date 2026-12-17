@@ -1,22 +1,42 @@
+import type { CartItem } from "@/contexts/CartContext";
 import { useDisplayCurrency } from "@/contexts/DisplayCurrencyContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { locationCountries } from "@/data/publicGeography";
+import { locations, vpsLocationCountry } from "@/data/vpsCatalog";
 import { formatMoney, localize } from "@/lib/billing";
 import { displayUsdNumber } from "@/lib/display-currency";
 
-// Only the service catalogue opts into FX. Settlement, debt and history never do.
+function knownCountry(value: unknown) {
+  const code=typeof value==="string"?value.trim().toLowerCase():"";
+  return locationCountries.some(c=>c.id===code)?code:undefined;
+}
+
+export function lineCountry({type,meta}:CartItem) {
+  if(!meta || !["vps","hosting","dedicated"].includes(type))return;
+  const site=meta.location || meta.datacenterId;
+  const code=knownCountry(meta.country);
+  const fromSite=type==="vps" && locations.some(l=>l.id===site) ? knownCountry(vpsLocationCountry(site)) : undefined;
+  if(meta.country && (!code || (fromSite && code!==fromSite)))return;
+  return fromSite || code;
+}
+
+// Never convert a mixed domestic/foreign order or a line with unknown geography.
+export function foreignCart(items:CartItem[]) {
+  return items.length>0 && items.every(i=>{const c=lineCountry(i);return c && c!=="ir"});
+}
+
+// Presentation only. Accounting and settlement continue to use original amounts.
 export function useServicePrice() {
-  const display = useDisplayCurrency();
-  const fa = useLanguage().language === "fa";
-  return (toman: number, country: string | undefined) => {
-    const price = formatMoney(toman, "TOMAN", fa);
-    const code = typeof country === "string" ? country.trim().toLowerCase() : "";
-    if (
-      display.currency !== "USD" || toman <= 0 || code === "ir" ||
-      !locationCountries.some((item) => item.id === code)
-    ) return price;
-    const estimate = display.value(toman);
-    if (estimate === null) return price;
-    return price + " · \u2066≈ " + localize(displayUsdNumber(estimate), fa) + " USD\u2069";
+  const {currency,rate}=useDisplayCurrency();
+  const fa=useLanguage().language==="fa";
+  return (toman:number,country:string|undefined,hasRateDetail=false)=>{
+    const price=formatMoney(toman,"TOMAN",fa);
+    const code=knownCountry(country);
+    if(!code || code==="ir" || !Number.isFinite(toman) || toman<=0)return price;
+    if(!rate)return currency==="USD" && !hasRateDetail
+      ? price+(fa?" · نرخ دلار در دسترس نیست":" · USD rate unavailable"):price;
+    const usd="\u2066≈ "+localize(displayUsdNumber(toman/rate),fa)+" USD\u2069";
+    if(currency==="USD")return usd+" · "+price;
+    return hasRateDetail?price:price+" · "+usd;
   };
 }

@@ -1,3 +1,4 @@
+import { useServicePrice } from "@/hooks/useServicePrice";
 import DollarEstimate from "./DollarEstimate";
 import { isApprovedLocation } from "../../../supabase/functions/_shared/multilocation-inventory";
 import CountryFlag from "@/components/public/CountryFlag";
@@ -74,6 +75,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
   initialProfile = "order-vps",
   countryFilter,
 }) => {
+  const servicePrice=useServicePrice();
   const { s, n, rawMoney:money, fa } = usePanelCopy();
   const [mode, setMode] = useState<"virtual" | "hourly" | "multilocation">(
     initialMode === "multilocation"
@@ -494,7 +496,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                       </div>
                       <div className="pt-2 border-t">
                         <span className="text-xl font-bold text-primary">
-                          {money(plan.price)}
+                          {servicePrice(plan.price,vpsLocationCountry(selectedLocation))}
                         </span>
                         <span className="text-sm text-muted-foreground mr-1">
                           / {plan.period}
@@ -678,7 +680,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                         مبلغ قابل پرداخت
                       </p>
                       <p className="text-3xl font-bold text-primary">
-                        {money(finalPrice)}</p><DollarEstimate country={vpsLocationCountry(selectedLocation)} toman={finalPrice}/>
+                        {servicePrice(finalPrice,vpsLocationCountry(selectedLocation),true)}</p><DollarEstimate country={vpsLocationCountry(selectedLocation)} toman={finalPrice}/>
                       <p className="text-sm text-muted-foreground">
                         /{" "}
                         {initialProfile.includes("daily")

@@ -156,7 +156,14 @@ await p.close();
   await card("HOST-1122").scrollIntoViewIfNeeded();
   await p.screenshot({path:out+"services-usd.png"});
   await currency.selectOption("TOMAN");
-  await card("HOST-1122").getByText(/2\.54 USD/).waitFor({state:"hidden"});
+  await card("HOST-1122").getByText(/Toman.*2\.54 USD/).waitFor();
+  assert.match(await card("VPS-5678").innerText(),/380,000\s+Toman.*4\.22 USD/);
+  await currency.selectOption("USD");
+  assert.match(await card("VPS-5678").innerText(),/4\.22 USD.*380,000\s+Toman/);
+  await go("dashboard");
+  await card("VPS-5678").getByText(/4\.22 USD.*380,000\s+Toman/).waitFor();
+  assert.doesNotMatch(await card("VPS-1234").innerText(),/USD/);
+  console.log("P0-05 MOCK DE 3800000 IRR => 380000 Toman at 90000 => 4.22 USD; IR unchanged");
   await p.close();
   console.log("MOCK account: scope of USD, invoice, wallet and preference after reload passed");
 }

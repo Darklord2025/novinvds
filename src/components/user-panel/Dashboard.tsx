@@ -1,3 +1,4 @@
+import { useServicePrice } from "@/hooks/useServicePrice";
 import { inToman, invoiceServiceNames, statusLabels } from "@/lib/billing";
 import MarketRates from "./MarketRates";
 import ReferralReward from "./ReferralReward";
@@ -44,6 +45,7 @@ export default function Dashboard({
 }) {
   const { userServices, userDomains } = useServiceCatalog();
   const { data, preview } = usePanelData();
+  const servicePrice=useServicePrice();
   const { fa, s, n, money } = usePanelCopy();
   const [kind, setKind] = useState<ServiceFilter>("all");
   const wallet = accountWallet(data);
@@ -214,7 +216,7 @@ export default function Dashboard({
               </p>
               <ServiceAddresses service={v}/>
               <p className="text-sm font-bold">
-                {money(inToman(v.amount, v.currency))}
+                {servicePrice(inToman(v.amount, v.currency),v.country)}
               </p>
               <div className="mt-auto flex flex-wrap gap-2" data-service-footer>
                 <Button
