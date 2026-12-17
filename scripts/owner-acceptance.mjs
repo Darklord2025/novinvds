@@ -518,4 +518,18 @@ if(process.env.OWNER_CHECK_ENGLISH==="1"){
   console.log("P0-04 DEMO English/overflow checks",screens.length);
   await p.close();
 }
+{
+const p=await open('en',1440,true);
+p.setDefaultTimeout(15500);
+await p.route('**/api/market-rates',r=>r.fulfill({json:{usdToman:90000,receivedAt:new Date().toISOString(),fxAsOf:new Date(Date.now()-86400000*4).toISOString(),crypto:[]}}));
+await p.goto(origin+'/user-panel?tab=servers');
+const currency=p.locator("select:has(option[value='USD'])").first();
+await currency.selectOption('USD');
+const card=p.locator('article').filter({hasText:'VPS-5678'});
+await card.getByText(/USD rate unavailable/).waitFor();
+assert.doesNotMatch(await card.innerText(),/4\.22 USD/);
+assert.match(await card.innerText(),/380,000\s+Toman/);
+await p.screenshot({path:out+'expired.png'});
+console.log("MOCK expired rate suppressed");await p.close();
+}
 } finally { await browser.close(); }
