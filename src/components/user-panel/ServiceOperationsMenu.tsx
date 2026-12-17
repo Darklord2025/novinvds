@@ -16,7 +16,7 @@ export default function ServiceOperationsMenu({service}: {service: UnifiedServic
         {s("عملیات","Operations")} <ChevronDown size={14} aria-hidden />
       </Button>
     </PopoverTrigger>
-    <PopoverContent dir={fa?"rtl":"ltr"} align="center" collisionPadding={12}
+    <PopoverContent dir={fa?"rtl":"ltr"} align="center" side="top" collisionPadding={12}
       aria-label={s("عملیات سرویس","Service actions")}
       className="w-[min(26rem,calc(100vw-1.5rem))] max-h-[min(80dvh,var(--radix-popover-content-available-height))] overflow-y-auto space-y-3">
       <h3 className="text-sm font-bold break-all">{s("عملیات","Operations")} · <bdi dir="ltr">{service.id}</bdi></h3>

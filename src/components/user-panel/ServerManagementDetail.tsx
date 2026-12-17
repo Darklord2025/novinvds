@@ -4,7 +4,7 @@ import {useSearchParams} from "react-router-dom";
 import DeviceChangeForm from "./DeviceChangeForm";
 import BackButton from "./BackButton";
 import { categoryLabel } from "@/lib/panel-model";
-import { useServiceCatalog } from "@/contexts/PanelDataContext";
+import { usePanelData, useServiceCatalog } from "@/contexts/PanelDataContext";
 import { Calendar, RefreshCw, Server, ShieldCheck } from "lucide-react";
 import { ColorStat, usePanelCopy } from "./PanelPrimitives";
 import { cycleLabel } from "@/lib/service-labels";
@@ -35,6 +35,7 @@ export default function ServerManagementDetail({serverId,onBack,onRenew}:{
   serverId:string;serverType?:Exclude<ServiceKind,"hosting">;onBack?:()=>void;onRenew?:()=>void;
 }) {
   const {getServiceById,preview}=useServiceCatalog();
+  const {data,ready,error}=usePanelData();
   const {fa,s}=usePanelCopy();
   const [params,setParams]=useSearchParams();
   const [localSection,setLocalSection]=useState<{serviceId:string;section:string}>();
@@ -79,11 +80,11 @@ export default function ServerManagementDetail({serverId,onBack,onRenew}:{
       <ColorStat title={s("دوره پرداخت","Billing cycle")} value={cycleLabel(service.billingCycle,fa)} icon={Calendar} color="blue"/>
       <ColorStat title={s("نوع سرویس","Service type")} value={categoryLabel(service.kind,fa)} icon={Server} color="purple"/>
     </div>
-    <div className="grid items-start gap-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <div className="grid items-stretch gap-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
     <VerifiedServerIdentity key={"identity:"+service.id} serviceId={service.id}/>
-    {preview && device && <p className="rounded-xl border bg-amber-500/10 p-3">{s("مشخصات دستگاه و استعلام‌ها در این صفحه نمونه‌اند.","The device details and quotes on this page are samples.")}</p>}
     <DeviceRuntime details={details}/>
     </div>
+    {preview && device && <p className="rounded-xl border bg-amber-500/10 p-3">{s("مشخصات دستگاه و استعلام‌ها در این صفحه نمونه‌اند.","The device details and quotes on this page are samples.")}</p>}
     <Tabs key={service.id} value={activeSection} onValueChange={changeSection} dir={fa?"rtl":"ltr"}>
       <TabsList aria-label={s("مدیریت سرور","Server management")} className="flex h-auto w-full flex-wrap justify-start gap-1">
         {tabs.map(([id,persian,english])=><TabsTrigger key={id} className="text-xs" value={id}>{s(persian,english)}</TabsTrigger>)}
@@ -156,6 +157,11 @@ export default function ServerManagementDetail({serverId,onBack,onRenew}:{
         {(service.kind==="hourly"||service.billingCycle==="Hourly") && <HourlyUsage serviceId={service.id}/>}
         {service.billingCycle==="Daily" && <p>{s("دوره روزانه تا","Daily term through")} <bdi>{localize(service.expiry,fa)}</bdi></p>}
         {service.kind==="multilocation" && <p>{device && <><bdi>{device.region}</bdi> · <bdi>{device.datacenterId}</bdi> · </>}{s("انتقال IP فقط در شبکه سازگار همان ارائه‌دهنده و دیتاسنتر مجاز است.","IP moves require the same provider, datacenter and a compatible network.")}</p>}
+        {ready && !error && !data.requests.some(row=>row.serviceId===service.id &&
+          ["device-operation","ip-operation","recovery-operation"].includes(row.kind)) &&
+          <p role="status" className="border-t pt-3 text-sm text-muted-foreground">{preview
+            ? s("سوابق واقعی عملیات در پیش‌نمایش نمایش داده نمی‌شود.","Live operation history is unavailable in preview.")
+            : s("هنوز درخواستی برای این دستگاه ثبت نشده است.","No operations recorded for this device yet.")}</p>}
         <InfrastructureStatus serviceId={service.id} kind="device-operation" label={operation=>deviceOperationName(operation,fa)}
           renderExtra={id=><OperationProgress serviceId={service.id} requestId={id}/>}/>
         <InfrastructureStatus serviceId={service.id} kind="ip-operation"/>

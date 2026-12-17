@@ -212,6 +212,10 @@ await p.close();
     const content=p.getByRole("tabpanel");
     if(name==="Operations"){
       await content.getByText(/Verified device access/).waitFor();
+      await content.getByText("No operations recorded for this device yet.").waitFor();
+      await p.setViewportSize({width:1440,height:960});
+      const pair=await p.getByLabel("Device runtime",{exact:true}).evaluate(el=>[el.offsetHeight,el.previousElementSibling.offsetHeight]);
+      assert.equal(pair[0],pair[1]);
       assert.equal(await content.locator("nav").count(),0);
       assert.equal(await content.getByRole("button",{name:"Start",exact:true}).isEnabled(),false);
     }
@@ -471,5 +475,47 @@ for (const lang of ['fa','en']){
  await p.waitForURL(/tab=security/);
  await p.close();
  console.log("PROPOSAL-01 unknown state, security route MOCK",lang);
+}
+if(process.env.OWNER_CHECK_ENGLISH==="1"){
+  const p=await open("en",1440,false);
+  const screens=[];
+  const tabs="servers dashboard wallet wallet-usage financial-overview invoices notifications profile loyalty order-modules order-licenses vps-management&service=VPS-1234 dedicated-management&service=DED-9012 hourly-management&service=HRL-3456 cloud-management&service=CLD-2211 multilocation-management&service=MUL-7745 hosting-management&service=HOST-7890 transactions order-vps-linux tickets affiliate downloads security wallet-topup knowledge-base service-calculator order-dedicated-europe".split(" ");
+  const inspect=async(tab,section)=>{
+    const trace=await p.locator("main").evaluate(main=>{
+      const labels=[...main.querySelectorAll("[title],[aria-label],[placeholder],option")].flatMap(el=>
+        [el.getAttribute("title"),el.getAttribute("aria-label"),el.getAttribute("placeholder"),el.tagName==="OPTION"?el.textContent:""]);
+      return {
+        heading:main.querySelector("h1,h2,h3")?.textContent,
+        leftovers:[main.innerText,...labels].join("\n").split("\n").filter(t=>/[آ-ی]/.test(t)&&t.trim()!=="فارسی"),
+        overflow:main.scrollWidth-main.clientWidth
+      };
+    });
+    screens.push({tab,section,...trace});
+    assert.ok(trace.heading && trace.overflow<=1,tab+" heading or overflow");
+    assert.deepEqual(trace.leftovers,[],tab+" section "+section);
+  };
+  for(const tab of tabs){
+    await p.goto(origin+"/__review/index.html?mode=panel&lang=en&tab="+tab);
+    await p.locator("main").getByRole("heading").first().waitFor();
+    await p.evaluate(()=>document.fonts.ready);
+    await p.waitForTimeout(300);
+    await inspect(tab,0);
+    if(/^(vps-management|hosting-management|profile)/.test(tab)){
+      const opts=p.getByRole("tab");
+      const size=await opts.count();
+      for(let j=1;j<size;j++){
+        await opts.nth(j).click();
+        await p.waitForTimeout(180);
+        await inspect(tab,j);
+      }
+    }
+    await p.setViewportSize({width:390,height:840});
+    await p.waitForTimeout(150);
+    await inspect(tab,"mobile");
+    await p.setViewportSize({width:1440,height:960});
+  }
+  (await import("node:fs")).writeFileSync(out+"scan.json",JSON.stringify(screens,null,2));
+  console.log("P0-04 DEMO English/overflow checks",screens.length);
+  await p.close();
 }
 } finally { await browser.close(); }
