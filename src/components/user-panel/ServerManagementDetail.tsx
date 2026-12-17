@@ -66,8 +66,8 @@ export default function ServerManagementDetail({serverId,onBack,onRenew}:{
     <header className="flex flex-wrap items-center gap-3">
       {back}
       <div className="min-w-0">
-        <h1 className="break-words text-xl font-bold">{localize(service.name,fa)}</h1>
-        <p className="text-sm text-muted-foreground">{localize(service.id+" · "+service.productName,fa)}</p>
+        <h1 className="break-words text-xl font-bold"><bdi>{service.name}</bdi></h1>
+        <p className="text-sm text-muted-foreground"><bdi>{service.id}</bdi> · <bdi>{service.productName}</bdi></p>
       </div>
       {onRenew && <Button className="ms-auto bg-gradient-to-r from-blue-700 to-indigo-700" onClick={onRenew}>
         <RefreshCw size={16}/>{s("تمدید سرویس","Renew service")}

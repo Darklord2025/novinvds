@@ -54,7 +54,7 @@ if(body.action==='ticket-create' && body.context?.issueId==='debt-review'){
   return {error:{message:"offline MOCK"}};
 }
 if(name==='account-security')return {data:{expired:false,minutes:60,remainingMs:3600000,required:false}};if(body.action==='snapshot')return {data:structuredClone(snapshot)};if(body.action==='notifications-v1')return {data:{notifications:snapshot.notifications||[]}};return {error:{message:"offline MOCK"}}}}}
-`});if(u.pathname==='/api/market-rates')return r.fulfill({json:{usdToman:90000,receivedAt:new Date().toISOString(),fxAsOf:new Date().toISOString(),crypto:[]}});if(u.pathname.startsWith('/api/'))return r.abort();return r.continue()});await page.addInitScript(lang=>{localStorage.setItem('novin.language',lang);localStorage.setItem("nv-theme","dark")},lang);page.on('pageerror',e=>{console.error(e.message.slice(0,120));process.exitCode=1;});return page};
+`});if(u.pathname==='/api/market-rates')return r.fulfill({json:{usdToman:90000,receivedAt:new Date().toISOString(),fxAsOf:new Date().toISOString(),crypto:[]}});if(u.pathname.startsWith('/api/'))return r.abort();return r.continue()});await page.addInitScript(lang=>{if(!localStorage.getItem('novin.language'))localStorage.setItem('novin.language',lang);localStorage.setItem("nv-theme","dark")},lang);page.on('pageerror',e=>{console.error(e.message.slice(0,120));process.exitCode=1;});return page};
 for(const [lang,w] of [['fa',1440],['en',390]]){
   const p=await open(lang,w),fa=lang==='fa';
   async function visit(path,pattern){
@@ -432,5 +432,23 @@ for(const lang of ['fa','en']){
   assert.equal(await radios.nth(1).getAttribute('aria-checked'),'true');
   await p.close();
   console.log("P0-03 payment positions, keyboard, disabled USDT",lang);
+}
+for (const mock of [true,false]){
+ const p=await open("fa",1440,mock);
+ p.setDefaultTimeout(18000);
+ await p.addInitScript(()=>sessionStorage.setItem(location.pathname.startsWith('/__review/')?"novin.review.cart.v1":"novin.cart.v1",JSON.stringify([{id:"vps-c1",type:"vps",name:"سرور مجازی — C1",price:299000,quantity:1,period:"ماهانه",meta:{plan:{name:"C1"},location:"germany-nuremberg"}}])));
+ await p.goto(origin+(mock?"/user-panel?tab=cart":"/__review/index.html?mode=panel&lang=fa&tab=cart"));
+ await p.getByRole("button",{name:"Switch to English"}).first().click();
+ for(const step of [0,1]){
+  if(step)await p.reload();
+  await p.getByRole("heading",{name:"Shopping cart",exact:true}).waitFor();
+  await p.getByText("Virtual server — C1",{exact:true}).waitFor();
+  assert.equal(await p.evaluate(()=>document.documentElement.lang+"-"+document.documentElement.dir),"en-ltr");
+  const remaining=await p.evaluate(()=>document.body.innerText.split("\n").filter(t=>/[آ-ی]/.test(t)&&!t.includes("فارسی")));
+  assert.deepEqual(remaining.filter(t=>!mock||!["کاربر نمونه","ک"].includes(t)),[]);
+ }
+ await p.screenshot({path:out+"switch-"+(mock?"account":"preview")+".png"});
+ console.log("P0-04 language switch + reload, cart",mock?"MOCK":"DEMO");
+ await p.close();
 }
 } finally { await browser.close(); }

@@ -31,7 +31,7 @@ export default function PaymentOptions({ value, onChange, includeWallet = false,
   return <section className="space-y-3" dir={dir}>
     <h2 className="font-bold" id={heading}>{fa?"روش پرداخت":"Payment method"}</h2>
     {preview && <p className="text-sm text-muted-foreground">{fa?"این روش‌ها برای بررسی نمونه‌اند. پرداخت واقعی انجام نمی‌شود.":"Preview only. No payments will be made."}</p>}
-    <RadioGroup dir={dir} aria-labelledby={heading} value={value}
+    <RadioGroup dir={dir} aria-labelledby={heading} value={(value==="crypto" ? cryptoEnabled : preview||checkoutConfigured) ? value : ""}
       onValueChange={v => onChange(v as InvoicePaymentMethod)} className="grid grid-cols-1 sm:grid-cols-2 gap-2">
       {choices.map(m => {
         const disabled=m.id==="crypto"?!cryptoEnabled:!preview&&!checkoutConfigured;

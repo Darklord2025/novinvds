@@ -1,3 +1,4 @@
+import { draftLabels } from "@/lib/cart-display";
 import BackButton from "./BackButton";
 import { usePanelData } from "@/contexts/PanelDataContext";
 import { useEffect, useRef, useState } from "react";
@@ -58,7 +59,7 @@ export default function ProformaInvoicePage({
     return () => { active = false; };
   }, [payment]);
   const invoice: InvoiceData = {
-    ...cartInvoice(items, new Date().toISOString().slice(0, 10), reward),
+    ...cartInvoice(items.map(item=>draftLabels(item,fa)), new Date().toISOString().slice(0, 10), reward),
     buyer: draftInvoiceBuyer(data.profile),
     dueDate: fa ? "تعیین نشده" : "Not assigned",
   };
@@ -92,7 +93,7 @@ export default function ProformaInvoicePage({
             </p>}
             {items.filter((item) => item.type === "vps" && item.meta?.osSelection?.family === "linux").map((item) => (
               <label key={item.id} className="grid gap-1 text-sm">
-                {item.name}
+                {draftLabels(item,fa).name}
                 <select className="rounded-md border bg-background p-2" value={selections[item.id] || ""}
                   onChange={(event) => setSelections((existing) => ({...existing,[item.id]:event.target.value}))}>
                   <option value="">{fa ? "بدون کلید SSH" : "No SSH key"}</option>

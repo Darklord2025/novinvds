@@ -210,7 +210,7 @@ export default function Dashboard({
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                {n(v.id)} · {v.productName}
+                <bdi>{v.id}</bdi> · {v.productName}
               </p>
               <ServiceAddresses service={v}/>
               <p className="text-sm font-bold">

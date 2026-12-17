@@ -78,7 +78,7 @@ export function PanelDataProvider({
   children: React.ReactNode;
   preview?: boolean;
 }) {
-  const {language}=useLanguage();
+  const {language,t}=useLanguage();
   const records = useRef<ReturnType<typeof previewRenewalRecords>>([]);
   const operations = useRef<ReturnType<typeof import("@/lib/preview-operations").createPreviewOperations>>();
   const previewOperations = useCallback(async () => {
@@ -110,7 +110,7 @@ export function PanelDataProvider({
       setData(result);
       setError("");
     } catch (e) {
-      if (revision === snapshotRevision.current) setError((e as Error).message);
+      if (revision === snapshotRevision.current) setError("panel.unavailable");
     } finally {
       if (revision === snapshotRevision.current) {
         snapshotRevision.current++;
@@ -165,7 +165,10 @@ export function PanelDataProvider({
       if(inform)notice(eventId,"processing",fa,fa?"در حال ارسال درخواست":"Submitting request");
       let result;
       try{result=await api(name,payload,files)}
-      catch(e){if(inform)notice(eventId,"error",fa,fa?"ثبت درخواست تأیید نشد":"Request could not be confirmed");throw e}
+      catch(e){if(inform)notice(eventId,"error",fa,fa?"ثبت درخواست تأیید نشد":"Request could not be confirmed");const parts=e instanceof Error ? e.message.split(" / ") : [];
+        const message=parts.length===2 && /[آ-ی]/.test(parts[0]) && !/[آ-ی]/.test(parts[1]) ? parts[fa?0:1] : t("panel.unavailable");
+        throw Error(message);
+      }
       if(inform){const [kind,label]=eventFeedback(name,result,fa);notice(eventId,kind,fa,label)}
       if(["hosting-access-v1","finance-debts-v1"].includes(name))return result;
       if (name === "loyalty-status" && result.club?.level) {
@@ -464,7 +467,7 @@ export function PanelDataProvider({
       value={{
         data:preview?localizedPreviewSnapshot(data,language==="fa"):data,
         preview,
-        error,
+        error: error ? t(error) : "",
         ready,
         refresh,
         action,
