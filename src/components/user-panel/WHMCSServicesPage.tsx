@@ -23,7 +23,7 @@ import {
   type ServiceFilter,
 } from "@/lib/service-filters";
 import ServiceFilters from "./ServiceFilters";
-import { serviceIPs } from "@/lib/serviceIdentity";
+import ServiceAddresses from "./ServiceAddresses";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -138,7 +138,7 @@ export default function WHMCSServicesPage({
           <article
             key={v.id}
             className={
-              "rounded-2xl border border-t-4 bg-card p-5 space-y-4 " +
+              "nv-panel-card border-t-4 flex flex-col gap-2.5 " +
               (v.kind === "dedicated"
                 ? "border-t-amber-500"
                 : v.kind === "hosting"
@@ -151,9 +151,9 @@ export default function WHMCSServicesPage({
                 <Server size={20} />
               </span>
               <div className="flex-1 min-w-0">
-                <h2 className="font-bold text-sm break-words">{n(v.name)}</h2>
+                <h2 className="font-bold text-sm break-words"><bdi>{v.name}</bdi></h2>
                 <p className="text-xs text-muted-foreground mt-2" dir="ltr">
-                  {n(v.id)}
+                  {v.id}
                 </p>
               </div>
               <span className="bg-emerald-500/10 text-emerald-600 rounded-full p-1.5 text-[10px]">
@@ -161,14 +161,10 @@ export default function WHMCSServicesPage({
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              {n(v.productName)} · {categoryLabel(v.kind, fa)}
+              <bdi>{v.productName}</bdi> · {categoryLabel(v.kind, fa)}
             </p>
             <div className="text-xs bg-muted/40 p-3 rounded-xl space-y-2">
-              {serviceIPs(v).map((ip) => (
-                <p key={n(ip.address)} dir="ltr" className="break-all">
-                  {n(ip.address)}
-                </p>
-              ))}
+              <ServiceAddresses service={v}/>
               <p>
                 {s("سررسید", "Due date")}: {n(v.expiry)}
               </p>
@@ -187,7 +183,7 @@ export default function WHMCSServicesPage({
                 )}
               </p>
             )}
-            <div className="flex flex-wrap gap-2">
+            <div className="mt-auto flex flex-wrap gap-2" data-service-footer>
               <Button
                 className="flex-1 gap-1 px-2"
                 onClick={() => onManageService(v.id, v.kind)}

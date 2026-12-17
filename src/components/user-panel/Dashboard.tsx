@@ -21,7 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 
-import { serviceIPs } from "@/lib/serviceIdentity";
+import ServiceAddresses from "./ServiceAddresses";
 import { accountWallet } from "@/lib/panel-model";
 import {
   matchesServiceFilter,
@@ -180,7 +180,7 @@ export default function Dashboard({
             </Button>
           </div>
           {kind==="license" && <Button variant="outline" onClick={()=>onNavigate("/order/licenses")}>{s("لایسنس‌ها · به‌زودی ارائه می‌شود","Licences · Coming soon")}</Button>}
-          <ServiceFilters dashboard value={kind} onChange={setKind} />
+          <ServiceFilters value={kind} onChange={setKind} />
         </CardHeader>
         <CardContent className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {!services.length && (
@@ -191,7 +191,7 @@ export default function Dashboard({
           {services.map((v) => (
             <article
               key={v.id}
-              className="rounded-xl border p-4 space-y-3 relative overflow-hidden"
+              className="nv-panel-card flex flex-col gap-2 relative overflow-hidden"
             >
               <div
                 className={
@@ -206,23 +206,17 @@ export default function Dashboard({
               <div className="flex justify-between gap-2">
                 <strong className="text-sm">{v.name}</strong>
                 <span className="text-xs text-emerald-600 bg-emerald-500/10 px-2 py-1 rounded-full">
-                  {s("نمونه", "Sample")}
+                  {preview ? s("نمونه", "Sample") : ({active:s("فعال","Active"),pending:s("در انتظار","Pending"),expired:s("منقضی","Expired"),expiring:s("در حال انقضا","Expiring"),suspended:s("معلق","Suspended")})[v.status]}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
                 {n(v.id)} · {v.productName}
               </p>
-              <div className="text-xs text-muted-foreground">
-                {serviceIPs(v).map((ip) => (
-                  <p key={n(ip.address)} dir="ltr" className="break-all">
-                    {n(ip.address)}
-                  </p>
-                ))}
-              </div>
+              <ServiceAddresses service={v}/>
               <p className="text-sm font-bold">
                 {money(inToman(v.amount, v.currency))}
               </p>
-              <div className="flex gap-2">
+              <div className="mt-auto flex flex-wrap gap-2" data-service-footer>
                 <Button
                   size="sm"
                   className="flex-1 rounded-lg"

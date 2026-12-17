@@ -381,4 +381,30 @@ for(const [lang,w] of [["fa",390],["en",1440]]) {
   await page.close();
   console.log("MOCK account order roots and refresh",lang);
 }
+{
+const p=await open("en",1480);
+for(const tab of ["dashboard","servers"]){
+ await p.goto(origin+"/user-panel?tab="+tab);
+ const rows=p.locator("[data-service-footer]");
+ await rows.first().waitFor();
+ await p.evaluate(()=>document.fonts.ready);
+ const measures=()=>rows.evaluateAll(items=>items.map(i=>{const box=i.closest("article").getBoundingClientRect();return [Math.round(box.y),box.height,Math.round(i.querySelector("button").getBoundingClientRect().bottom)]}));
+ const compare=async()=>{const cards=await measures();assert.ok(cards.length>=8);for(const [y,h,b] of cards)for(const [other,oh,ob] of cards)if(y===other){assert.ok(Math.abs(h-oh)<=1);assert.ok(Math.abs(b-ob)<=1,JSON.stringify(cards))}};
+ await compare();
+ const details=p.locator("article details").filter({hasText:"more IPs"}).first();
+ await details.locator("summary").click();
+ await details.getByText("2001:db8::20",{exact:true}).waitFor();
+ await compare();
+ await details.locator("summary").click();
+ await rows.first().evaluate(el=>el.closest("article").scrollIntoView());
+ await p.screenshot({path:out+tab+"-aligned.png"});
+ console.log("P0-02",tab,await measures());
+ const filters=p.getByRole("group",{name:"Service type filter"});
+ await filters.waitFor();
+ assert.doesNotMatch(await filters.innerText(),/Network services/);
+ assert.match(await filters.innerText(),/Licen/);
+ console.log("P0-06",tab,"network filter absent");
+}
+await p.close();
+}
 } finally { await browser.close(); }

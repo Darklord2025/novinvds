@@ -26,7 +26,7 @@ export function PanelHeading({
   action?: React.ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap justify-between items-center gap-4 mb-6">
+    <header className="flex flex-wrap justify-between items-center gap-3 mb-3">
       <div>
         <h1 className="text-xl md:text-2xl font-extrabold">{title}</h1>
         {subtitle && (
@@ -58,27 +58,27 @@ export function ColorStat({
     rose: "from-rose-500 to-pink-600",
   };
   return (
-    <article className="nv-panel-card shadow-sm relative overflow-hidden">
+    <article className="nv-panel-card shadow-sm relative overflow-hidden grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
       <div
         className={
           "absolute inset-x-0 top-0 h-1 bg-gradient-to-r " + colors[color]
         }
       />
-      <div className="flex items-start gap-2">
+      <div className="contents">
         <p className="text-xs text-muted-foreground flex-1 min-w-0">{title}</p>
         <div
           className={
-            "shrink-0 rounded-xl p-2 md:p-3 text-white bg-gradient-to-br " +
+            "row-span-2 col-start-2 row-start-1 rounded-xl p-2 text-white bg-gradient-to-br " +
             colors[color]
           }
         >
           <Icon size={20} />
         </div>
       </div>
-      <div className="font-extrabold text-base sm:text-xl md:text-2xl mt-3 [overflow-wrap:anywhere]">
+      <div className="font-bold text-base md:text-lg [overflow-wrap:anywhere]">
         {value}
       </div>
-      {hint && <p className="text-xs text-muted-foreground mt-3">{hint}</p>}
+      {hint && <p className="col-span-2 text-xs text-muted-foreground">{hint}</p>}
     </article>
   );
 }

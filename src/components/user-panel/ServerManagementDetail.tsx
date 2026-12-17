@@ -62,7 +62,7 @@ export default function ServerManagementDetail({serverId,onBack,onRenew}:{
   };
   const panel="space-y-3 rounded-2xl border bg-card p-4 sm:p-5";
 
-  return <div className="min-w-0 space-y-5" dir={fa?"rtl":"ltr"}>
+  return <div className="min-w-0 space-y-3" dir={fa?"rtl":"ltr"}>
     <header className="flex flex-wrap items-center gap-3">
       {back}
       <div className="min-w-0">
@@ -79,9 +79,11 @@ export default function ServerManagementDetail({serverId,onBack,onRenew}:{
       <ColorStat title={s("دوره پرداخت","Billing cycle")} value={cycleLabel(service.billingCycle,fa)} icon={Calendar} color="blue"/>
       <ColorStat title={s("نوع سرویس","Service type")} value={categoryLabel(service.kind,fa)} icon={Server} color="purple"/>
     </div>
+    <div className="grid items-start gap-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
     <VerifiedServerIdentity key={"identity:"+service.id} serviceId={service.id}/>
     {preview && device && <p className="rounded-xl border bg-amber-500/10 p-3">{s("مشخصات دستگاه و استعلام‌ها در این صفحه نمونه‌اند.","The device details and quotes on this page are samples.")}</p>}
     <DeviceRuntime details={details}/>
+    </div>
     <Tabs key={service.id} value={activeSection} onValueChange={changeSection} dir={fa?"rtl":"ltr"}>
       <TabsList aria-label={s("مدیریت سرور","Server management")} className="flex h-auto w-full flex-wrap justify-start gap-1">
         {tabs.map(([id,persian,english])=><TabsTrigger key={id} className="text-xs" value={id}>{s(persian,english)}</TabsTrigger>)}

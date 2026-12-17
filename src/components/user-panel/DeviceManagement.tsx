@@ -68,7 +68,7 @@ export function DeviceRuntime({details}:{details:ReturnType<typeof useDeviceDeta
     stopping:s("در حال خاموش‌شدن","Stopping"), restarting:s("در حال راه‌اندازی مجدد","Restarting"),
     rescue:s("حالت نجات","Rescue mode"), unknown:s("نامشخص","Unknown"),
   };
-  return <section aria-label={s("وضعیت واقعی دستگاه","Device runtime")} className="space-y-3 rounded-xl border bg-card p-4">
+  return <section aria-label={s("وضعیت واقعی دستگاه","Device runtime")} className="space-y-1 rounded-xl border bg-card p-3 [overflow-wrap:anywhere]">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-sm font-semibold">{s("وضعیت واقعی دستگاه","Device runtime")}</h2>
       {!preview && <Button variant="outline" size="sm" onClick={refresh} disabled={state==="loading"}>

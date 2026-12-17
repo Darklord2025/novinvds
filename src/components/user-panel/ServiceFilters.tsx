@@ -4,10 +4,10 @@ import { serviceFilters, type ServiceFilter } from "@/lib/service-filters";
 import { usePanelCopy } from "./PanelPrimitives";
 
 export default function ServiceFilters({
-  dashboard = false, value,
+  value,
   onChange,
 }: {
-  dashboard?:boolean; value: ServiceFilter;
+  value: ServiceFilter;
   onChange: (value: ServiceFilter) => void;
 }) {
   const { fa, s } = usePanelCopy();
@@ -18,7 +18,7 @@ export default function ServiceFilters({
       dir={fa ? "rtl" : "ltr"}
       className="flex flex-wrap gap-2"
     >
-      {serviceFilters.filter(id=>!dashboard || id!=="network").map((id) => (
+      {serviceFilters.filter(id=>id!=="network").map((id) => (
         <Button
           key={id}
           size="sm"
