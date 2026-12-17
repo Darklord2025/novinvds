@@ -20,7 +20,8 @@ import { InfrastructureStatus, IpReview, RecoveryReview } from "./Infrastructure
 import VerifiedServerIdentity from "./VerifiedServerIdentity";
 import ServerProperties from "./ServerProperties";
 import SshKeysSettings from "./SshKeysSettings";
-import { DeviceAction, DeviceCompute, DeviceConsole, DeviceDrives, DeviceMonitoring, DeviceNetworks, DeviceRuntime, OperationProgress,
+import { ServerActions } from "./ServiceActions";
+import { DeviceCompute, DeviceConsole, DeviceDrives, DeviceMonitoring, DeviceNetworks, DeviceRuntime, OperationProgress,
   DevicePowerSchedules, deviceOperationName, useDeviceDetails } from "./DeviceManagement";
 
 const tabs = [
@@ -149,16 +150,7 @@ export default function ServerManagementDetail({serverId,onBack,onRenew}:{
       </TabsContent>
       <TabsContent value="operations" className={panel}>
         <h2 className="font-semibold">{s("عملیات دستگاه و گزارش درخواست‌ها","Device operations and request history")}</h2>
-        {device?.operations.length ? <div className="flex flex-wrap items-start gap-2">
-          {device.operations.map(operation=><DeviceAction key={operation} serviceId={service.id} request={{operation}}/>)}
-        </div> : <p className="text-sm text-muted-foreground">{s("عملیات برق تأییدشده برای این دستگاه در دسترس نیست.","Verified power controls are unavailable for this device.")}</p>}
-        <DeviceChangeForm device={device} serviceId={service.id} kinds={["clone","rebuild","rescue-enter","rescue-exit","delete-vm"]}/>
-        <nav className="flex flex-wrap gap-2" aria-label={s("مدیریت سرویس","Service management")}>
-          {tabs.filter(([id])=>["properties","network","drives","monitoring","snapshots","backups","console"].includes(id))
-           .map(([id,f,e])=><Button key={id} variant="outline" disabled={id==="console" && !device?.consoleAvailable}
-             onClick={()=>changeSection(id)}>{s(f,e)}</Button>)}
-          {service.kind==="dedicated"&&<Button variant="outline" onClick={()=>changeSection("upgrade")}>{s("ارتقای سخت‌افزار","Hardware upgrades")}</Button>}
-        </nav>
+        <ServerActions key={service.id} service={service} details={details}/>
         {(service.kind==="hourly"||service.billingCycle==="Hourly") && <HourlyUsage serviceId={service.id}/>}
         {service.billingCycle==="Daily" && <p>{s("دوره روزانه تا","Daily term through")} <bdi>{localize(service.expiry,fa)}</bdi></p>}
         {service.kind==="multilocation" && <p>{device && <><bdi>{device.region}</bdi> · <bdi>{device.datacenterId}</bdi> · </>}{s("انتقال IP فقط در شبکه سازگار همان ارائه‌دهنده و دیتاسنتر مجاز است.","IP moves require the same provider, datacenter and a compatible network.")}</p>}

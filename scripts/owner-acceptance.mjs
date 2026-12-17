@@ -22,7 +22,18 @@ snapshot.credit={status:"NORMAL",available:500,net:-3500,debt:4000,overdue:0,nee
 window.mockCalls=[];
 snapshot.financeReview=location.search.includes("fixture=reviewer");
 
-export const supabase={auth:{getUser:async()=>({data:{user:session.user}}),getSession:async()=>({data:{session}}),onAuthStateChange:fn=>{queueMicrotask(()=>fn("INITIAL_SESSION",session));return {data:{subscription:{unsubscribe(){}}}}},mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},functions:{invoke:async(name,{body})=>{window.mockCalls.push(body.action);if(body.action==='server-properties-v1')return {data:{properties:{tags:[],description:""}}};
+export const supabase={auth:{getUser:async()=>({data:{user:session.user}}),getSession:async()=>({data:{session}}),onAuthStateChange:fn=>{queueMicrotask(()=>fn("INITIAL_SESSION",session));return {data:{subscription:{unsubscribe(){}}}}},mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},functions:{invoke:async(name,{body})=>{window.mockCalls.push(body.action);if(location.search.includes('fixture=actions')){
+  if(body.action==='hosting-access-v1')return {data:{enabled:['login','ftp']}};
+  if(body.action==='device-details-v1'){
+    const dedicated=body.serviceId==='DED-9012', windows=body.serviceId==='VPS-5678';
+    return {data:{operationsEnabled:true,device:{state:windows?'stopped':'running',operations:windows?['start']:dedicated?['shutdown']:['restart','stop','shutdown'],consoleModes:[],consoleAvailable:false,changes:[],drives:[],observedAt:new Date().toISOString(),uptimeSeconds:null,datacenterId:'test-dc'}}};
+  }
+  if(body.action==='device-quote-v1'){
+    window.actionTest={id:body.serviceId,operation:body.request.operation};
+    return {data:{quoteId:'mock-quote',priceToman:0,expiresAt:new Date(Date.now()+45000).toISOString()}};
+  }
+}
+if(body.action==='server-properties-v1')return {data:{properties:{tags:[],description:""}}};
 if(body.action==='server-properties-save-v1'){
   await new Promise(resolve=>setTimeout(resolve,950));
   if(body.properties.description==="failure")return {error:{message:"offline MOCK"}};
@@ -152,48 +163,55 @@ await p.close();
 
 {
   const p=await open('en',390);
-  for(const [id,title,section] of [
-    ["VPS-1234","Server controls and history","operations"],
-    ["DED-9012","Hardware controls and history","operations"],
-    ["HRL-3456","Operations and hourly usage","operations"],
-    ["CLD-2211","Operations and daily term","operations"],
-    ["MUL-7745","Operations and IP move rules","operations"],
-    ["HOST-7890","Files / FTP","files"],
-    ["VPS-1234","Schedules","schedules"]
-  ]) {
-    await p.goto(origin+"/user-panel?tab=servers");
+  await p.goto(origin+"/user-panel?tab=servers&fixture=actions");
+  for (const [id,label] of [["VPS-1234","Restart"],["VPS-5678","Start"],["DED-9012","Graceful shutdown"],["HRL-3456","Restart"],["CLD-2211","Restart"],["MUL-7745","Restart"],["HOST-7890","FTP accounts"]]){
     const card=p.locator("article").filter({hasText:id});
     await card.getByRole("button",{name:"Operations",exact:true}).click();
-    await p.getByRole("menuitem",{name:title,exact:true}).waitFor();
-    if(section==="files")assert.equal(await p.getByRole("menuitem",{name:"Schedules"}).count(),0);
-    await p.waitForTimeout(300);
-    if(id.startsWith("DED"))await p.screenshot({path:out+"menu-dedicated.png"});
-    await p.getByRole("menuitem",{name:title,exact:true}).click();
-    const check=async()=>{
-      await p.locator('[role="tab"][aria-selected="true"]').filter({hasText:new RegExp("^"+(section==="files"?"Files / FTP":section)+"$","i")}).waitFor();
-      const query=new URL(p.url()).searchParams;
-      assert.equal(query.get("service"),id);
-      assert.equal(query.get("section"),section);
-      if(section==="operations") {
-        await p.getByText("Verified power controls are unavailable for this device.",{exact:true}).waitFor();
-        assert.equal(await p.getByText("Power schedules",{exact:true}).count(),0);
-      }
-      if(section==="files") {
-        await p.getByText("Verified panel access is unavailable.",{exact:true}).waitFor();
-        assert.ok(await p.getByRole("button",{name:"FTP accounts",exact:true}).isDisabled());
-      }
-      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),id+" width");
-      assert.equal(await p.evaluate(()=>window.mockCalls.some(a=>a?.endsWith("confirm-v1"))),false);
-    };
-    await check();
-    await p.reload();
-    await check();
-    await p.locator('[role="tabpanel"][data-state="active"]').first().scrollIntoViewIfNeeded();
-    await p.screenshot({path:out+id+"-"+section+".png"});
-    console.log("MOCK navigation and reload",id,section);
+    const pop=p.getByRole("dialog",{name:"Service actions"});
+    const command=pop.getByRole("button",{name:label,exact:true});
+    await command.waitFor();
+    await p.waitForFunction(()=>document.querySelector('[aria-label="Service actions"] button:enabled'));
+    assert.ok(await command.isEnabled(),id);
+    assert.doesNotMatch(await pop.innerText(),/Schedules|Properties|Monitoring|Network and IP/);
+    if(id.startsWith("DED")||id.startsWith("HOST")||id==="VPS-5678")assert.doesNotMatch(await pop.innerText(),/Restart|Clone server/);
+    await p.screenshot({path:out+id+"-commands.png"});
+    if(id==="VPS-1234"){
+      await command.click();
+      await p.getByText(/Quoted cost/).first().waitFor();
+      assert.deepEqual(await p.evaluate(()=>window.actionTest),{id,operation:"restart"});
+      await p.keyboard.press("Escape");
+      await p.waitForTimeout(300);
+    }
+    await p.keyboard.press("Escape");
+    await pop.waitFor({state:"hidden"});
+    assert.equal(new URL(p.url()).searchParams.get("tab"),"servers");
   }
+  assert.ok(!await p.evaluate(()=>window.mockCalls.includes("device-confirm-v1")));
+  await p.goto(origin+"/user-panel?tab=servers");
+  const card=p.locator("article").filter({hasText:"VPS-1234"});
+  await card.getByRole("button",{name:"Operations",exact:true}).click();
+  const pop=p.getByRole("dialog",{name:"Service actions"});
+  await pop.getByText(/Verified device access/).waitFor();
+  assert.equal(await pop.locator('button:enabled').count(),0);
+  await p.keyboard.press("Escape");
+  await card.getByRole("button",{name:"Manage",exact:true}).click();
+  await p.getByRole('tab',{name:"Properties",exact:true}).waitFor();
+  for(const name of ["Operations","Schedules"]){
+    await p.getByRole("tab",{name,exact:true}).click();
+    await p.waitForURL(new RegExp("section="+name.toLowerCase()));
+    await p.reload();
+    await p.getByRole("tab",{name,exact:true,selected:true}).waitFor();
+    const content=p.getByRole("tabpanel");
+    if(name==="Operations"){
+      await content.getByText(/Verified device access/).waitFor();
+      assert.equal(await content.locator("nav").count(),0);
+      assert.equal(await content.getByRole("button",{name:"Start",exact:true}).isEnabled(),false);
+    }
+  }
+  console.log("P0-01 MOCK per-service controls, quote, unverified state, management, schedule");
   await p.close();
 }
+
 
 
 {

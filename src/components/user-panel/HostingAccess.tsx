@@ -4,6 +4,7 @@ import {usePanelCopy} from "./PanelPrimitives";
 import {Button} from "@/components/ui/button";
 const tools={login:["ورود به کنترل‌پنل","Control panel"],domains:["دامنه‌ها","Domains"],dns:["مدیریت DNS","DNS"],files:["فایل‌ها","Files"],ftp:["حساب‌های FTP","FTP accounts"],email:["ایمیل","Mail"],database:["پایگاه داده","Databases"],php:["نسخه PHP","PHP version"],cron:["زمان‌بندی","Cron jobs"],backup:["پشتیبان","Backup"],restore:["بازیابی","Restore"],password:["تغییر رمز","Change password"],history:["سوابق","History"]};
 const groups:Record<string,string[]>={
+ actions:["login","files","ftp","email","database","dns","password","backup","restore"],
  overview:["login"],domains:["domains","dns"],files:["files","ftp"],database:["database"],email:["email"],
  security:["password","history"],tools:["php","cron","backup","restore"],
 };
@@ -22,5 +23,5 @@ export default function HostingAccess({id,section}:{id:string;section:string}){
  return <section className="nv-panel-card space-y-3"><h2 className="font-bold">{s("ابزارهای کنترل‌پنل","Control panel tools")}</h2>
  {loading&&<p role="status">{s("بررسی دسترسی سرویس","Checking service access")}</p>}
  {!loading&&(!groups[section]?.some(k=>enabled.includes(k))||error)&&<p role="status" className="text-sm text-muted-foreground">{s("دسترسی تأییدشده به کنترل‌پنل در دسترس نیست.","Verified panel access is unavailable.")}</p>}
- <div className="flex flex-wrap gap-2">{Object.entries(tools).filter(([k])=>groups[section]?.includes(k)).map(([key,title])=><Button variant="outline" key={key} disabled={busy||!enabled.includes(key)} onClick={()=>void open(key)}>{title[fa?0:1]}</Button>)}</div></section>;
+ <div className="flex flex-wrap gap-2">{Object.entries(tools).filter(([k])=>groups[section]?.includes(k) && (section!=="actions" || !enabled.length || enabled.includes(k))).map(([key,title])=><Button variant="outline" key={key} disabled={busy||!enabled.includes(key)} onClick={()=>void open(key)}>{title[fa?0:1]}</Button>)}</div></section>;
 }

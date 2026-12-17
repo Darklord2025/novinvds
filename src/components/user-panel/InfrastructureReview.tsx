@@ -9,7 +9,7 @@ import type { IpOperation, readIpReview, readRecoveryReview } from "../../../sup
 
 type Review = ReturnType<typeof readIpReview> & {quoteId?:string};
 type RecoveryQuote = {quoteId:string;priceToman:number;expiresAt:string;operation:string;kind:"snapshot"|"backup";schedule?:BackupSchedule;driveId?:string;pointId?:string;days?:number};
-type Recovery = ReturnType<typeof readRecoveryReview> & {recoveryDestructiveEnabled?:boolean;operationsEnabled?:boolean};
+export type Recovery = ReturnType<typeof readRecoveryReview> & {recoveryDestructiveEnabled?:boolean;operationsEnabled?:boolean};
 type FundingShortfall = {status:"insufficient_funds"|"awaiting_funds";shortfallToman:number};
 type BackupSchedule = ReturnType<typeof backupSchedule>;
 
@@ -124,9 +124,9 @@ export function InfrastructureStatus({serviceId,kind,label,renderExtra,productKi
     <h3 className="font-semibold text-sm">{s("وضعیت درخواست‌ها","Request status")}</h3>
     <ul className="space-y-1 text-sm">{requests.slice(0,limit).map((row) =>
       <li key={row.id} className="flex flex-wrap items-center gap-2"><bdi className="break-all">{row.id}</bdi>
+        <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(fa?"fa-IR":"en-US")}</time>
         {kind==="recovery-operation" && <>
           <span>{recoveryLabel(row.operation)}</span>
-          <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(fa?"fa-IR":"en-US")}</time>
           {row.amountToman!=null && ["pending","processing","provider-pending","review-required","completed"].includes(row.status) &&
             <span>{row.status==="completed"?s("پرداخت‌شده","Paid"):s("رزروشده","Reserved")} · {rawMoney(row.amountToman)}</span>}
         </>}
@@ -268,10 +268,10 @@ export function IpReview({ serviceId }: { serviceId: string }) {
   </section>;
 }
 
-export function RecoveryReview({ serviceId,productKind }: { serviceId: string; productKind?:"snapshot"|"backup" }) {
+export function RecoveryReview({ serviceId,productKind,createFrom }: { serviceId: string; productKind?:"snapshot"|"backup"; createFrom?:Recovery }) {
   const { action, preview } = usePanelData();
   const { s, money, rawMoney, n, fa } = usePanelCopy();
-  const [review, setReview] = useState<Recovery>();
+  const [review, setReview] = useState<Recovery>(createFrom);
   const [driveId,setDriveId]=useState("");
   const scheduleDrive=review?.snapshotScheduleDrives?.find(row=>row.driveId===driveId);
   const [days, setDays] = useState<Partial<Record<"snapshot"|"backup",string>>>({});
@@ -422,11 +422,12 @@ export function RecoveryReview({ serviceId,productKind }: { serviceId: string; p
               <Button size="sm" disabled={busy || invalidRetention || !counts.canCreate} onClick={() => void requestQuote(kind,"create",{days:retention})}>
                 {kind === "snapshot" ? s("ساخت اسنپ‌شات","Create snapshot") : s("ساخت بکاپ","Create backup")}
               </Button>
-              {kind === "backup" && (review?.scheduleDays || (!review?.customScheduling && (preview || review?.backupScheduling))) && <Button size="sm" variant="outline" disabled={busy || (!review?.scheduleDays && invalidRetention)}
+              {!createFrom && kind === "backup" && (review?.scheduleDays || (!review?.customScheduling && (preview || review?.backupScheduling))) && <Button size="sm" variant="outline" disabled={busy || (!review?.scheduleDays && invalidRetention)}
                 onClick={() => void requestQuote(kind,review?.scheduleDays ? "disable-schedule" : "schedule",review?.scheduleDays ? {} : {days:retention})}>
                 {review?.scheduleDays ? s("لغو زمان‌بندی","Disable schedule") : s("تنظیم بکاپ روزانه","Schedule daily backup")}
               </Button>}
             </div>
+            {!createFrom && <>
             {kind==="backup" && !preview && !review?.backupScheduling && !review?.scheduleDays &&
               <p className="text-sm text-muted-foreground">{s("امکان زمان‌بندی پشتیبان تأیید نشده است.","Backup scheduling is not verified for this service.")}</p>}
             {kind==="snapshot" && !!review?.snapshotScheduleDrives?.length && <div className="space-y-2">
@@ -488,6 +489,7 @@ export function RecoveryReview({ serviceId,productKind }: { serviceId: string; p
                   </Button>}
               </div>}
             </li>)}</ul>
+            </>}
           </>}
         </article>;
       })}
