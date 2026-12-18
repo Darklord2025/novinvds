@@ -377,7 +377,7 @@
   .nv-panel-grid { @apply grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3; }
 }
 
-:root{--nv-success:#10B981;--nv-error:#EF4444;--nv-warning:#F59E0B;--nv-info:#3B82F6;--nv-processing:#06B6D4;--nv-security:#A855F7}
+:root{--nv-success:#10B981;--nv-error:#EF4444;--nv-warning:#F59E0B;--nv-info:#3B82F6;--nv-processing:#A855F7;--nv-security:#3B82F6;--nv-cancelled:#64748B}
 .nv-notice{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.75rem;padding:.9rem 1rem;position:relative;width:min(22rem,calc(100vw - 2rem));background:hsl(var(--card));color:hsl(var(--card-foreground));border:1px solid var(--notice-color);border-inline-start-width:4px;border-radius:.9rem;box-shadow:0 12px 30px #0002;overflow:hidden;font-size:.9rem}
 .nv-notice>svg{color:var(--notice-color)}
 .nv-notice>i{position:absolute;inset:auto 0 0;height:3px;background:var(--notice-color);transform-origin:left;animation:nvNotice var(--notice-time) linear forwards}

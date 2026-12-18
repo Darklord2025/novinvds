@@ -25,7 +25,7 @@ export function eventFeedback(name:string, response:unknown, fa:boolean):[Severi
   const status=String(r.status??r.state??receipt.status??"").toLowerCase().replace(/_/g,"-");
   if (r.ok===false || r.error || ["failed","rejected","expired","error","declined"].includes(status))
     return ["error",s("درخواست انجام نشد","Request was not completed")];
-  if(status==="cancelled")return ["info",s("درخواست لغو شد","Request cancelled")];
+  if(["cancelled","canceled","disabled"].includes(status))return ["cancelled",s("درخواست لغو شد","Request cancelled")];
   if(["awaiting-funds","insufficient-funds"].includes(status))
     return ["warning",s("موجودی کافی نیست. وضعیت درخواست را بررسی کنید.","Insufficient funds. Check the request status.")];
   if(["review-required","requote","profile-required","awaiting-payment"].includes(status))

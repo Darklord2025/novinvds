@@ -1062,6 +1062,7 @@ test("interactive actions use confirmed outcomes and never treat a queued or unv
   for(const fa of [false,true]) {
     const level=(response,name="device-confirm-v1")=>eventFeedback(name,response,fa)[0];
     assert.equal(level({status:"completed"}),"success");
+    assert.equal(level({status:"cancelled"}),"cancelled");
     assert.equal(level({status:"failed"}),"error");
     assert.equal(level({status:"awaiting_funds"}),"warning");
     assert.equal(level({status:"insufficient_funds"}),"warning");

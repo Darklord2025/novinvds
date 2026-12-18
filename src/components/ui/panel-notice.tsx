@@ -1,6 +1,6 @@
 import {toast} from "sonner";
 import {CheckCircle2,XCircle,AlertTriangle,Info,Loader2,ShieldCheck,X} from "lucide-react";
-const icons={success:CheckCircle2,error:XCircle,warning:AlertTriangle,info:Info,processing:Loader2,security:ShieldCheck};
+const icons={success:CheckCircle2,error:XCircle,warning:AlertTriangle,info:Info,processing:Loader2,security:ShieldCheck,cancelled:X};
 export type Severity=keyof typeof icons;
 export function notice(id:string,severity:Severity,fa:boolean,text:string,important=false){
  const Icon=icons[severity]||Info;
