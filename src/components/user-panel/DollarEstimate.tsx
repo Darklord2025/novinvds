@@ -3,7 +3,7 @@ import {formatDisplayAmount} from "@/lib/display-currency";
 import {usePanelCopy} from "./PanelPrimitives";
 export default function DollarEstimate({country,toman,primaryConverted=false}:{country?:string;toman:number;primaryConverted?:boolean}){
  const {rate,asOf,currency}=useDisplayCurrency(),{fa,s,original}=usePanelCopy();
- if(!country || country==="ir" || !Number.isFinite(toman) || toman<=0)return null;
+ if(((!country || country==="ir") && currency!=="USD") || !Number.isFinite(toman) || toman<=0)return null;
  return <div className="text-sm space-y-1 text-muted-foreground" aria-live="polite">
  {rate && asOf ? <>
  <p>{s("نرخ هر دلار","Rate per USD")} · {original(rate)}</p>

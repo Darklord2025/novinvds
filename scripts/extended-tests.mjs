@@ -1146,3 +1146,11 @@ test("Optional personal service labels preserve existing properties and reject i
  assert.deepEqual(serverProperties(value),value);
  for(const fields of [{alias:"\nadmin"},{color:"red-500"},{favorite:1}])assert.throws(()=>serverProperties({...value,...fields}));
 });
+
+import {fundingDigits,fundingWords} from "../src/lib/funding-input.ts";
+test("Funding entry preserves whole Toman and rejects invalid amounts",()=>{
+  assert.equal(fundingDigits("۲۵۰٬٠٠٠"),"250000");
+  for(const entry of ["-5","1.2","1e4","100000000001"])assert.equal(fundingDigits(entry),null);
+  assert.equal(fundingWords(250000,true),"دویست و پنجاه هزار تومان");
+  assert.equal(fundingWords(100000000000,false),"one hundred billion Toman");
+});

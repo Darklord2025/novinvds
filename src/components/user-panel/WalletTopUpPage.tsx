@@ -5,6 +5,8 @@ import { usePanelData } from "@/contexts/PanelDataContext";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {accountWallet} from "@/lib/panel-model";
+import {fundingDigits,fundingWords} from "@/lib/funding-input";
 import { normalizeDigits } from "@/lib/localized-number";
 import CryptoFundingDetails from "./CryptoFundingDetails";
 import BrandLogo from "@/components/BrandLogo";
@@ -94,8 +96,8 @@ function fundingQuery(params:URLSearchParams,id:string,preview:boolean) {
 }
 
 export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
-  const {action,preview,refresh}=usePanelData();
-  const {s,fa,rawMoney}=usePanelCopy();
+  const {action,preview,refresh,data}=usePanelData();
+  const {s,fa,rawMoney,money,original}=usePanelCopy();
   const labels=useFundingLabels();
   const [params,setParams]=useSearchParams();
   const trackingId=params.get("funding");
@@ -103,7 +105,7 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
   const [step,setStep]=useState<"amount"|"payment"|"receipt"|"status">(trackingId?"status":"amount");
   const [method,setMethod]=useState<FundingMethod>("card2card");
   const [amount,setAmount]=useState("");
-  const [currency,setCurrency]=useState("TOMAN");
+  const [invalidEntry,setInvalidEntry]=useState(false);
   const [destinationId,setDestination]=useState("");
   const [gatewayId,setGateway]=useState("");
   const [request,setRequest]=useState<FundingRequestDetail>();
@@ -134,11 +136,14 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
     : id==="faucetpay" ? options.faucetpayEnabled===true : id==="crypto" && options.cryptoEnabled===true);
   const choices=options?.destinations.filter(row=>row.method===method) ?? [];
   const gateway=method==="gateway" ? options?.gateways.find(row=>row.id===gatewayId) : undefined;
-  const value=walletAmount(amount,currency);
-  const valueToman=currency==="IRR" ? value/10 : value;
+  const valueToman=invalidEntry?0:walletAmount(amount,"TOMAN");
+  const fee=gateway?.fee_toman??0;
+  const payable=valueToman+fee;
+  const balance=data.credit?.available??accountWallet(data).balance;
+  const debt=data.credit?.debt;
   const eligible=choices.filter(row=>valueToman>=row.min_toman && valueToman<=row.max_toman);
   const selected=eligible.find(row=>row.id===destinationId);
-  const amountValid=available(method) && value>0 && valueToman<=100000000000 &&
+  const amountValid=available(method) && valueToman>0 && valueToman<=100000000000 &&
     (manual ? eligible.length>0 : method==="gateway" ? !!gateway && valueToman>=gateway.min_toman && valueToman<=gateway.max_toman : true);
 
   useEffect(()=>{
@@ -152,7 +157,7 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
       const initial=bankMethod ?? (result.cryptoEnabled?"crypto":result.faucetpayEnabled?"faucetpay":undefined);
       if (initial) {
         setMethod(initial);
-        setCurrency("TOMAN");
+
       }
       setGateway(result.gateways[0]?.id ?? "");
     }).catch(()=>{if(active)setOptionsError(true);});
@@ -220,12 +225,12 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
   }
   function changeMethod(next:FundingMethod) {
     setMethod(next);
-    setCurrency(current=>current==="IRR"?"IRR":"TOMAN");
+
     setDestination("");setError("");
   }
   function startsNew() {
     setRequest(undefined);setReceipt(emptyReceipt);setFile(undefined);
-    setDestination("");setAmount("");setError("");setCopied("");requestKey.current=undefined;
+    setDestination("");setInvalidEntry(false);setAmount("");setError("");setCopied("");requestKey.current=undefined;
     setParams(previous=>{
       const next=new URLSearchParams(previous);
       next.set("tab","wallet-topup");next.delete("funding");return next;
@@ -292,7 +297,6 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
         if (step==="status") void refresh();
         onBack();
       }}>{s("بازگشت به کیف پول","Back to wallet")}</BackButton>}/>
-    {preview && <p className="rounded-xl border bg-amber-500/10 p-3 text-sm">{s("پیش‌نمایش آزمایشی · فقط برای ثبت رسید نمونه","Sandbox preview · sample receipts only")}</p>}
     {step!=="status" && <ol className="grid grid-cols-2 gap-2 text-sm sm:flex" aria-label={s("مراحل افزایش موجودی","Funding steps")}>
       {progress.map((label,index)=>
         <li key={label} aria-current={activeStep===index+1?"step":undefined}
@@ -323,26 +327,33 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
       });
     }}>
       <h2 className="flex items-center gap-2 font-semibold"><ArrowDownLeft size={18}/>{s("مبلغ و روش پرداخت","Amount and payment method")}</h2>
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="grid flex-1 gap-1 text-sm">{s("مبلغ","Amount")}
-          <Input required dir="ltr" inputMode="decimal" maxLength={24} value={walletNumberText(amount,fa)}
-            onChange={event=>{setAmount(normalizeDigits(event.target.value));setError("");}} />
+      <div className="flex items-end gap-2">
+        <label className="grid flex-1 gap-1 text-sm">{s("مبلغ به تومان","Amount in Toman")}
+          <Input required id="funding-amount" dir="ltr" inputMode="numeric" autoComplete="off" aria-invalid={invalidEntry}
+            value={amount?walletNumberText(Number(amount).toLocaleString("en-US"),fa):""}
+            onChange={event=>{
+              const input=event.currentTarget;
+              const pos=input.selectionStart??input.value.length;
+              const tail=normalizeDigits(input.value.slice(pos)).replace(/\D/g,"").length;
+              const digits=fundingDigits(input.value);
+              setInvalidEntry(digits===null);
+              if(digits===null)return;
+              setAmount(digits);setError("");
+              requestAnimationFrame(()=>{
+                let caret=input.value.length,remaining=tail;
+                while(caret>0 && remaining>0)if(/\d/.test(normalizeDigits(input.value[--caret])))remaining--;
+                input.setSelectionRange(caret,caret);
+              });
+            }}/>
         </label>
-        <label className="grid gap-1 text-sm">{s("واحد پرداخت","Payment currency")}
-          <select value={currency} onChange={event=>{setCurrency(event.target.value);setError("");}} className="rounded-md border bg-background p-2">
-              <option value="TOMAN">{s("تومان","Toman")}</option>
-              <option value="IRR">{s("ریال","Iranian rial")}</option>
-          </select>
-        </label>
+        <Button type="button" variant="outline" disabled={!amount&&!invalidEntry} onClick={()=>{setAmount("");setInvalidEntry(false);setError("")}}>{s("پاک‌کردن","Clear")}</Button>
       </div>
-      {method==="card2card" && <p className="text-sm text-muted-foreground" aria-live="polite">
-        {s("هر ۱ تومان برابر با ۱۰ ریال است.","1 toman equals 10 rials.")}
-        {amountValid && <> {s("مبلغ انتقال به ریال","Transfer in rials")} <bdi>{walletNumberText((valueToman*10).toLocaleString("en-US"),fa)}</bdi></>}
-      </p>}
+      {invalidEntry && <p role="alert" className="text-sm text-destructive">{s("مبلغ صحیح به تومان وارد کنید.","Enter a valid whole Toman amount.")}</p>}
+      {valueToman>=100000 && <p className="text-sm text-muted-foreground">{fundingWords(valueToman,fa)}</p>}
       <div className="flex flex-wrap gap-2" aria-label={s("مبالغ پیشنهادی","Suggested amounts")}>
         {[100000,250000,500000,1000000].map(preset=><Button key={preset} type="button" size="sm"
           variant={valueToman===preset?"secondary":"outline"} disabled={busy}
-          onClick={()=>{setAmount(String(currency==="IRR"?preset*10:preset));setError("");}}>{rawMoney(preset)}</Button>)}
+          onClick={()=>{setInvalidEntry(false);setAmount(String(preset));setError("");}}>{money(preset)}</Button>)}
       </div>
       {displayedMethods.length>0 && <fieldset className="grid gap-2 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-medium">{s("روش پرداخت","Payment method")}</legend>
@@ -387,8 +398,17 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
         <p className="text-sm text-muted-foreground">{s("برای دسترسی به روش‌های بانکی، مالکیت حساب فرستنده را در تنظیمات بانکی تأیید کنید.","Verify the sending account in bank settings to use bank payment methods.")}</p>}
       {amount && activeMethodCount>0 && !amountValid && <p className="text-sm text-destructive">{s("برای این روش، مبلغی در بازهٔ مجاز وارد کنید.","Enter an amount within the allowed limits for this method.")}</p>}
       {available(method) && <dl className="grid gap-2 rounded-xl border bg-muted/40 p-3 text-sm sm:grid-cols-2">
-        <div><dt className="text-muted-foreground">{s("کارمزد","Fee")}</dt><dd>{bank?rawMoney(gateway?.fee_toman??0):s("کارمزد شبکه با فرستنده است","Sender pays network fees")}</dd></div>
-        <div><dt className="text-muted-foreground">{s("مبلغ قابل پرداخت","Amount payable")}</dt><dd>{value>0?(bank?rawMoney(valueToman+(gateway?.fee_toman??0)):rawMoney(valueToman)):"—"}</dd></div>
+        {[
+          [s("اعتبار فعلی","Available credit"),money(balance)],
+          [s("مبلغ افزایش","Top-up amount"),valueToman?rawMoney(valueToman):"—"],
+          [s("کارمزد","Fee"),bank?original(fee):s("کارمزد شبکه با فرستنده است","Sender pays network fees")],
+          [s("بدهی قابل تسویه","Outstanding debt"),debt==null?"—":money(debt)],
+          [s("افزایش خالص در صورت تسویه بدهی","Net top-up if debt is settled"),valueToman&&debt!=null?money(Math.max(0,valueToman-debt)):"—"],
+          [s("مانده تخمینی پس از تسویه","Estimated net balance after settlement"),valueToman&&debt!=null?money(balance+valueToman-debt):"—"],
+          [s("مبلغ قابل پرداخت","Amount payable"),valueToman?rawMoney(payable):"—"]
+        ].map(([label,price])=><div key={label}><dt className="text-muted-foreground">{label}</dt><dd>{price}</dd></div>)}
+        {gateway && valueToman>0 && <div aria-live="polite" data-gateway-rial><dt>{s("مبلغ قابل پرداخت در درگاه","Payable at gateway")}</dt>
+          <dd className="font-semibold">{walletNumberText((payable*10).toLocaleString("en-US"),fa)} {s("ریال","IRR")}</dd></div>}
         {(manual && choices.length>0 || gateway) && <div><dt className="text-muted-foreground">{s("بازهٔ مبلغ","Amount range")}</dt>
           <dd>{[...new Set((gateway?[gateway]:choices).map(row=>rawMoney(row.min_toman)+" – "+rawMoney(row.max_toman)))].join(" / ")}</dd></div>}
       </dl>}
@@ -396,7 +416,7 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
     </form>}
     {step==="payment" && <section className={sectionClass}>
       <h2 className="font-semibold">{s("اطلاعات پرداخت","Payment details")}</h2>
-      <p className="text-sm">{labels.method(request?.method ?? method)} · {request?rawMoney(request.amountToman):bank?rawMoney(valueToman+(gateway?.fee_toman??0)):walletNumberText(value,fa)+" "+currency}</p>
+      <p className="text-sm">{labels.method(request?.method ?? method)} · {request?rawMoney(request.amountToman):bank?rawMoney(valueToman+(gateway?.fee_toman??0)):rawMoney(valueToman)}</p>
       {guide && <p className="text-sm text-muted-foreground">{s(guide[0],guide[1])}</p>}
       {manual && !request && <>
         <Accordion type="single" collapsible value={destinationId} onValueChange={setDestination}>

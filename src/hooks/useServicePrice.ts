@@ -32,7 +32,7 @@ export function useServicePrice() {
   return (toman:number,country:string|undefined,hasRateDetail=false)=>{
     const price=formatMoney(toman,"TOMAN",fa);
     const code=knownCountry(country);
-    if(code==="ir" || !Number.isFinite(toman))return price;
+    if((code==="ir" && currency==="TOMAN") || !Number.isFinite(toman))return price;
     if(!code && currency==="TOMAN")return price;
     if(!rate)return currency==="USD" && !hasRateDetail
       ? price+(fa?" · نرخ دلار در دسترس نیست":" · USD rate unavailable"):price;

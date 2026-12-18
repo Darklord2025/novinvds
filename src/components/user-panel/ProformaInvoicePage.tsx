@@ -109,7 +109,7 @@ export default function ProformaInvoicePage({
             </Button>}
           </section>}
           <InvoiceDocument invoice={invoice} />
-          {foreignCart(items) && <DollarEstimate country={lineCountry(items[0])} toman={invoiceTotals(invoice).total}/>}
+          <DollarEstimate country={foreignCart(items)?lineCountry(items[0]):undefined} toman={invoiceTotals(invoice).total}/>
           <p className="text-sm text-muted-foreground">
             {fa
               ? "مالیات سفارش جدید ۱۰٪ است. قیمت نهایی و موجودی پیش از صدور توسط ارائه‌دهنده تایید می‌شود."

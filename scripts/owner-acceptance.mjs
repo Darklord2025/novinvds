@@ -36,6 +36,7 @@ window.mockCalls=[];
 snapshot.financeReview=location.search.includes("fixture=reviewer");
 
 export const supabase={auth:{getUser:async()=>({data:{user:session.user}}),getSession:async()=>({data:{session}}),onAuthStateChange:fn=>{queueMicrotask(()=>fn("INITIAL_SESSION",session));return {data:{subscription:{unsubscribe(){}}}}},mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},functions:{invoke:async(name,{body})=>{window.mockCalls.push(body.action);
+if(location.search.includes("fixture=funding")&&body.action==="wallet-funding-options-v1")return {data:{verified:true,destinations:["card2card","account","transfer"].map(method=>({method,id:method,bank_name:"Mock bank",beneficiary:"TEST",min_toman:10000,max_toman:10000000})),gateways:[{id:"test",label:"MOCK",min_toman:10000,max_toman:10000000,fee_toman:0}]}};
 if(location.search.includes('fixture=ipinfo')&&body.action==="connection-info-v1")return {data:{status:"iran",checkedAt:new Date().toISOString(),ip:"192.0.2.123",country:"IR",version:4}};
 if(body.action==="account-audit-v1")return {data:{events:[{at:new Date().toISOString(),action:"login",outcome:"success"}],sessions:[{current:true,browser:"Edge",at:new Date().toISOString()}]}};
 if(body.action==='display-currency-v1'){
@@ -170,8 +171,8 @@ await p.close();
   await go("servers");
   const card=id=>p.locator("article").filter({hasText:id});
   await card("HOST-1122").getByText(/\$2\.54/).waitFor();
-  assert.doesNotMatch(await card("HOST-7890").innerText(),/USD|\$/);
-  assert.doesNotMatch(await card("VPS-1234").innerText(),/USD|\$/);
+  assert.match(await card("HOST-7890").innerText(),/\$0\.94/);
+  assert.match(await card("VPS-1234").innerText(),/\$2\.78/);
   await card("HOST-1122").scrollIntoViewIfNeeded();
   await p.screenshot({path:out+"services-usd.png"});
   await currency.selectOption("TOMAN");
@@ -181,8 +182,8 @@ await p.close();
   assert.match(await card("VPS-5678").innerText(),/\$4\.22.*380,000\s+Toman/);
   await go("dashboard");
   await card("VPS-5678").getByText(/\$4\.22.*380,000\s+Toman/).waitFor();
-  assert.doesNotMatch(await card("VPS-1234").innerText(),/USD|\$/);
-  console.log("P0-05 MOCK DE 3800000 IRR => 380000 Toman at 90000 => 4.22 USD; IR unchanged");
+  assert.match(await card("VPS-1234").innerText(),/\$2\.78/);
+  console.log("P0-05 MOCK DE 3800000 IRR => 380000 Toman at 90000 => 4.22 USD; IR equivalent only on explicit USD");
   await p.close();
   console.log("MOCK account: scope of USD, invoice, wallet and preference after reload passed");
 }
@@ -659,4 +660,38 @@ for(const tab of ['dashboard','servers']){
 fs.writeFileSync(out+'preview.json',JSON.stringify(rows));
 await p.getByText("DEV · DEMO").click();await p.locator("footer").waitFor();await p.waitForTimeout(2200);await p.screenshot({path:out+'preview-version.png'});await p.close();
 const q=await open('en',1480);await q.goto(origin+'/user-panel?tab=servers&fixture=addresses&size=5');const all=q.locator('[data-ip-badge]');await all.first().click();await q.locator('[data-ip-list]').waitFor();await all.last().click();await q.getByText('2001:db8::20',{exact:true}).waitFor();assert.equal(await q.locator('[data-ip-list]').count(),1);console.log('second service OK');await q.close()}
+if(process.env.OWNER_CHECK_FUNDING){for(const lang of ['fa','en']){
+ const p=await open(lang);p.setDefaultTimeout(40000);
+ await p.route('**/api/market-rates',r=>r.fulfill({json:{usdToman:100000,fxAsOf:new Date().toISOString(),receivedAt:new Date().toISOString(),crypto:[]}}));
+ await p.goto(origin+'/user-panel?tab=wallet-topup&fixture=funding');
+ const input=p.locator('#funding-amount'),methods=p.locator('[name=funding-method]'),rial=p.locator('[data-gateway-rial]');
+ await methods.nth(3).waitFor();
+ assert.equal(await p.locator('option[value=IRR]').count(),0);
+ await p.getByRole("button",{name:/^۲۵۰,۰۰۰|^250,000/}).first().click();
+ const value=()=>input.inputValue().then(s=>s.replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٬,]/g,''));
+ assert.equal(await value(),'250000');
+ await methods.nth(3).check();await rial.waitFor();
+ assert.match(await rial.innerText(),/2,500,000|۲٬۵۰۰٬۰۰۰/);
+ await input.fill('٣٥٠٠٠٠');assert.match(await rial.innerText(),/3,500,000|۳٬۵۰۰٬۰۰۰/);
+ await input.fill('۵۰٠00۰');assert.equal(await value(),'500000');
+ await input.fill('-25');assert.equal(await input.getAttribute("aria-invalid"),"true");
+ await p.getByRole('button',{name:/^Clear$|پاک‌کردن/}).click();assert.equal(await value(),'');
+ await input.pressSequentially("250000",{delay:55});assert.equal(await value(),'250000');
+ for(const i of [0,1,2]){await methods.nth(i).check();assert.equal(await rial.count(),0);assert.equal(await value(),'250000')}
+ await methods.nth(3).check();
+ const currency=p.locator('select:has(option[value=USD])').first();
+ for(const c of ['TOMAN','USD']){
+  await currency.selectOption(c);assert.equal(await value(),'250000');assert.match(await rial.innerText(),/2,500,000|۲٬۵۰۰٬۰۰۰/);
+  if(c==='USD')await p.getByRole("button",{name:/\$2\.50|\$۲\.۵۰/}).first().waitFor();
+  for(const w of [360,390,768,1024,1366,1440,1920]){
+   await p.setViewportSize({width:w,height:940});await p.waitForTimeout(170);
+   const overflow=await p.locator('main').evaluate(el=>el.scrollWidth-el.clientWidth);assert.ok(overflow<=1,String(w)+":"+overflow);
+   if([360,768,1440].includes(w))await p.screenshot({path:out+lang+c+w+".png"});
+  }
+ }
+ await p.goto(origin+'/user-panel?tab=servers');
+ const ir=p.locator('article').filter({hasText:'VPS-1234'});await ir.getByText(/\$2\.50|\$۲\.۵۰/).waitFor();
+ await currency.selectOption('TOMAN');assert.doesNotMatch(await ir.innerText(),/\$/);
+ console.log(lang,'IRR, input, seven widths, FX and Iran OK');await p.close();
+}}
 } finally { await browser.close(); }
