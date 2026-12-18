@@ -1128,3 +1128,14 @@ test("connection-info-v1 requires fresh ingress proof bound to this exact accoun
   assert.equal(foreign.version,6);
   assert.equal((await check("8.8.8.8","ZZ")).status,"unknown");
 });
+
+import {spendingForecast} from "../src/lib/spending-forecast.ts";
+test("Forecast reconciles with confirmed credit usage at Tehran midnight",()=>{
+  const now=Date.parse("2026-12-03T10:00:00Z");
+  const row={status:"confirmed",at:"2026-12-02T20:29:00Z",amountToman:-200,category:"vps"};
+  const ledger=[row,{...row,at:"2026-12-02T20:30:00Z",amountToman:-50},{...row,status:"pending"},{...row,category:"withdraw"},{...row,category:"commission-transfer"},{...row,at:"2026-11-30T20:29:59Z"}];
+  assert.deepEqual(spendingForecast(ledger,900,250,now),{today:50,total:250,projected:3100,remaining:9});
+  assert.equal(spendingForecast(ledger,900,100,now),null);
+  assert.equal(spendingForecast(ledger,900,undefined,now),null);
+  assert.equal(spendingForecast([],900,0,now).projected,null);
+});

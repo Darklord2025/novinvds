@@ -1,3 +1,4 @@
+import {spendingForecast} from "@/lib/spending-forecast";
 import {DebtOverview} from "./DebtOverview";
 import { normalizeDigits } from "@/lib/localized-number";
 import React, { useRef, useState } from "react";
@@ -42,6 +43,7 @@ export default function WalletPage({
   const [,setParams]=useSearchParams();
   const { s, n, money, rawMoney } = usePanelCopy();
   const summary = accountWallet(data);
+  const forecast=spendingForecast(data.ledger,summary.balance,data.walletAlerts?.monthlySpendingToman);
   const walletAlerts = data.walletAlerts ?? (preview ? {
     belowThreshold:summary.balance<data.preferences.thresholdToman,
     monthlyBudgetReached:false,
@@ -155,6 +157,18 @@ export default function WalletPage({
         }
       />
       {data.credit&&<DebtOverview credit={data.credit}/>}
+      <details className="rounded-xl border p-4 bg-card text-sm">
+        <summary className="cursor-pointer font-medium">{s("مصرف و پیش‌بینی اعتبار","Spending and credit forecast")}</summary>
+        {forecast ? <>
+          <dl className="grid sm:grid-cols-2 gap-3 py-3">
+            {[[s("امروز","Today"),money(forecast.today)],[s("ماه جاری","This month"),money(forecast.total)],
+              [s("هزینه تخمینی پایان ماه","Estimated month-end spend"),forecast.projected===null?"—":money(forecast.projected)],
+              [s("مانده تخمینی اعتبار (روز)","Estimated credit remaining (days)"),forecast.remaining===null?"—":n(forecast.remaining)]].map(([label,value])=>
+              <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
+          </dl>
+          <small>{s("مبنای تخمین، میانگین مصرف تأییدشده در روزهای کامل ماه میلادی به وقت تهران است. تا ثبت مصرف در یک روز کامل، تخمین نمایش داده نمی‌شود.","Estimates use average confirmed spending over completed days this calendar month (Tehran time). A completed day with spending is required.")}</small>
+        </> : <p className="pt-2">{s("اطلاعات تأییدشده برای محاسبه کافی نیست.","Insufficient confirmed data for a forecast.")}</p>}
+      </details>
       {(preview || data.financeReview) && <Button variant="outline" onClick={() => onNavigate("finance-bank")}>
         {s("صف بررسی امور مالی","Finance review queue")}
       </Button>}
