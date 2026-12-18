@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import React, { useState } from "react";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
+import PanelSearch from "./PanelSearch";
 import PanelContent, { preloadPanelViews } from "./PanelContent";
 import PanelFooter from "./PanelFooter";
 import { usePanelState } from "@/hooks/usePanelState";
@@ -26,6 +27,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 type UserPanelLayoutProps = { onReverify?: () => void };
 
 export const UserPanelLayout: React.FC<UserPanelLayoutProps> = ({ onReverify }) => {
+  const [searchOpen,setSearchOpen]=useState(false);
   const navigate = useNavigate();
   const { s, n } = usePanelCopy();
   const { error, preview, data } = usePanelData();
@@ -123,7 +125,9 @@ export const UserPanelLayout: React.FC<UserPanelLayoutProps> = ({ onReverify }) 
         />
 
         <div className="flex flex-col flex-1 min-w-0 min-h-0">
+          <PanelSearch navigation={navigationHandlers} menu={menu} activeTab={activeTab} open={searchOpen} setOpen={setSearchOpen}/>
           <Header
+            onSearch={()=>setSearchOpen(true)}
             sessionTimeLeft={session.time}
             activeTab={activeTab}
             onNavigate={handleSidebarItemClick}

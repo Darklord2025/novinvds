@@ -2,21 +2,21 @@ import AccountSpaceSwitcher from "@/components/AccountSpaceSwitcher";
 import CurrencyControl from "@/components/CurrencyControl";
 import HeaderMenus from "./HeaderMenus";
 import { usePanelData } from "@/contexts/PanelDataContext";
-import React, { useState } from "react";
 import { Award, Menu, Clock, Sun, Moon, Search } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import LanguageControl from "@/components/LanguageControl";
 import { usePanelCopy } from "./PanelPrimitives";
 import { useNavigate } from "react-router-dom";
 export default function Header({
   activeTab,
+  onSearch,
   onNavigate,
   onToggleMobileSidebar,
   sessionTimeLeft = "00:00",
 }: {
   activeTab?: string;
+  onSearch?:()=>void;
   onNavigate?: (tab: string) => void;
   onToggleMobileSidebar?: () => void;
   sessionTimeLeft?: string;
@@ -25,27 +25,10 @@ export default function Header({
   const { s, n, fa } = usePanelCopy(),
     { theme, toggleTheme } = useTheme(),
     navigate = useNavigate();
-  const [query, setQuery] = useState("");
   const club=data.loyalty;
   const clubLabel=s("باشگاه مشتریان","Customer club");
   const clubLevel=club?.level.title[fa?"fa":"en"];
   const clubSummary=club && [clubLabel,clubLevel,n(club.balance)+" "+s("امتیاز","points")].join(" · ");
-  const search = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = query.toLowerCase();
-    onNavigate?.(
-      /invoice|فاکتور/.test(q)
-        ? "invoices"
-        : /ticket|تیکت/.test(q)
-          ? "tickets"
-          : /domain|دامنه/.test(q)
-            ? "domains"
-            : /wallet|کیف|موجودی/.test(q)
-              ? "wallet"
-              : "servers",
-    );
-    setQuery("");
-  };
   return (
     <header className="shrink-0 border-b bg-card px-3 md:px-6 py-3 flex items-center gap-2">
       <Button
@@ -65,26 +48,11 @@ export default function Header({
           </small>
         )}
       </div>
-      <form
-        onSubmit={search}
-        className="hidden md:flex max-w-sm flex-1 mx-auto relative"
-      >
-        <Input
-          aria-label={s("جستجو", "Search")}
-          placeholder={s(
-            "جستجوی سرویس، فاکتور، تیکت…",
-            "Find services, invoices, tickets…",
-          )}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <button
-          className="absolute end-3 top-3"
-          aria-label={s("جستجو", "Search")}
-        >
-          <Search size={16} />
-        </button>
-      </form>
+      <button type="button" aria-label={s("جستجو در پنل","Search panel")} aria-keyshortcuts="Control+k Meta+k"
+        className="flex items-center gap-2 md:border md:bg-background md:rounded-xl md:flex-1 md:mx-auto md:max-w-sm text-muted-foreground text-sm p-2 hover:text-foreground" onClick={onSearch}>
+        <Search size={16}/><span className="hidden md:inline">{s("جستجوی سرویس، فاکتور، تیکت…","Find services, invoices, tickets…")}</span>
+        <kbd className="hidden lg:inline ms-auto" dir="ltr">Ctrl+K</kbd>
+      </button>
       <div className="flex flex-wrap justify-end gap-1 items-center ms-auto">
         <span
           className="flex items-center gap-1 text-xs rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-300 p-2 tabular-nums"
