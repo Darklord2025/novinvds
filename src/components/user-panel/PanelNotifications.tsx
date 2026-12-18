@@ -15,6 +15,7 @@ import type { Severity } from "@/components/ui/panel-notice";
 
 const severityText:Record<Severity,[string,string]>={
   success:["موفق","Success"], error:["ناموفق","Error"], warning:["نیاز به توجه","Attention"],
+  cancelled:["لغو شده","Cancelled"],
   info:["اطلاع‌رسانی","Info"], processing:["در حال پردازش","Processing"], security:["امنیت","Security"],
 };
 function NoticeStatus({severity,fa}:{severity?:Severity;fa:boolean}) {
