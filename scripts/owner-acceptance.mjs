@@ -31,6 +31,8 @@ window.mockCalls=[];
 snapshot.financeReview=location.search.includes("fixture=reviewer");
 
 export const supabase={auth:{getUser:async()=>({data:{user:session.user}}),getSession:async()=>({data:{session}}),onAuthStateChange:fn=>{queueMicrotask(()=>fn("INITIAL_SESSION",session));return {data:{subscription:{unsubscribe(){}}}}},mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},functions:{invoke:async(name,{body})=>{window.mockCalls.push(body.action);
+if(location.search.includes('fixture=ipinfo')&&body.action==="connection-info-v1")return {data:{status:"iran",checkedAt:new Date().toISOString(),ip:"192.0.2.123",country:"IR",version:4}};
+if(body.action==="account-audit-v1")return {data:{events:[{at:new Date().toISOString(),action:"login",outcome:"success"}],sessions:[{current:true,browser:"Edge",at:new Date().toISOString()}]}};
 if(body.action==='display-currency-v1'){
  if(body.currency)sessionStorage.setItem("mock.fx",body.currency);
  return {data:{currency:sessionStorage.getItem("mock.fx")}};
@@ -631,4 +633,5 @@ for(const [width,lang,dark] of [[1440,"fa",false],[390,"en",true],[1440,"en",tru
  await p.close();
 }
 }
+if(process.env.OWNER_CHECK_CONNECTION){const p=await open("en");await p.goto(origin+"/user-panel?tab=dashboard&fixture=ipinfo");await p.getByRole("button",{name:"Account menu"}).first().click();await p.getByText(/Connected from Iran/).first().click();const modal=p.getByRole("dialog");await modal.getByText(/192\.0\.2/).first().waitFor(); assert.doesNotMatch(await modal.innerText(),/192\.0\.2\.123/);await modal.getByRole("button",{name:"Active sessions"}).click();await p.getByRole('tab',{name:"Active sessions",selected:true}).waitFor();await p.close();console.log("passed")}
 } finally { await browser.close(); }

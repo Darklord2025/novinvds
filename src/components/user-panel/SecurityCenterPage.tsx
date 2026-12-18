@@ -37,6 +37,21 @@ export default function SecurityCenterPage() {
     lastSignIn?: string;
     email?: string;
   } | null>(null);
+  const [securityView,setSecurityView]=useState("settings");
+  useEffect(()=>{
+    const show=()=>{
+      const url=new URL(location.href);
+      const view=url.searchParams.get("securityView");
+      if(view==="sessions"||view==="activity"){
+        setSecurityView(view);
+        url.searchParams.delete("securityView");
+        history.replaceState(history.state,"",url);
+      }
+    };
+    show();
+    window.addEventListener("novin:security-view",show);
+    return ()=>window.removeEventListener("novin:security-view",show);
+  },[]);
   const [message, setMessage] = useState("");
   const [idleMinutes, setIdleMinutes] = useState<number | null>(preview ? 60 : null);
   const [idleDraft, setIdleDraft] = useState("60");
@@ -186,7 +201,7 @@ export default function SecurityCenterPage() {
           );
         })}
       </div>
-      <Tabs defaultValue="settings" dir={fa ? "rtl" : "ltr"}>
+      <Tabs value={securityView} onValueChange={setSecurityView} dir={fa ? "rtl" : "ltr"}>
         <TabsList className="flex flex-wrap h-auto gap-1 w-full justify-start p-1 mb-4">
           <TabsTrigger value="settings">
             {s("تنظیمات امنیت", "Security settings")}

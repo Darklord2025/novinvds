@@ -1,3 +1,4 @@
+import {accountApi} from "@/lib/account-api";
 import { useRef } from "react";
 import { Globe } from "lucide-react";
 import { Dialog,DialogContent,DialogTitle,DialogDescription } from "@/components/ui/dialog";
@@ -61,9 +62,29 @@ export default function HeaderMenus({
     return ()=>{current=false};
   },[visible,preview,ready,data.profile.email,data.profile.username]);
   const connection=info && "ip" in info?info:undefined;
+  const [lastLogin,setLastLogin]=useState<string>();
+  const [browser,setBrowser]=useState<string>();
+  useEffect(()=>{
+    setLastLogin(undefined);setBrowser(undefined);
+    if(!detail || preview || !ready)return;
+    let active=true;
+    void accountApi("account-audit-v1").then(audit=>{
+      if(!active)return;
+      const login=audit.events?.find((row:{action:string;outcome:string})=>row.action==="login"&&row.outcome==="success");
+      setLastLogin(login?.at);
+      setBrowser(audit.sessions?.find((row:{current:boolean})=>row.current)?.browser);
+    }).catch(()=>{});
+    return ()=>{active=false};
+  },[detail,preview,ready,data.profile.email]);
+  const masked=connection?.version===4?connection.ip.split(".").slice(0,3).join(".")+".•••":
+    connection?.version===6?connection.ip.split(":")[0]+":••••:…":undefined;
+  const device=/iPad|Tablet/i.test(navigator.userAgent)?s("تبلت","Tablet"):
+    /Mobile|Android/i.test(navigator.userAgent)?s("موبایل","Mobile"):
+    /Windows NT|Macintosh|X11/i.test(navigator.userAgent)?s("رایانه","Computer"):"—";
   const code=connection?.country;
   const country=code && /^[A-Z]{2}$/.test(code)
     ? new Intl.DisplayNames(fa?"fa":"en",{type:"region",fallback:"none"}).of(code):undefined;
+  const flag=country&&code?Array.from(code,c=>String.fromCodePoint(127397+c.charCodeAt(0))).join(""):"";
   const origin=info?.status==="iran"?s("اتصال از ایران","Connected from Iran"):
     info?.status==="international" && country?s("اتصال بین‌المللی","International connection")+" · "+country:
     s("موقعیت اتصال نامشخص","Connection location unknown");
@@ -88,6 +109,14 @@ export default function HeaderMenus({
       setSelected("");
       setMessage("");
     }
+  }
+  function security(view:"sessions"|"activity"){
+    setDetail(false);
+    const url=new URL(location.href);
+    url.searchParams.set("securityView",view);
+    history.replaceState(history.state,"",url);
+    window.dispatchEvent(new Event("novin:security-view"));
+    navigate("security");
   }
   function navigate(tab: string) {
     setOpen(null);
@@ -360,7 +389,7 @@ export default function HeaderMenus({
             </bdi>
           </DropdownMenuItem>
           <DropdownMenuItem className="cursor-pointer gap-2 rounded-xl px-3 py-2 text-xs" onSelect={()=>setDetail(true)}>
-            <Globe size={16} className="shrink-0 text-primary"/>{origin}
+            <Globe size={16} className="shrink-0 text-primary"/>{flag} {origin}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           {message && (
@@ -390,9 +419,11 @@ export default function HeaderMenus({
           <DialogDescription>{origin}. {s("موقعیت بر اساس IP تقریبی است.","Location is an estimate based on your IP.")}</DialogDescription>
           <dl className="divide-y text-sm">
             {[
-              [s("آی‌پی عمومی","Public IP"),connection?.ip],
+              [s("آی‌پی عمومی (پوشیده)","Public IP (masked)"),masked],
+              [s("آخرین ورود موفق","Last successful login"),lastLogin && date(lastLogin)],
+              [s("دستگاه و مرورگر","Device and browser"),device+" · "+(browser||"—")],
               [s("نسخه","Version"),connection && "IPv"+connection.version],
-              [s("کشور","Country"),country && country+" · "+code],
+              [s("کشور","Country"),country && flag+" "+country+" · "+code],
               ...(connection?.isp?[[s("ارائه‌دهنده","ISP"),connection.isp]]:[]),
               ...(connection?.asn?[["ASN","AS"+connection.asn]]:[]),
               [s("آخرین بررسی","Last checked"),info && date(info.checkedAt)]
@@ -401,7 +432,8 @@ export default function HeaderMenus({
               <dd className="min-w-0 break-all text-end"><bdi>{value||"—"}</bdi></dd>
             </div>)}
           </dl>
-          {onNavigate && <Button onClick={()=>{setDetail(false);navigate("security")}}>
+          {onNavigate && <Button variant="outline" onClick={()=>security("sessions")}>{s("نشست‌های فعال","Active sessions")}</Button>}
+          {onNavigate && <Button onClick={()=>security("activity")}>
             {s("امنیت و سابقه ورود","Security and sign-in history")}
           </Button>}
         </DialogContent>
