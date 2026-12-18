@@ -680,7 +680,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                         مبلغ قابل پرداخت
                       </p>
                       <p className="text-3xl font-bold text-primary">
-                        {servicePrice(finalPrice,vpsLocationCountry(selectedLocation),true)}</p><DollarEstimate country={vpsLocationCountry(selectedLocation)} toman={finalPrice}/>
+                        {servicePrice(finalPrice,vpsLocationCountry(selectedLocation),true)}</p><DollarEstimate primaryConverted country={vpsLocationCountry(selectedLocation)} toman={finalPrice}/>
                       <p className="text-sm text-muted-foreground">
                         /{" "}
                         {initialProfile.includes("daily")

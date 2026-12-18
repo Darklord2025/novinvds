@@ -2,7 +2,7 @@ import { useMarketRates } from "@/hooks/useMarketRates";
 import { usePanelCopy } from "./PanelPrimitives";
 export default function MarketRates() {
   const { rates, error, stale } = useMarketRates();
-  const { s, rawMoney, n, fa } = usePanelCopy();
+  const { s, original, n, fa } = usePanelCopy();
   return (
     <section className="rounded-2xl border bg-card p-5 space-y-4">
       <header className="flex flex-wrap justify-between gap-2">
@@ -44,7 +44,7 @@ export default function MarketRates() {
             <strong dir="ltr">{String(symbol)}</strong>
             <p className="text-sm mt-2">
               {typeof toman === "number"
-                ? rawMoney(toman)
+                ? original(toman)
                 : s("نرخ در دسترس نیست", "Rate unavailable")}
             </p>
             {typeof usd === "number" && (

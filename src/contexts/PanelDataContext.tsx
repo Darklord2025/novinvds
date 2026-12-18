@@ -1,3 +1,4 @@
+import { useDisplayCurrency } from "./DisplayCurrencyContext";
 import { watchInbox } from "@/lib/watch-inbox";
 import {eventFeedback,shouldNotify} from "@/lib/panel-feedback";
 import {notice} from "@/components/ui/panel-notice";
@@ -96,6 +97,10 @@ export function PanelDataProvider({
     }),
     [error, setError] = useState(""),
     [ready, setReady] = useState(preview);
+  const {connect}=useDisplayCurrency();
+  useEffect(()=>{
+    if(ready && !preview && !error) return connect(currency=>api("display-currency-v1",currency?{currency}:{}));
+  },[ready,preview,error,connect]);
   const snapshotRevision = useRef(0);
   const refresh = useCallback(async () => {
     if (preview) {

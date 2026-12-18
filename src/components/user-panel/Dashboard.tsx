@@ -70,7 +70,7 @@ export default function Dashboard({
           value={money(wallet.balance)}
           icon={Wallet}
           color="blue"
-          hint={s("موجودی تاییدشده به تومان", "Confirmed balance in Toman")}
+          hint={s("موجودی تأییدشده", "Confirmed balance")}
         />
         <ColorStat
           title={s("سرویس‌های من", "My services")}

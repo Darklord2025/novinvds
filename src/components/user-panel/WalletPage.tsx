@@ -133,8 +133,8 @@ export default function WalletPage({
       <PanelHeading
         title={s("مدیریت کیف پول", "Wallet management")}
         subtitle={s(
-          "واریز، برداشت و ریز مصرف، همگی به تومان",
-          "Deposits, withdrawals and usage, all in Toman",
+          "واریز، برداشت و ریز مصرف با تسویه به تومان",
+          "Deposits, withdrawals and usage · settlement in Toman",
         )}
         action={
           <Button

@@ -9,22 +9,10 @@ export default function MoneyAmount({
   currency?: Currency;
   stacked?: boolean;
 }) {
-  const { n, s } = usePanelCopy();
+  const { original,money,displayUnit }=usePanelCopy();
   const amount = inToman(value, currency);
-  return (
-    <span
-      className={
-        stacked
-          ? "inline-flex flex-col gap-1 max-w-full"
-          : "inline-flex items-baseline gap-1.5"
-      }
-    >
-      <bdi dir="ltr" className="tabular-nums whitespace-nowrap font-inherit">
-        {n(amount.toLocaleString("en-US", { maximumFractionDigits: 1 }))}
-      </bdi>
-      <small className="font-normal text-xs whitespace-nowrap">
-        {s("تومان", "Toman")}
-      </small>
-    </span>
-  );
+  return <span className={"inline-flex max-w-full tabular-nums gap-1 "+(stacked?"flex-col":"flex-col items-end")}>
+    <bdi>{original(amount)}</bdi>
+    {displayUnit==="USD" && <small className="font-normal text-muted-foreground"><bdi>≈ {money(amount)}</bdi></small>}
+  </span>;
 }

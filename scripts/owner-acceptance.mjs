@@ -15,6 +15,9 @@ const browser=await chromium.launch({channel:'msedge',headless:true});try{const 
 import { previewSnapshot } from "/src/lib/panel-demo.ts";
 const session={user:{id:"local-fixture",email:"sample@example.invalid"}};
 const snapshot=previewSnapshot();
+if(location.search.includes('fixture=currency')){
+  snapshot.ledger=[100000,500000,1000000,2500000,-500000,0,125050,10000000000].map((amountToman,i)=>({...snapshot.ledger[0],id:String(i+1),description:"QA-"+i,amountToman,originalAmount:amountToman}));
+}
 snapshot.services.find(s=>s.id==="CLD-2211").billingCycle="Daily";
 snapshot.services.find(s=>s.id==="VPS-1234").availableAddonIds=["backup-50","malware","litespeed"];
 if(location.search.includes("section=software"))snapshot.services.find(s=>s.id==="HRL-3456").status="suspended";
@@ -22,7 +25,11 @@ snapshot.credit={status:"NORMAL",available:500,net:-3500,debt:4000,overdue:0,nee
 window.mockCalls=[];
 snapshot.financeReview=location.search.includes("fixture=reviewer");
 
-export const supabase={auth:{getUser:async()=>({data:{user:session.user}}),getSession:async()=>({data:{session}}),onAuthStateChange:fn=>{queueMicrotask(()=>fn("INITIAL_SESSION",session));return {data:{subscription:{unsubscribe(){}}}}},mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},functions:{invoke:async(name,{body})=>{window.mockCalls.push(body.action);if(location.search.includes('fixture=payment')&&body.action==='wallet-funding-options-v1')return {data:{checkoutConfigured:true,cryptoEnabled:false}};
+export const supabase={auth:{getUser:async()=>({data:{user:session.user}}),getSession:async()=>({data:{session}}),onAuthStateChange:fn=>{queueMicrotask(()=>fn("INITIAL_SESSION",session));return {data:{subscription:{unsubscribe(){}}}}},mfa:{listFactors:async()=>({data:{all:[],totp:[]}}),getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},functions:{invoke:async(name,{body})=>{window.mockCalls.push(body.action);
+if(body.action==='display-currency-v1'){
+ if(body.currency)sessionStorage.setItem("mock.fx",body.currency);
+ return {data:{currency:sessionStorage.getItem("mock.fx")}};
+}if(location.search.includes('fixture=payment')&&body.action==='wallet-funding-options-v1')return {data:{checkoutConfigured:true,cryptoEnabled:false}};
 if(location.search.includes('fixture=actions')){
   if(body.action==='hosting-access-v1')return {data:{enabled:['login','ftp']}};
   if(body.action==='device-details-v1'){
@@ -147,22 +154,22 @@ await p.close();
   await p.screenshot({path:out+"invoices-usd.png"});
   await go("wallet");
   await p.getByText("Usage overview",{exact:true}).waitFor();
-  assert.match(await p.locator("body").innerText(),/950,000\s+Toman/);
+  assert.match(await p.locator("body").innerText(),/\$10\.56/);
   await go("servers");
   const card=id=>p.locator("article").filter({hasText:id});
-  await card("HOST-1122").getByText(/2\.54 USD/).waitFor();
-  assert.doesNotMatch(await card("HOST-7890").innerText(),/USD/);
-  assert.doesNotMatch(await card("VPS-1234").innerText(),/USD/);
+  await card("HOST-1122").getByText(/\$2\.54/).waitFor();
+  assert.doesNotMatch(await card("HOST-7890").innerText(),/USD|\$/);
+  assert.doesNotMatch(await card("VPS-1234").innerText(),/USD|\$/);
   await card("HOST-1122").scrollIntoViewIfNeeded();
   await p.screenshot({path:out+"services-usd.png"});
   await currency.selectOption("TOMAN");
-  await card("HOST-1122").getByText(/Toman.*2\.54 USD/).waitFor();
-  assert.match(await card("VPS-5678").innerText(),/380,000\s+Toman.*4\.22 USD/);
+  await card("HOST-1122").getByText(/Toman.*\$2\.54/).waitFor();
+  assert.match(await card("VPS-5678").innerText(),/380,000\s+Toman.*\$4\.22/);
   await currency.selectOption("USD");
-  assert.match(await card("VPS-5678").innerText(),/4\.22 USD.*380,000\s+Toman/);
+  assert.match(await card("VPS-5678").innerText(),/\$4\.22.*380,000\s+Toman/);
   await go("dashboard");
-  await card("VPS-5678").getByText(/4\.22 USD.*380,000\s+Toman/).waitFor();
-  assert.doesNotMatch(await card("VPS-1234").innerText(),/USD/);
+  await card("VPS-5678").getByText(/\$4\.22.*380,000\s+Toman/).waitFor();
+  assert.doesNotMatch(await card("VPS-1234").innerText(),/USD|\$/);
   console.log("P0-05 MOCK DE 3800000 IRR => 380000 Toman at 90000 => 4.22 USD; IR unchanged");
   await p.close();
   console.log("MOCK account: scope of USD, invoice, wallet and preference after reload passed");
@@ -527,9 +534,44 @@ const currency=p.locator("select:has(option[value='USD'])").first();
 await currency.selectOption('USD');
 const card=p.locator('article').filter({hasText:'VPS-5678'});
 await card.getByText(/USD rate unavailable/).waitFor();
-assert.doesNotMatch(await card.innerText(),/4\.22 USD/);
+assert.doesNotMatch(await card.innerText(),/\$4\.22/);
 assert.match(await card.innerText(),/380,000\s+Toman/);
 await p.screenshot({path:out+'expired.png'});
 console.log("MOCK expired rate suppressed");await p.close();
+}
+if(process.env.OWNER_CHECK_FX==="1"){
+const fs=await import('node:fs');
+const cases=[];
+for (const lang of ['en','fa'])for(const width of [1440,390])for(const dark of [true,false]){
+ const p=await open(lang,width);p.setDefaultTimeout(20000);
+ await p.addInitScript(d=>localStorage.setItem('nv-theme-settings',JSON.stringify({mode:d?'dark':'light',darkStart:"18:00",darkEnd:"07:00"})),dark);
+ let state='valid';
+ await p.route('**/api/market-rates',r=>state==='offline'?r.abort():r.fulfill({json:{usdToman:100000,fxAsOf:new Date(Date.now()-(state==='expired'?3*86400000:0)).toISOString(),receivedAt:new Date().toISOString(),crypto:[]}}));
+ await p.goto(origin+'/user-panel?tab=transactions&fixture=currency');
+ const control=p.locator('select:has(option[value="USD"])').first();
+ const amounts=()=>p.locator("tbody tr td:nth-child(5) bdi").allTextContents();
+ const read=async()=>{await p.getByText('QA-0',{exact:true}).waitFor();return (await amounts()).map(t=>t.replace(/[\u2066\u2069]/g,''))};
+ const values=[100000,500000,1000000,2500000,-500000,0,125050,10000000000];
+ const digits=x=>lang==='fa'?x.replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]):x;
+ const tomans=values.map(x=>digits(x.toLocaleString("en-US"))+'\u00a0'+(lang==='fa'?'تومان':'Toman'));
+ const usd=['$1.00','$5.00','$10.00','$25.00','-$5.00','$0.00','$1.25','$100,000.00'].map(digits);
+ const key=lang+width+(dark?'dark':'light');
+ const before=await read();assert.deepEqual(before,tomans);assert.equal(await p.locator('html').evaluate(x=>x.classList.contains('dark')),dark);
+ await p.screenshot({path:out+key+'-toman.png'});
+ await control.selectOption('USD');
+ await p.waitForTimeout(300);
+ const after=await read();assert.deepEqual(after,usd);await p.screenshot({path:out+key+'-usd.png'});
+ await p.reload();assert.deepEqual(await read(),usd);
+ await p.evaluate(()=>localStorage.removeItem("novin.displayCurrency"));
+ await p.reload();await p.waitForFunction(()=>document.querySelector('select:has(option[value="USD"])')?.value==='USD');assert.deepEqual(await read(),usd);
+ for (state of ['expired','offline']){
+  await p.reload();assert.deepEqual(await read(),tomans);assert.equal(await control.inputValue(),'USD');
+  await p.getByRole('button',{name:/Expired or invalid|Rate source unavailable|نامعتبر|ارتباط با منبع/}).first().waitFor();
+ }
+ state='valid';await p.getByRole('button',{name:/Rate source unavailable|ارتباط با منبع/}).first().click();
+ await p.getByRole('button',{name:/Refresh rate|تازه‌سازی نرخ/}).click();await p.waitForTimeout(350);assert.deepEqual(await read(),usd);
+ cases.push({key,before,after,expiredAndOffline:'original',reload:true});fs.writeFileSync(out+'currency.json',JSON.stringify(cases,null,2));
+ await p.close();console.log(key,'passed');
+}
 }
 } finally { await browser.close(); }

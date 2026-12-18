@@ -51,7 +51,7 @@ export default function HostingCatalog({
   onCart?: () => void;
   configurationOnly?: boolean;
 }) {
-  const { s, n, rawMoney:money, fa } = usePanelCopy();
+  const { s, n, original, money:displayMoney, fa } = usePanelCopy();
   const navigate = useNavigate();
   const { addItem } = useCart();
   const form = useRef<HTMLElement>(null);
@@ -90,6 +90,7 @@ export default function HostingCatalog({
   const [datacenter, setDatacenter] = useState(
     params.get("datacenterId") || params.get("datacenter") || "",
   );
+  const money = country==="ir"?original:displayMoney;
   const region: HostingLocation = country === "ir" ? "ir" : "eu";
 
   const [period, setPeriod] = useState<"monthly" | "yearly">(params.get("billing") === "yearly" ? "yearly" : "monthly");
@@ -519,7 +520,7 @@ export default function HostingCatalog({
               : s("منابع را در محدوده مجاز وارد کنید.", "Choose resources within the allowed limits.")}
           </p>
         )}
-        {!trial && <DollarEstimate country={country} toman={amount}/>}
+        {!trial && <DollarEstimate primaryConverted country={country} toman={amount}/>}
         {fixed && <HostingFixedSummary plan={preset} region={region} months={months} addons={addons} />}
         <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-5">
           {!fixed && <div>

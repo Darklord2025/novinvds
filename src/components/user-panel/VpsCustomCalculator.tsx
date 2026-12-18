@@ -200,7 +200,7 @@ export default function VpsCustomCalculator() {
               <p className="font-bold text-blue-700 dark:text-blue-300">
                 {s("مجموع", "Total")}: {servicePrice(subtotal + tax,dc && vpsLocationCountry(dc.id),true)}
               </p>
-              <DollarEstimate country={dc && vpsLocationCountry(dc.id)} toman={subtotal+tax}/>
+              <DollarEstimate primaryConverted country={dc && vpsLocationCountry(dc.id)} toman={subtotal+tax}/>
             </>
           ) : (
             <p role="alert">

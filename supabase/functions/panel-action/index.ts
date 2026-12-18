@@ -733,6 +733,15 @@ Deno.serve(async (req: Request) => {
       check(await db.from("panel_profiles").upsert({ user_id: uid, data }));
       return json({ ok: true });
     }
+    if(a==="display-currency-v1"){
+      if(b.currency===undefined){
+        const {data}=check(await db.from("panel_preferences").select("display_currency").eq("user_id",uid).maybeSingle());
+        return json({currency:data?.display_currency??null});
+      }
+      if(b.currency!=="TOMAN" && b.currency!=="USD")return json({error:"Invalid currency"},400);
+      check(await db.from("panel_preferences").upsert({user_id:uid,display_currency:b.currency},{onConflict:"user_id"}));
+      return json({currency:b.currency});
+    }
     if (a === "preferences") {
       const data: Record<string, boolean | number> = { ...preferences };
       for (const key of Object.keys(data)) {

@@ -11,7 +11,7 @@ import { PanelHeading, UsageDonut, usePanelCopy } from "./PanelPrimitives";
 import { downloadCsv, printReport } from "@/lib/report-export";
 export default function WalletUsagePage({ onBack }: { onBack: () => void }) {
   const { data, preview } = usePanelData();
-  const { fa, s, n, rawMoney } = usePanelCopy();
+  const { fa, s, n, money, displayUnit } = usePanelCopy();
   const [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
     [category, setCategory] = useState("all"),
@@ -122,9 +122,9 @@ export default function WalletUsagePage({ onBack }: { onBack: () => void }) {
         <table className="w-full text-sm text-start">
           <thead className="bg-muted">
             <tr>
-              {headers.map((h) => (
+              {headers.map((h,index) => (
                 <th scope="col" key={h} className="p-3 text-start">
-                  {h}
+                  {index===3 && displayUnit==="USD"?"USD":h}
                 </th>
               ))}
             </tr>
@@ -134,8 +134,8 @@ export default function WalletUsagePage({ onBack }: { onBack: () => void }) {
               <tr key={i} className="border-t">
                 {row.map((v, j) => (
                   <td key={j} className="p-3">
-                    <span className="nv-ledger-label text-muted-foreground" aria-hidden="true">{headers[j]}</span>
-                    <bdi>{j === 3 ? rawMoney(-rows[i].amountToman) : v}</bdi>
+                    <span className="nv-ledger-label text-muted-foreground" aria-hidden="true">{j===3 && displayUnit==="USD"?"USD":headers[j]}</span>
+                    <bdi>{j === 3 ? money(-rows[i].amountToman) : v}</bdi>
                   </td>
                 ))}
               </tr>

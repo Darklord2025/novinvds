@@ -1,5 +1,15 @@
+import { localize } from "./billing";
 import type { MarketSnapshot } from "../../supabase/functions/_shared/market-data";
 export type DisplayCurrency = "TOMAN" | "USD";
+export function formatDisplayAmount(toman:number, currency:DisplayCurrency, rate:number|null, fa:boolean) {
+  if(!Number.isFinite(toman)) return "—";
+  const converted=displayCurrencyValue(toman,currency,rate);
+  if(currency==="USD" && converted!==null && Number.isFinite(converted)) {
+    const amount=localize(displayUsdNumber(Math.abs(converted)),fa);
+    return "\u2066"+(converted<0?"-":"")+"$"+amount+"\u2069";
+  }
+  return localize(toman.toLocaleString("en-US",{maximumFractionDigits:6}),fa)+"\u00a0"+(fa?"تومان":"Toman");
+}
 export function displayUsdNumber(value: number) {
   return value.toLocaleString(
     "en-US",

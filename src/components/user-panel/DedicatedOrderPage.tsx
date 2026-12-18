@@ -51,7 +51,7 @@ export default function DedicatedOrderPage({
   initialCountry?: string;
   initialDatacenter?: string;
 }) {
-  const { s, n, rawMoney:money, fa } = usePanelCopy();
+  const { s, n, original:money, fa } = usePanelCopy();
   const [step, setStep] = useState(1);
   const [datacenter, setDatacenter] = useState(initialDatacenter);
   const [c, setC] = useState(newDedicatedConfig());

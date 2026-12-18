@@ -1684,4 +1684,14 @@ await db.exec(await readFile("supabase/migrations/20261215110000_panel_ticket_de
   assert.equal(await ledgerTotal(owner),before);
   console.log("Charge dispute SQL passed: ownership, department, invoice check, fixed link, attachments and unchanged balances.");
 }
+await db.exec(await readFile("supabase/migrations/20261218161000_display_currency.sql","utf8"));
+{
+  const owner=crypto.randomUUID();
+  await db.query("insert into auth.users(id) values($1)",[owner]);
+  await db.query("insert into panel_preferences(user_id,data) values($1,$2) on conflict(user_id) do update set data=excluded.data",[owner,{login:true}]);
+  await db.query("insert into panel_preferences(user_id,display_currency) values($1,'USD') on conflict(user_id) do update set display_currency=excluded.display_currency",[owner]);
+  assert.deepEqual((await db.query("select data, display_currency from panel_preferences where user_id=$1",[owner])).rows,[{data:{login:true},display_currency:"USD"}]);
+  await assert.rejects(db.query("update panel_preferences set display_currency='XXX' where user_id=$1",[owner]));
+  console.log("Display preference SQL passed: retained existing JSON, rejected unknown currency.");
+}
 await db.close();

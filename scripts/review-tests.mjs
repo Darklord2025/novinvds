@@ -243,7 +243,7 @@ test("multi-IP delivery does not substitute unrelated credentials or IP", () => 
     React.createElement(ServiceDeliveryInfo, { serviceId: "MUL-7745" }),
   );
   for (const ip of getServiceById("MUL-7745").ips)
-    assert.ok(html.includes(localize(ip, true)));
+    assert.ok(html.includes('dir="ltr"') && html.includes(ip));
   assert.ok(!html.includes("SecurePass"));
   assert.ok(!html.includes("185.123.45.67"));
 });

@@ -13,7 +13,7 @@ export function usdtAmount(units:string) {
 }
 
 export default function CryptoFundingDetails({request,onCopy}:{request:FundingRequestDetail;onCopy:(value:string)=>Promise<void>}) {
-  const {s,rawMoney,n}=usePanelCopy();
+  const {s,original,n}=usePanelCopy();
   const {action,preview}=usePanelData();
   const [network,setNetwork]=useState("tron"),[tx,setTx]=useState("");
   const [sending,setSending]=useState(false),[ticket,setTicket]=useState<number>(),[error,setError]=useState(false);
@@ -33,7 +33,7 @@ export default function CryptoFundingDetails({request,onCopy}:{request:FundingRe
   return <section className="space-y-3 rounded-xl border bg-card p-4 text-sm">
     <h3 className="font-semibold">USDT · TRON (TRC20)</h3>
     {terms.address.startsWith("DEMO-") && <p className="font-semibold">{s("آدرس و نرخ آزمایشی‌اند. از این صفحه برای انتقال وجه استفاده نکنید.","Sample address and exchange rate. Use this page for review only.")}</p>}
-    <p>{s("نرخ هر تتر","Rate per USDT")} · {rawMoney(terms.rateToman)}</p>
+    <p>{s("نرخ هر تتر","Rate per USDT")} · {original(terms.rateToman)}</p>
     <p>{s("مبلغ دقیق","Exact amount")} · <bdi>{n(amount)} USDT</bdi></p>
     <p>{s("دریافت تأییدشده","Confirmed received")} · <bdi>{n(usdtAmount(terms.receivedUnits))} USDT</bdi></p>
     {terms.invoiceId && <p>{s("شماره فاکتور","Invoice ID")} · <bdi>{terms.invoiceId}</bdi></p>}

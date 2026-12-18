@@ -8,7 +8,8 @@ export default function HostingFixedSummary({ plan, region, months, addons }: {
   months: 1 | 12;
   addons: string[];
 }) {
-  const { s, money, n } = usePanelCopy();
+  const { s, original, money:display, n } = usePanelCopy();
+  const money=region==="ir"?original:display;
   const { cpu, ramGB, diskGB, trafficGB, sites } = hostingResources(plan);
   const base = plan[region] * months;
   const extras = hostingAddonEstimate(addons, months);

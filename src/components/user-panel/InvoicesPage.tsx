@@ -19,7 +19,7 @@ import {
 import { usePanelData } from "@/contexts/PanelDataContext";
 import { ColorStat, PanelHeading, usePanelCopy } from "./PanelPrimitives";
 import {
-  invoiceTotals,
+  invoiceTotals, inToman,
   invoiceServiceNames,
   statusLabels,
   canPayInvoice,
@@ -55,7 +55,7 @@ export default function InvoicesPage({
   initialMode?: "view" | "pay";
 }) {
   const { data, preview, action } = usePanelData();
-  const { fa, s, n, money } = usePanelCopy();
+  const { fa, s, n, money, displayUnit } = usePanelCopy();
   const [selectedId, setSelectedId] = useState<string | null>(
       initialInvoiceId ?? null,
     ),
@@ -361,6 +361,7 @@ export default function InvoicesPage({
                   <bdi dir="ltr">{n(selected.renewal.serviceId)}</bdi>
                 </p>
               )}
+              {displayUnit==="USD" && <p className="text-sm text-muted-foreground print:hidden">{s("معادل نمایشی","Display equivalent")} · {money(inToman(invoiceTotals(selected).total,selected.currency))}</p>}
               <InvoiceDocument invoice={selected} />
               {canPayInvoice(selected.status) && renewalQuoteExpired(selected) && (
                 <p className="text-sm text-muted-foreground">

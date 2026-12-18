@@ -3,8 +3,8 @@ import { useDisplayCurrency } from "@/contexts/DisplayCurrencyContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { locationCountries } from "@/data/publicGeography";
 import { locations, vpsLocationCountry } from "@/data/vpsCatalog";
-import { formatMoney, localize } from "@/lib/billing";
-import { displayUsdNumber } from "@/lib/display-currency";
+import { formatMoney } from "@/lib/billing";
+import { formatDisplayAmount } from "@/lib/display-currency";
 
 function knownCountry(value: unknown) {
   const code=typeof value==="string"?value.trim().toLowerCase():"";
@@ -32,10 +32,11 @@ export function useServicePrice() {
   return (toman:number,country:string|undefined,hasRateDetail=false)=>{
     const price=formatMoney(toman,"TOMAN",fa);
     const code=knownCountry(country);
-    if(!code || code==="ir" || !Number.isFinite(toman) || toman<=0)return price;
+    if(code==="ir" || !Number.isFinite(toman))return price;
+    if(!code && currency==="TOMAN")return price;
     if(!rate)return currency==="USD" && !hasRateDetail
       ? price+(fa?" · نرخ دلار در دسترس نیست":" · USD rate unavailable"):price;
-    const usd="\u2066≈ "+localize(displayUsdNumber(toman/rate),fa)+" USD\u2069";
+    const usd=formatDisplayAmount(toman,"USD",rate,fa);
     if(currency==="USD")return usd+" · "+price;
     return hasRateDetail?price:price+" · "+usd;
   };

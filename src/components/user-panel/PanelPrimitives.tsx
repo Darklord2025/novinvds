@@ -1,6 +1,8 @@
+import { useDisplayCurrency } from "@/contexts/DisplayCurrencyContext";
+import { formatDisplayAmount } from "@/lib/display-currency";
 import React from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { formatMoney, localize } from "@/lib/billing";
+import { localize } from "@/lib/billing";
 import {
   usageGroups,
   type LedgerEntry,
@@ -8,12 +10,15 @@ import {
 } from "@/lib/panel-model";
 export function usePanelCopy() {
   const { language } = useLanguage();
+  const {currency,rate}=useDisplayCurrency();
+  const money=(v:number)=>formatDisplayAmount(v,currency,rate,language==="fa");
+  const original=(v:number)=>formatDisplayAmount(v,"TOMAN",null,language==="fa");
   return {
     fa: language === "fa",
     s: (fa: string, en: string) => (language === "fa" ? fa : en),
     n: (v: string | number) => localize(v, language === "fa"),
-    rawMoney: (v: number) => formatMoney(v, "TOMAN", language === "fa"),
-    money: (v: number) => formatMoney(v, "TOMAN", language === "fa"),
+    original, money, displayUnit:currency==="USD"&&rate?"USD":language==="fa"?"تومان":"Toman",
+    rawMoney:(v:number)=>currency==="USD"&&rate?money(v)+" · "+original(v):original(v),
   };
 }
 export function PanelHeading({

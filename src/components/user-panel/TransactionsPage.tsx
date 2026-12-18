@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { PanelHeading, usePanelCopy } from "./PanelPrimitives";
 export default function TransactionsPage({ onBack }: { onBack?: () => void }) {
   const { data } = usePanelData();
-  const { s, n, fa, rawMoney } = usePanelCopy();
+  const { s, n, fa, money, displayUnit } = usePanelCopy();
   const [query, setQuery] = useState(""),
     [status, setStatus] = useState("all"),
     [direction, setDirection] = useState("all");
@@ -110,9 +110,9 @@ export default function TransactionsPage({ onBack }: { onBack?: () => void }) {
         <table className="w-full text-start text-sm">
           <thead className="bg-blue-500/5">
             <tr>
-              {headers.map((h) => (
+              {headers.map((h,index) => (
                 <th scope="col" key={h} className="p-4 text-start">
-                  {h}
+                  {index===4 && displayUnit==="USD"?"USD":h}
                 </th>
               ))}
             </tr>
@@ -132,8 +132,8 @@ export default function TransactionsPage({ onBack }: { onBack?: () => void }) {
                         : "")
                     }
                   >
-                    <span className="nv-ledger-label text-muted-foreground" aria-hidden="true">{headers[j]}</span>
-                    {j === 4 ? <bdi>{rawMoney(rows[i].amountToman)}</bdi> : <bdi>{v}</bdi>}
+                    <span className="nv-ledger-label text-muted-foreground" aria-hidden="true">{j===4 && displayUnit==="USD"?"USD":headers[j]}</span>
+                    {j === 4 ? <bdi>{money(rows[i].amountToman)}</bdi> : <bdi>{v}</bdi>}
                   </td>
                 ))}
               </tr>
