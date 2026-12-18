@@ -701,6 +701,7 @@ Deno.serve(async (req: Request) => {
           walletKind: r.kind === "withdraw" ? r.data?.walletKind || "credit" : undefined,
           serviceId: ["ip-operation","recovery-operation","device-operation"].includes(r.kind) ? r.data?.serviceId : undefined,
           operation: r.kind==="device-operation" ? (r.data?.request?.operation==="configure-vm" ? r.data.request.change : r.data?.request?.operation) :
+            r.kind==="ip-operation" && ["buy","add","replace","reassign"].includes(r.data?.mode) ? r.data.mode :
             r.kind==="recovery-operation" ? [r.data?.request?.kind,r.data?.request?.operation].join(":") : undefined,
           deviceHistory: ["device-operation","ip-operation","recovery-operation"].includes(r.kind) && Array.isArray(r.data?.deviceHistory)
             ? r.data.deviceHistory.map(({status,at}:{status:string;at:string})=>({status,at})) : undefined,

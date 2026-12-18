@@ -18,6 +18,7 @@ export function writeTicketRoute(query: URLSearchParams, creating: boolean, tick
   const openForm = tab === "tickets" && creating;
   for (const key of ["newTicket", "ticket", "invoice"]) query.delete(key);
   if (!openForm) query.delete("department");
+  if (!openForm || ticket || invoice || query.get("department")!=="technical") query.delete("operationId");
   if (!openForm || ticket || query.get("department")!=="billing") query.delete("debt");
   if (openForm) query.set("newTicket", "1");
   if ((openForm || tab === "ticket-details") && ticket && ticketId.test(ticket)) query.set("ticket", ticket);

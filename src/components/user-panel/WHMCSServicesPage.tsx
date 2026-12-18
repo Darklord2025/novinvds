@@ -2,7 +2,7 @@ import ServiceOperationsMenu from "./ServiceOperationsMenu";
 import { useServicePrice } from "@/hooks/useServicePrice";
 import { inToman } from "@/lib/billing";
 import BackButton from "./BackButton";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useServiceCatalog } from "@/contexts/PanelDataContext";
 import type { ServiceKind } from "@/data/userServices";
 import {
@@ -27,6 +27,7 @@ import ServiceAddresses from "./ServiceAddresses";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+const OperationsCenter=lazy(()=>import("./OperationsCenter"));
 interface Props {
   onManageService: (id: string, kind?: string) => void;
   onRenewService: (id: string, kind?: string) => void;
@@ -43,6 +44,7 @@ export default function WHMCSServicesPage({
   onBack,
   initialKind = "all",
 }: Props) {
+  const [history,setHistory]=useState(false);
   const servicePrice = useServicePrice();
   const { userServices, preview } = useServiceCatalog(),
     { fa, s, n } = usePanelCopy();
@@ -111,6 +113,10 @@ export default function WHMCSServicesPage({
           color="rose"
         />
       </div>
+      <details className="rounded-xl border p-3 text-sm" onToggle={e=>setHistory(e.currentTarget.open)}>
+        <summary className="cursor-pointer font-medium">{s("مرکز عملیات","Operations center")}</summary>
+        {history && <Suspense fallback={<span role="status">…</span>}><OperationsCenter/></Suspense>}
+      </details>
       <ServiceFilters value={kind} onChange={setKind} />
       <div className="flex flex-wrap gap-3">
         <Input

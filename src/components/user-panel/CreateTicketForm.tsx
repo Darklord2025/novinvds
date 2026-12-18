@@ -59,11 +59,15 @@ export default function CreateTicketForm({
   const debt=data.credit?.rows.find(row=>row.id===requestedDebt);
   const linkedInvoice = data.invoices.find((invoice) => invoice.id === (debt ? debt.invoice_id : invoiceId));
   const reviewText=s("لطفاً هزینهٔ مرتبط با این تیکت را بررسی کنید.\nشرح اعتراض شما", "Please review the linked charge.\nReason for dispute");
-  const ownedResource = [...data.services, ...data.domains].find((v) => v.id === seed?.context?.resourceId);
+  const requestedOperation=new URLSearchParams(location.search).get("operationId");
+  const operation=(!seed && !commissionTransferId && !linkedInvoice && !debt) ? data.requests.find(row=>
+    row.id===requestedOperation && ["ip-operation","device-operation","recovery-operation"].includes(row.kind)
+    && data.services.some(v=>v.id===row.serviceId)) : undefined;
+  const ownedResource = [...data.services, ...data.domains].find((v) => v.id === (operation?.serviceId || seed?.context?.resourceId));
   const initialKind = ownedResource && ("kind" in ownedResource ? ownedResource.kind : "domain");
   const seedDept = seed && supportDepartments.find((v) => v.id === baseDepartment(seed.department))?.id;
   const seededTransfer = commissionTransferId || seed?.commissionTransferId;
-  const [step, setStep] = useState(debt || linkedInvoice || seededTransfer ? 2 : 0),
+  const [step, setStep] = useState(operation || debt || linkedInvoice || seededTransfer ? 2 : 0),
     [reference, setReference] = useState<TicketReference | null>(seed ? {id:seed.id,number:seed.number,subject:seed.subject} : null),
     [resourceId, setResourceId] = useState(ownedResource?.id || ""),
     [category, setCategory] = useState(initialKind ? supportCategoryForKind(initialKind) : seed?.context?.serviceCategory || "general"),
@@ -72,15 +76,16 @@ export default function CreateTicketForm({
       return debt || linkedInvoice || seededTransfer ? "billing" : seedDept || supportDepartments.find((v) => v.id === d)?.id || "technical";
     }),
     [issueId, setIssueId] = useState(() => {
+      if(operation) return "other";
       const id = seed?.context?.issueId;
       if (debt) return "debt-review";
       if (linkedInvoice) return "invoice-review";
       if (seededTransfer) return commissionTransferTopic;
       return id && seedDept && (id === "other" || issuesFor(seedDept, initialKind, seed?.context?.serviceCategory).some((v) => v.id === id)) ? id : "";
     }),
-    [subject, setSubject] = useState(debt ? s("اعتراض به هزینه سرویس","Service charge dispute") : linkedInvoice ? s("درخواست بررسی صورتحساب", "Invoice review request")
+    [subject, setSubject] = useState(operation ? s("پیگیری عملیات سرویس","Service operation follow-up") : debt ? s("اعتراض به هزینه سرویس","Service charge dispute") : linkedInvoice ? s("درخواست بررسی صورتحساب", "Invoice review request")
       : seededTransfer ? s(...commissionTransferSubject) : ""),
-    [body, setBody] = useState(debt ? reviewText+"\n" : linkedInvoice
+    [body, setBody] = useState(operation ? s("شماره پیگیری عملیات","Operation reference")+" · "+operation.id+"\n"+s("سرویس","Service")+" · "+operation.serviceId+"\n" : debt ? reviewText+"\n" : linkedInvoice
       ? s("لطفاً صورتحساب مرتبط با این تیکت را بررسی کنید.\nشرح درخواست: ", "Please review the invoice linked to this ticket.\nRequest details: ")
       : ""),
     [suggestion, setSuggestion] = useState(""),

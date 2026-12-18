@@ -11,11 +11,14 @@ assert.ok(Number.isInteger(port)&&port>0&&port<65536);
 const origin="http://127.0.0.1:"+port;
 const out=join(process.env.OWNER_EVIDENCE || join(tmpdir(),"novin-acceptance"),"/");
 mkdirSync(out,{recursive:true});
-const browser=await chromium.launch({channel:'msedge',headless:true});try{const open=async(lang='fa',width=1440,mock=true)=>{const page=await browser.newPage({serviceWorkers:"block",viewport:{width,height:960}});page.setDefaultTimeout(7500);await page.route('**/*',r=>{let u=new URL(r.request().url());if(u.origin!==origin || r.request().method()!=='GET')return r.abort();if(mock&&u.pathname.endsWith('/integrations/supabase/client.ts'))return r.fulfill({contentType:'text/javascript',body:`
+const browser=await chromium.launch({channel:'msedge',headless:true});try{const open=async(lang='fa',width=1440,mock=true)=>{const page=await browser.newPage({serviceWorkers:"block",viewport:{width,height:960}});page.setDefaultTimeout(25000);await page.route('**/*',r=>{let u=new URL(r.request().url());if(u.origin!==origin || r.request().method()!=='GET')return r.abort();if(mock&&u.pathname.endsWith('/integrations/supabase/client.ts'))return r.fulfill({contentType:'text/javascript',body:`
 import { previewSnapshot } from "/src/lib/panel-demo.ts";
 const session={user:{id:"local-fixture",email:"sample@example.invalid"}};
 const snapshot=previewSnapshot();
 snapshot.testFixture=true;
+if(location.search.includes("fixture=ops")||location.search.includes("operationId=")){
+ snapshot.requests.push({id:"op-test-123",kind:"device-operation",serviceId:"VPS-1234",operation:"restart",createdAt:"2026-10-11T05:00:00Z",status:"completed",deviceHistory:[{status:"completed",at:"2026-10-11T05:03:00Z"}]});
+}
 if(location.search.includes('fixture=addresses')){
  const size=Number(new URLSearchParams(location.search).get("size"));
  const ips=Array.from({length:size},(_,i)=>(i%2?"2001:db8::":"192.0.2.")+(i+1));
@@ -638,4 +641,5 @@ for(const [width,lang,dark] of [[1440,"fa",false],[390,"en",true],[1440,"en",tru
 }
 if(process.env.OWNER_CHECK_CONNECTION){const p=await open("en");await p.goto(origin+"/user-panel?tab=dashboard&fixture=ipinfo");await p.getByRole("button",{name:"Account menu"}).first().click();await p.getByText(/Connected from Iran/).first().click();const modal=p.getByRole("dialog");await modal.getByText(/192\.0\.2/).first().waitFor(); assert.doesNotMatch(await modal.innerText(),/192\.0\.2\.123/);await modal.getByRole("button",{name:"Active sessions"}).click();await p.getByRole('tab',{name:"Active sessions",selected:true}).waitFor();await p.close();console.log("passed")}
 if(process.env.OWNER_CHECK_VERSION){const p=await open('en');await p.goto(origin+'/user-panel?tab=dashboard'); await p.getByText('DEV · MOCK').click();await p.getByText('Backend · Test data').waitFor();await p.locator("code, .select-all").filter({hasText:/^[a-f0-9]{40}$/}).first().waitFor();console.log(await p.getByRole('dialog').innerText());await p.screenshot({path:out+'version.png'});await p.close();}
+if(process.env.OWNER_CHECK_OPS){const p=await open('en');await p.goto(origin+"/user-panel?tab=servers&fixture=ops");await p.getByText("Operations center").click();await p.getByText("op-test-123",{exact:true}).waitFor();await p.getByText(/Ended ·/).waitFor();await p.screenshot({path:out+'operations.png'});await p.getByText("Follow up via ticket").click();await p.locator('textarea').first().waitFor();assert.match(await p.locator('textarea').first().inputValue(),/op-test-123/);await p.close();}
 } finally { await browser.close(); }

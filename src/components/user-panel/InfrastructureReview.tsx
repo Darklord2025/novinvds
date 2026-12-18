@@ -124,7 +124,9 @@ export function InfrastructureStatus({serviceId,kind,label,renderExtra,productKi
     <h3 className="font-semibold text-sm">{s("وضعیت درخواست‌ها","Request status")}</h3>
     <ul className="space-y-1 text-sm">{requests.slice(0,limit).map((row) =>
       <li key={row.id} className="flex flex-wrap items-center gap-2"><bdi className="break-all">{row.id}</bdi>
-        <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(fa?"fa-IR":"en-US")}</time>
+        <span>{s("ثبت","Submitted")}</span><time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(fa?"fa-IR":"en-US")}</time>
+        {["completed","failed","cancelled"].includes(row.status) && row.deviceHistory?.filter(event=>event.status===row.status && Date.parse(event.at)>=Date.parse(row.createdAt)).slice(-1).map(event=>
+          <time key={event.at} dateTime={event.at}>{s("پایان","Ended")} · {new Date(event.at).toLocaleString(fa?"fa-IR":"en-US")}</time>)}
         {kind==="recovery-operation" && <>
           <span>{recoveryLabel(row.operation)}</span>
           {row.amountToman!=null && ["pending","processing","provider-pending","review-required","completed"].includes(row.status) &&
