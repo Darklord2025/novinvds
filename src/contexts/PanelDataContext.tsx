@@ -181,6 +181,10 @@ export function PanelDataProvider({
         setData(current=>({...current,loyalty:{balance,level}}));
       }
       if (["hourly-statement-v1","cloud-init-draft-v1","server-management-identity-v1","device-details-v1","device-console-v1","device-quote-v1","device-progress-v1"].includes(name)) return result;
+      if(name==="server-properties-save-v1" && result.properties){
+        const {alias,color,favorite}=result.properties;
+        setData(current=>({...current,services:current.services.map(v=>v.id===payload.serviceId?{...v,panelLabel:{alias,color,favorite}}:v)}));
+      }
       if (name === "panel-update-read-v1" && result.read) {
         setData(current=>({...current,updates:current.updates?.map(
           item=>item.id===payload.updateId ? {...item,read:true} : item

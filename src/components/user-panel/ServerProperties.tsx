@@ -3,7 +3,7 @@ import { usePanelData } from "@/contexts/PanelDataContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePanelCopy } from "./PanelPrimitives";
-import { blankServerProperties, maxServerTags, serverProperties, tagSuggestions, validServerTag } from "../../../supabase/functions/_shared/server-properties";
+import { serviceColors, blankServerProperties, maxServerTags, serverProperties, tagSuggestions, validServerTag } from "../../../supabase/functions/_shared/server-properties";
 
 export default function ServerProperties({serviceId}:{serviceId:string}) {
   const {action}=usePanelData();
@@ -60,6 +60,19 @@ export default function ServerProperties({serviceId}:{serviceId:string}) {
     <h2 className="text-base font-semibold">{s("یادداشت و برچسب‌های سرور","Server notes and tags")}</h2>
     <p className="text-sm text-muted-foreground">{s("توضیحات و برچسب‌ها در حساب نوین وی‌دی‌اس ذخیره می‌شوند.","Notes and tags are saved in your NOVIN VDS account.")}</p>
     {fields && <form className="space-y-4" onSubmit={event=>{event.preventDefault();void save();}}>
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <label>{s("نام مستعار","Alias")}<Input value={fields.alias??""} maxLength={32} disabled={busy}
+          onChange={e=>{setFields({...fields,alias:e.target.value});setMessage("")}}/></label>
+        <label className="grid gap-1">{s("رنگ برچسب","Label color")}
+          <select className="p-2 rounded-md border bg-background" disabled={busy} value={fields.color??""}
+            onChange={e=>{setFields({...fields,color:e.target.value});setMessage("")}}>
+            <option value="">{s("بدون رنگ","None")}</option>
+            {serviceColors.map((color,i)=><option value={color} key={color}>{s(["آبی","سبز","بنفش","نارنجی","قرمز"][i],color)}</option>)}
+          </select>
+        </label>
+        <label className="flex items-center gap-2"><input type="checkbox" disabled={busy} checked={fields.favorite??false}
+          onChange={e=>{setFields({...fields,favorite:e.target.checked});setMessage("")}}/>{s("علاقه‌مندی","Favorite")}</label>
+      </div>
       <div className="grid gap-1 text-sm">
         <label htmlFor={descriptionId}>{s("توضیحات","Description")}</label>
         <textarea id={descriptionId} rows={3} maxLength={1000} disabled={busy} className="rounded-md border bg-background p-3"

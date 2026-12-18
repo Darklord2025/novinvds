@@ -1,3 +1,4 @@
+import {searchText} from "@/lib/localized-number";
 import ServiceOperationsMenu from "./ServiceOperationsMenu";
 import { useServicePrice } from "@/hooks/useServicePrice";
 import { inToman } from "@/lib/billing";
@@ -27,6 +28,7 @@ import ServiceAddresses from "./ServiceAddresses";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+const colors:Record<string,string>={blue:"bg-blue-500",green:"bg-emerald-500",amber:"bg-amber-500",rose:"bg-rose-500",violet:"bg-violet-500"};
 const OperationsCenter=lazy(()=>import("./OperationsCenter"));
 interface Props {
   onManageService: (id: string, kind?: string) => void;
@@ -53,6 +55,12 @@ export default function WHMCSServicesPage({
     ),
     [status, setStatus] = useState("all"),
     [query, setQuery] = useState("");
+  const [country,setCountry]=useState("");
+  const [dc,setDc]=useState("");
+  const [favorite,setFavorite]=useState(false);
+  const countries=Array.from(new Set(userServices.flatMap(v=>v.country?[v.country]:[])));
+  const sites=Array.from(new Set(userServices.flatMap(v=>(!country||v.country===country)&&v.datacenterId?[v.datacenterId]:[])));
+  const regions=new Intl.DisplayNames(fa?"fa":"en",{type:"region"});
   const states: Record<string, string> = {
     active: s("فعال", "Active"),
     expiring: s("در حال انقضا", "Expiring"),
@@ -64,9 +72,9 @@ export default function WHMCSServicesPage({
     (v) =>
       matchesServiceFilter(v, kind) &&
       (status === "all" || status === v.status) &&
-      (v.id + " " + v.name + " " + v.productName)
-        .toLowerCase()
-        .includes(query.toLowerCase()),
+      (!country || v.country===country) && (!dc || v.datacenterId===dc) &&
+      (!favorite || v.panelLabel?.favorite) &&
+      searchText([v.id,v.name,v.productName,v.panelLabel?.alias,v.ip,...(v.ips||[])].join(" ")).includes(searchText(query)),
   );
   return (
     <div className="space-y-6" dir={fa ? "rtl" : "ltr"}>
@@ -125,6 +133,15 @@ export default function WHMCSServicesPage({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        {!!countries.length && <select className="rounded-xl border p-3 bg-card max-w-full" aria-label={s("کشور","Country")} value={country} onChange={e=>{setCountry(e.target.value);setDc("")}}>
+          <option value="">{s("همه کشورها","All countries")}</option>
+          {countries.map(code=><option key={code} value={code}>{/^[a-z]{2}$/i.test(code)?regions.of(code.toUpperCase()):code}</option>)}
+        </select>}
+        {!!sites.length && <select className="rounded-xl border p-3 bg-card max-w-full" aria-label={s("دیتاسنتر","Datacenter")} value={dc} onChange={e=>setDc(e.target.value)}>
+          <option value="">{s("همه دیتاسنترها","All datacenters")}</option>
+          {sites.map(id=><option key={id} value={id}>{id}</option>)}
+        </select>}
+        <Button variant={favorite?"default":"outline"} aria-pressed={favorite} onClick={()=>setFavorite(v=>!v)}>★ {s("علاقه‌مندی‌ها","Favorites")}</Button>
         <select
           className="rounded-xl border p-3 bg-card"
           value={status}
@@ -157,7 +174,9 @@ export default function WHMCSServicesPage({
                 <Server size={20} />
               </span>
               <div className="flex-1 min-w-0">
-                <h2 className="font-bold text-sm break-words"><bdi>{v.name}</bdi></h2>
+                <h2 className="font-bold text-sm break-words">{v.panelLabel?.favorite && <span className="text-amber-500">★ </span>}
+                  {v.panelLabel?.color && <span className={"inline-block rounded-full size-2 me-1 "+colors[v.panelLabel.color]}/>}
+                  {v.panelLabel?.alias && <><bdi>{v.panelLabel.alias}</bdi> · </>}<bdi>{v.name}</bdi></h2>
                 <p className="text-xs text-muted-foreground mt-2" dir="ltr">
                   {v.id}
                 </p>

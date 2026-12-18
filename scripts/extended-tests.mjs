@@ -1139,3 +1139,10 @@ test("Forecast reconciles with confirmed credit usage at Tehran midnight",()=>{
   assert.equal(spendingForecast(ledger,900,undefined,now),null);
   assert.equal(spendingForecast([],900,0,now).projected,null);
 });
+
+import {serverProperties} from "../supabase/functions/_shared/server-properties.ts";
+test("Optional personal service labels preserve existing properties and reject invalid controls",()=>{
+ const value={tags:["A"],description:"Host",alias:"Web",color:"violet",favorite:true};
+ assert.deepEqual(serverProperties(value),value);
+ for(const fields of [{alias:"\nadmin"},{color:"red-500"},{favorite:1}])assert.throws(()=>serverProperties({...value,...fields}));
+});

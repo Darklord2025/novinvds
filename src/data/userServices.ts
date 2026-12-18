@@ -5,6 +5,7 @@
 export type ServiceKind = 'vps' | 'dedicated' | 'hourly' | 'cloud' | 'hosting' | 'multilocation' | 'license' | 'ssl' | 'network' | 'addon' | 'support';
 
 export interface UnifiedService {
+  panelLabel?: {alias?:string;color?:string;favorite?:boolean};
   id: string;
   kind: ServiceKind;
   name: string;

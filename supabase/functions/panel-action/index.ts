@@ -24,7 +24,7 @@ import { check, cors, guard, json, provider, text } from "../_shared/panel.ts";
 import { tronAddress } from "../_shared/tron-receiving.ts";
 import { hostedGatewayUrl } from "../_shared/hosted-funding.ts";
 import { parseVpsIdentity } from "../_shared/vps-identity.ts";
-import { blankServerProperties, panelServerKinds, serverProperties, validServerTag } from "../_shared/server-properties.ts";
+import { serviceLabel, blankServerProperties, panelServerKinds, serverProperties, validServerTag } from "../_shared/server-properties.ts";
 import { infrastructureIdentity, ipReviewRequest, readIpReview, readRecoveryReview, recoveryQuoteInput, readRecoveryQuote,
   availableRecovery, destructiveRecovery, requireRecoveryConsent } from "../_shared/infrastructure-review.ts";
 import { availableDeviceOperation, deviceRequest, readDeviceConsole, deviceAccess, readDeviceDetails, readDeviceProgress, readDeviceQuote } from "../_shared/device-operations.ts";
@@ -683,7 +683,7 @@ Deno.serve(async (req: Request) => {
         })),
         services: inventory
           .filter((i) => i.kind !== "domain")
-          .map((i) => ({ ...i.data, id: i.id, kind: i.kind, availableAddonIds:eligibleAddonIds(i.kind,i.data,i.verified_at) })),
+          .map((i) => ({ ...i.data, id: i.id, kind: i.kind, panelLabel:serviceLabel(i.panel_properties), availableAddonIds:eligibleAddonIds(i.kind,i.data,i.verified_at) })),
         domains: inventory
           .filter((i) => i.kind === "domain")
           .map((i) => ({ ...i.data, id: i.id,autoRenew:i.domain_auto_renew ?? i.data.autoRenew===true,
