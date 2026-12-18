@@ -15,6 +15,11 @@ const browser=await chromium.launch({channel:'msedge',headless:true});try{const 
 import { previewSnapshot } from "/src/lib/panel-demo.ts";
 const session={user:{id:"local-fixture",email:"sample@example.invalid"}};
 const snapshot=previewSnapshot();
+if(location.search.includes('fixture=addresses')){
+ const size=Number(new URLSearchParams(location.search).get("size"));
+ const ips=Array.from({length:size},(_,i)=>(i%2?"2001:db8::":"192.0.2.")+(i+1));
+ Object.assign(snapshot.services[0],{ip:ips[0],ips,ipLocations:{[ips[0]]:"Test DC"}});
+}
 if(location.search.includes('fixture=currency')){
   snapshot.ledger=[100000,500000,1000000,2500000,-500000,0,125050,10000000000].map((amountToman,i)=>({...snapshot.ledger[0],id:String(i+1),description:"QA-"+i,amountToman,originalAmount:amountToman}));
 }
@@ -410,11 +415,12 @@ for(const tab of ["dashboard","servers"]){
  const measures=()=>rows.evaluateAll(items=>items.map(i=>{const box=i.closest("article").getBoundingClientRect();return [Math.round(box.y),box.height,Math.round(i.querySelector("button").getBoundingClientRect().bottom)]}));
  const compare=async()=>{const cards=await measures();assert.ok(cards.length>=8);for(const [y,h,b] of cards)for(const [other,oh,ob] of cards)if(y===other){assert.ok(Math.abs(h-oh)<=1);assert.ok(Math.abs(b-ob)<=1,JSON.stringify(cards))}};
  await compare();
- const details=p.locator("article details").filter({hasText:"more IPs"}).first();
- await details.locator("summary").click();
- await details.getByText("2001:db8::20",{exact:true}).waitFor();
- await compare();
- await details.locator("summary").click();
+ const badge=p.locator("article [data-ip-badge]").first();
+ const before=await measures();
+ await badge.click();
+ await p.getByText("2001:db8::20",{exact:true}).waitFor();
+ assert.deepEqual(await measures(),before);
+ await p.keyboard.press("Escape");
  await rows.first().evaluate(el=>el.closest("article").scrollIntoView());
  await p.screenshot({path:out+tab+"-aligned.png"});
  console.log("P0-02",tab,await measures());
@@ -572,6 +578,57 @@ for (const lang of ['en','fa'])for(const width of [1440,390])for(const dark of [
  await p.getByRole('button',{name:/Refresh rate|تازه‌سازی نرخ/}).click();await p.waitForTimeout(350);assert.deepEqual(await read(),usd);
  cases.push({key,before,after,expiredAndOffline:'original',reload:true});fs.writeFileSync(out+'currency.json',JSON.stringify(cases,null,2));
  await p.close();console.log(key,'passed');
+}
+}
+if(process.env.OWNER_CHECK_IP==="1"){
+const fs=await import("node:fs"),results=[];
+for(const [width,lang,dark] of [[1440,"fa",false],[390,"en",true],[1440,"en",true],[390,"fa",false]]){
+ const p=await open(lang,width);p.setDefaultTimeout(20000);
+ await p.context().grantPermissions(['clipboard-read','clipboard-write'],{origin});
+ await p.addInitScript(d=>localStorage.setItem("nv-theme-settings",JSON.stringify({mode:d?"dark":"light",darkStart:"18:00",darkEnd:"07:00"})),dark);
+ for(const tab of ["dashboard","servers"])for(const count of [1,2,5,10,50]){
+  const key=tab+width+lang+"-"+count;
+  await p.goto(origin+"/user-panel?tab="+tab+"&fixture=addresses&size="+count);
+  const primary=p.locator('[data-service-ips="VPS-1234"]');
+  await primary.waitFor();await p.evaluate(()=>document.fonts.ready);
+  await primary.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));await p.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));await p.waitForTimeout(300);
+  const badge=primary.locator("button");
+  const rects=()=>p.locator('[data-service-footer]').evaluateAll(footers=>footers.map(el=>{
+    const rect=node=>{const {x,y,width,height}=node.getBoundingClientRect();return [x,y,width,height]};
+    return [rect(el.closest("article")),...[...el.querySelectorAll("button")].map(rect)];
+  }));
+  const r1=await rects();assert.ok(r1.length>=8);
+  assert.equal(await badge.count(),count===1?0:1);
+  assert.equal(await primary.locator("bdi").first().innerText(),"192.0.2.1");
+  const capture=count===50||count===5;
+  if(capture)await p.screenshot({path:out+key+"-closed.png"});
+  const list=p.locator("[data-ip-list]");
+  if(count>1){
+   await badge.click();await list.waitFor();await p.waitForTimeout(580);
+   assert.equal(await list.locator(":scope > div").count(),count);
+   assert.equal(await list.locator("bdi[dir=ltr]").count(),count*2);
+   const bounds=await list.evaluate(el=>{const {x,y,right,bottom,height}=el.closest('[role=dialog]').getBoundingClientRect();return {x,y,right,bottom,height,scroll:el.scrollHeight>el.clientHeight}});
+   assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.bottom<=960&&bounds.right<=width&&bounds.height<=280,JSON.stringify(bounds));
+   if(count===50)assert.ok(bounds.scroll);
+  }
+  const r2=await rects();
+  assert.deepEqual(r2,r1,key);
+  if(capture)await p.screenshot({path:out+key+"-open.png"});
+  results.push({key,count,before:r1,after:r2,maxDeltaPx:Math.max(...r1.flat(2).map((v,i)=>Math.abs(v-r2.flat(2)[i])))});
+  fs.writeFileSync(out+"measurements.json",JSON.stringify(results));
+  if(count>1){
+    if(count===5){
+      await list.locator("button").first().click();
+      assert.equal(await p.evaluate(()=>navigator.clipboard.readText()),"192.0.2.1");
+      await p.getByRole("button",{name:/Copy all IPs|کپی همه نشانی‌ها/}).click();
+      assert.deepEqual((await p.evaluate(()=>navigator.clipboard.readText())).split(/\r?\n/),["192.0.2.1","2001:db8::2","192.0.2.3","2001:db8::4","192.0.2.5"]);
+    }
+    if(count===10)await p.mouse.click(5,5);else await p.keyboard.press("Escape");
+    await list.waitFor({state:"detached"});
+  }
+  console.log(key,"delta 0");
+ }
+ await p.close();
 }
 }
 } finally { await browser.close(); }

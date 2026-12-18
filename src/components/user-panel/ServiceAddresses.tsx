@@ -1,19 +1,84 @@
+import { useState } from "react";
+import { Copy, CopyCheck } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { notice } from "@/components/ui/panel-notice";
+import { useIsMobile } from "@/hooks/use-mobile";
 import type { UnifiedService } from "@/data/userServices";
 import { serviceIPs } from "@/lib/serviceIdentity";
 import { usePanelCopy } from "./PanelPrimitives";
 
 export default function ServiceAddresses({ service }: {service: UnifiedService}) {
-  const {s,n}=usePanelCopy();
-  const [first,...rest]=serviceIPs(service);
-  if (!first) return null;
-  const address=(ip:typeof first)=><bdi key={ip.address} dir="ltr" className="block break-all font-mono">{ip.address}</bdi>;
-  return <div className="text-xs flex flex-wrap items-start gap-x-3 gap-y-1">
-    {address(first)}
-    {!!rest.length && <details className="min-w-0">
-      <summary className="cursor-pointer font-medium text-blue-700 dark:text-blue-300">
-        {s(n(rest.length)+" نشانی دیگر",n(rest.length)+" more IPs")}
-      </summary>
-      <div className="mt-1 grid gap-1">{rest.map(address)}</div>
-    </details>}
+  const {s,n,fa}=usePanelCopy();
+  const mobile=useIsMobile();
+  const [open,setOpen]=useState(false);
+  const [copied,setCopied]=useState("");
+  const ips=serviceIPs(service);
+  const primary=ips[0];
+  if(!primary)return null;
+  const dir=fa?"rtl":"ltr";
+  const title=s("نشانی‌های IP","IP addresses");
+  const count=n(ips.length-1);
+  const toggle=(next:boolean)=>{setOpen(next);setCopied("")};
+  const copy=async (value:string)=>{
+    const id="copy-ips-"+service.id;
+    try{
+      await navigator.clipboard.writeText(value);
+      setCopied(value);
+      notice(id,"success",fa,s("نشانی IP کپی شد","IP address copied"));
+    }catch{
+      setCopied("");
+      notice(id,"error",fa,s("کپی ممکن نشد. نشانی را انتخاب و کپی کنید.","Copy failed. Select and copy the address manually."));
+    }
+  };
+  const badge=<button type="button" data-ip-badge aria-label={s(count+" نشانی دیگر",count+" more IPs")}
+    className="shrink-0 rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-500/20 focus-visible:ring-2 focus-visible:ring-ring">
+    <bdi dir="ltr">+{count}</bdi>
+  </button>;
+  const all=ips.map(ip=>ip.address).join("\n");
+  const list=open && <>
+    <div className="min-h-0 overflow-y-auto overscroll-contain divide-y text-sm" data-ip-list>
+      {ips.map(({address,family,location},i)=>{
+        // A service spanning locations must never lend its primary site to an unrelated IP.
+        const country=i===0 && service.kind!=="multilocation" && /^[a-z]{2}$/i.test(service.country||"")
+          ? new Intl.DisplayNames(fa?"fa":"en",{type:"region",fallback:"none"}).of(service.country!.toUpperCase()):undefined;
+        const site=location || (i===0 && service.kind!=="multilocation" ? service.datacenterId : undefined);
+        return <div key={address} className="flex items-center gap-2 py-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap gap-2 items-center text-xs text-muted-foreground">
+              <bdi dir="ltr">{family}</bdi>
+              {!i && <span className="text-blue-700 dark:text-blue-300">{s("اصلی","Primary")}</span>}
+              {(country||site) && <bdi className="break-words">{[country,site].filter(Boolean).join(" · ")}</bdi>}
+            </div>
+            <bdi dir="ltr" className="block font-mono break-all select-all text-start">{address}</bdi>
+          </div>
+          <Button type="button" size="icon" variant="ghost" className="shrink-0" aria-label={s("کپی ","Copy ")+address} onClick={()=>void copy(address)}>
+            {copied===address?<CopyCheck size={16}/>:<Copy size={16}/>}
+          </Button>
+        </div>
+      })}
+    </div>
+    <Button size="sm" type="button" variant="outline" className="shrink-0 gap-2" onClick={()=>void copy(all)}>
+      {copied===all?<CopyCheck size={15}/>:<Copy size={15}/>}{s("کپی همه نشانی‌ها","Copy all IPs")}
+    </Button>
+  </>;
+  return <div className="text-xs flex items-center gap-2 min-w-0" data-service-ips={service.id}>
+    <bdi dir="ltr" className="min-w-0 break-all font-mono">{primary.address}</bdi>
+    {ips.length>1 && (mobile?
+      <Sheet open={open} onOpenChange={toggle}>
+        <SheetTrigger asChild>{badge}</SheetTrigger>
+        <SheetContent side="bottom" dir={dir} aria-describedby={undefined}
+          className="flex flex-col gap-2 max-h-[min(280px,85dvh)] rounded-t-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <SheetTitle className="px-8 text-sm">{title}</SheetTitle>{list}
+        </SheetContent>
+      </Sheet>:
+      <Popover open={open} onOpenChange={toggle}>
+        <PopoverTrigger asChild>{badge}</PopoverTrigger>
+        <PopoverContent dir={dir} collisionPadding={12} sideOffset={6} aria-label={title}
+          className="flex flex-col gap-2 w-[min(23rem,calc(100vw-24px))] max-h-[min(280px,var(--radix-popover-content-available-height))] rounded-xl p-3">
+          <h3 className="font-semibold text-sm">{title}</h3>{list}
+        </PopoverContent>
+      </Popover>)}
   </div>;
 }
