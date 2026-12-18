@@ -15,6 +15,7 @@ const browser=await chromium.launch({channel:'msedge',headless:true});try{const 
 import { previewSnapshot } from "/src/lib/panel-demo.ts";
 const session={user:{id:"local-fixture",email:"sample@example.invalid"}};
 const snapshot=previewSnapshot();
+snapshot.testFixture=true;
 if(location.search.includes('fixture=addresses')){
  const size=Number(new URLSearchParams(location.search).get("size"));
  const ips=Array.from({length:size},(_,i)=>(i%2?"2001:db8::":"192.0.2.")+(i+1));
@@ -252,7 +253,7 @@ await p.close();
   for (const [value,message,rgb] of [["owner-test","Panel properties saved","rgb(16, 185, 129)"],["failure","Request could not be confirmed","rgb(239, 68, 68)"]]){
     await field.fill(value);
     await p.getByRole("button",{name:"Save panel properties",exact:true}).click();
-    await color("Submitting request","rgb(6, 182, 212)");
+    await color("Submitting request","rgb(168, 85, 247)");
     await color(message,rgb);
     await p.waitForTimeout(300);
     await p.screenshot({path:out+"properties-"+value+".png"});
@@ -418,6 +419,8 @@ for(const tab of ["dashboard","servers"]){
  const compare=async()=>{const cards=await measures();assert.ok(cards.length>=8);for(const [y,h,b] of cards)for(const [other,oh,ob] of cards)if(y===other){assert.ok(Math.abs(h-oh)<=1);assert.ok(Math.abs(b-ob)<=1,JSON.stringify(cards))}};
  await compare();
  const badge=p.locator("article [data-ip-badge]").first();
+ await badge.scrollIntoViewIfNeeded();
+ await p.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));
  const before=await measures();
  await badge.click();
  await p.getByText("2001:db8::20",{exact:true}).waitFor();
@@ -634,4 +637,5 @@ for(const [width,lang,dark] of [[1440,"fa",false],[390,"en",true],[1440,"en",tru
 }
 }
 if(process.env.OWNER_CHECK_CONNECTION){const p=await open("en");await p.goto(origin+"/user-panel?tab=dashboard&fixture=ipinfo");await p.getByRole("button",{name:"Account menu"}).first().click();await p.getByText(/Connected from Iran/).first().click();const modal=p.getByRole("dialog");await modal.getByText(/192\.0\.2/).first().waitFor(); assert.doesNotMatch(await modal.innerText(),/192\.0\.2\.123/);await modal.getByRole("button",{name:"Active sessions"}).click();await p.getByRole('tab',{name:"Active sessions",selected:true}).waitFor();await p.close();console.log("passed")}
+if(process.env.OWNER_CHECK_VERSION){const p=await open('en');await p.goto(origin+'/user-panel?tab=dashboard'); await p.getByText('DEV · MOCK').click();await p.getByText('Backend · Test data').waitFor();await p.locator("code, .select-all").filter({hasText:/^[a-f0-9]{40}$/}).first().waitFor();console.log(await p.getByRole('dialog').innerText());await p.screenshot({path:out+'version.png'});await p.close();}
 } finally { await browser.close(); }
