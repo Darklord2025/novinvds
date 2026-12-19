@@ -1,3 +1,4 @@
+import ScreenPrivacy from "./ScreenPrivacy";
 import AccountSpaceSwitcher from "@/components/AccountSpaceSwitcher";
 import CurrencyControl from "@/components/CurrencyControl";
 import HeaderMenus from "./HeaderMenus";
@@ -40,7 +41,7 @@ export default function Header({
       >
         <Menu />
       </Button>
-      <div className="hidden lg:block text-sm font-semibold">
+      <div data-private className="hidden lg:block text-sm font-semibold">
         {data.profile.name || s("پنل کاربری", "Client area")}
         {data.profile.kind === "company" && (
           <small className="block text-xs text-muted-foreground mt-1">
@@ -62,6 +63,7 @@ export default function Header({
           {n(sessionTimeLeft)}
         </span>
         <AccountSpaceSwitcher current="services" />
+        <ScreenPrivacy/>
         <LanguageControl />
         <CurrencyControl />
         <Button

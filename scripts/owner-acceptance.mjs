@@ -786,4 +786,28 @@ await totals.evaluate(e=>e.scrollIntoView({block:"center"}));await p.screenshot(
 await p.close();console.log(lang,w,"complete",full,"passed");
 }
 }
+if(process.env.OWNER_CHECK_PRIVACY){
+for(const [lang,w] of [["en",1440],["fa",360]]){
+const p=await open(lang,w,true);
+p.setDefaultTimeout(15000);
+const toggle=p.locator('[aria-keyshortcuts="Alt+Shift+P"]');
+await p.goto(origin+"/user-panel?tab=servers&fixture=addresses&size=5");
+const ip=p.locator('[data-service-ips="VPS-1234"] bdi').first();await ip.waitFor();
+const hidden=async el=>el.evaluate(n=>getComputedStyle(n).webkitTextFillColor==="rgba(0, 0, 0, 0)");
+assert.equal(await hidden(ip),false);
+await toggle.click();assert.equal(await hidden(ip),true);
+await p.locator('[data-service-ips="VPS-1234"] [data-ip-badge]').click();
+const pop=p.locator("[data-ip-list] bdi").filter({hasText:"2001:db8::2"});await pop.waitFor();
+assert.equal(await hidden(pop),true);
+await p.screenshot({path:out+"masked"+w+".png"});
+await p.keyboard.press("Escape");
+for(const tab of ["wallet","invoices","profile","servers"]){
+ await p.goto(origin+"/user-panel?tab="+tab+"&fixture=addresses&size=5");await toggle.waitFor();
+ await p.getByRole("main").getByRole("heading").first().waitFor();await p.waitForTimeout(330);
+ const leaks=await p.locator('main *').evaluateAll(nodes=>nodes.filter(el=>el.clientHeight&&Array.from(el.childNodes).some(t=>t.nodeType===3&&/[0-9۰-۹@]/.test(t.textContent))&&getComputedStyle(el).webkitTextFillColor!=="rgba(0, 0, 0, 0)"&&getComputedStyle(el).visibility!=="hidden").map(el=>el.tagName));
+ assert.deepEqual(leaks,[],tab);
+}
+await p.keyboard.press("Alt+Shift+p");await p.waitForTimeout(350);assert.equal(await hidden(ip),false);await p.close();console.log(lang,w,"screen masking passed");
+}
+}
 } finally { await browser.close(); }

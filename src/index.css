@@ -404,3 +404,20 @@
   .panel-shell main .nv-panel-card [data-service-footer] button,.panel-shell [data-ip-badge] {min-height:40px}
   .panel-shell > div > header {column-gap:4px;padding-inline:6px}
 }
+
+/* Screen sharing only. Preserve layout, never alter form values or exports. */
+.nv-sharing :is([data-private],[data-nv-mask],bdi,code,pre,textarea,select,
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]),[contenteditable=true]),
+.nv-sharing :is([data-private],[data-nv-mask],bdi,code,pre) * {
+  -webkit-text-fill-color: transparent !important;
+  color: transparent !important;
+  caret-color: transparent !important;
+  text-shadow: none !important;
+  user-select: none;
+  background-color: hsl(var(--muted)) !important;
+  border-radius: .375rem;
+}
+.nv-sharing :is([data-private],[data-nv-mask],bdi,code,pre) { pointer-events:none; }
+.nv-sharing :is(iframe,canvas,video,main img,[role=dialog] img,svg[role=img],svg text) {
+  visibility: hidden !important;
+}
