@@ -1,5 +1,5 @@
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun, ShoppingBag } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import {
   PublicBack,
   DepartmentContact,
@@ -38,7 +38,7 @@ import {
 import { useSiteCopy } from "./site-copy";
 import "./public-site.css";
 import "./catalog-experience.css";
-import "./equipment-store.css";
+
 import "./public-dark.css";
 
 const icons = {
@@ -71,9 +71,6 @@ export function SiteHeader() {
     [menu, setMenu] = useState<string | null>(null),
     [mobile, setMobile] = useState(false),
     ref = useRef<HTMLElement>(null);
-  const inShop =
-    location.pathname.startsWith("/network-store") ||
-    location.pathname.startsWith("/shop/");
   useEffect(() => {
     setMenu(null);
     setMobile(false);
@@ -195,10 +192,7 @@ export function SiteHeader() {
             </div>
           ))}
           <Link to="/datacenter">{s("موقعیت‌ها", "Locations")}</Link>
-          <Link to="/network-store" className="nv-store-nav">
-            <ShoppingBag size={16} />
-            {s("فروشگاه", "Shop")}
-          </Link>
+
           <Link to="/blog">{s("یاد بگیرید", "Learn")}</Link>
         </nav>
         <div className="nv-header-actions">
@@ -220,11 +214,9 @@ export function SiteHeader() {
           </span>
           <Link
             className="nv-button nv-button-small"
-            to={inShop ? "/shop/account" : "/user-panel"}
+            to="/user-panel"
           >
-            {inShop
-              ? s("پنل فروشگاه", "Shop account")
-              : s("ورود به پنل", "Client area")}
+            {s("ورود به پنل", "Client area")}
             <DirectionArrow size={14} />
           </Link>
           <button
@@ -252,10 +244,7 @@ export function SiteHeader() {
               <DirectionArrow size={14} />
             </Link>
           ))}
-          <Link to="/network-store">
-            <ShoppingBag size={19} />
-            {s("فروشگاه تجهیزات شبکه", "Network equipment shop")}
-          </Link>
+
           <Link to="/services">{s("همهٔ خدمات", "All services")}</Link>
           <Link to="/datacenter">{s("موقعیت‌ها", "Locations")}</Link>
           <Link to="/blog">{s("بلاگ و راهنما", "Blog & guides")}</Link>
@@ -303,9 +292,7 @@ export function SiteFooter() {
           </div>
           <div>
             <h3>{s("همراه شما", "Resources")}</h3>
-            <Link to="/network-store">
-              {s("فروشگاه تجهیزات شبکه", "Network equipment shop")}
-            </Link>
+
             <Link to="/knowledge">{s("مرکز دانش", "Knowledge center")}</Link>
             <Link to="/faq">{s("سؤالات متداول", "FAQ")}</Link>
             <Link to="/blog">{s("بلاگ", "Blog")}</Link>

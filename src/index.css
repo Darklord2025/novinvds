@@ -387,9 +387,28 @@
 @media(prefers-reduced-motion:reduce){.nv-notice>i{animation:none}}
 
 /* Panel density affects spacing, never clips text or fixes card heights. */
-.panel-shell { --nv-pad: 14px; --nv-gap: 14px; --nv-inner: 8px; --nv-field: 40px; }
-[data-density=compact] .panel-shell { --nv-pad: 12px; --nv-gap: 12px; --nv-inner: 6px; --nv-field: 38px; }
-[data-density=comfortable] .panel-shell { --nv-pad: 16px; --nv-gap: 16px; --nv-inner: 10px; --nv-field: 44px; }
+.panel-shell {
+  --panel-card-padding:16px; --panel-grid-gap:16px; --panel-content-gap:10px;
+  --panel-control-height:40px; --panel-input-height:42px; --panel-table-row-height:48px;
+  --panel-icon-size:36px; --panel-section-gap:16px;
+  --nv-pad:var(--panel-card-padding); --nv-gap:var(--panel-grid-gap);
+  --nv-inner:var(--panel-content-gap); --nv-field:var(--panel-input-height);
+}
+[data-density=compact] .panel-shell {
+  --panel-card-padding:10px; --panel-grid-gap:10px; --panel-content-gap:6px;
+  --panel-control-height:34px; --panel-input-height:36px; --panel-table-row-height:40px;
+  --panel-icon-size:28px; --panel-section-gap:12px;
+}
+[data-density=comfortable] .panel-shell {
+  --panel-card-padding:20px; --panel-grid-gap:20px; --panel-content-gap:14px;
+  --panel-control-height:46px; --panel-input-height:48px; --panel-table-row-height:56px;
+  --panel-icon-size:40px; --panel-section-gap:20px;
+}
+.panel-shell main tr { height:var(--panel-table-row-height) }
+.panel-shell main .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top:var(--panel-section-gap) }
+.panel-shell :is(header,aside) button.h-10,.panel-shell main button:is(.h-10,.h-9) {height:auto;min-height:var(--panel-control-height)}
+.panel-shell main .nv-panel-card span.rounded-xl[class~="p-3"] {display:inline-grid;place-items:center;min-width:var(--panel-icon-size);min-height:var(--panel-icon-size);padding:4px}
+@media(max-width:767px){.panel-shell {--nv-field:max(44px,var(--panel-input-height))} .panel-shell main button:is(.h-10,.h-9){min-height:44px}}
 .panel-shell main :is(.nv-panel-card, .bg-card.rounded-2xl.p-5, .bg-card.rounded-xl.p-4, .bg-card.rounded-2xl.p-6, .bg-card.rounded-2xl.p-4) { padding:var(--nv-pad); }
 .panel-shell main .nv-panel-card.flex { gap:var(--nv-inner); }
 .panel-shell main :is(.grid.gap-4,.grid.gap-5,.grid.gap-6,.nv-filters){gap:var(--nv-gap)}
@@ -398,7 +417,7 @@
 .panel-shell .nv-filters :is(button,input,select) {height:auto;min-height:var(--nv-field);padding-block:6px;max-width:100%}
 .panel-shell .nv-filters select {padding-inline:10px;font-size:.875rem}
 .panel-shell .nv-filters input {flex-basis:15rem}
-.panel-shell main .nv-panel-card [data-service-footer] button {min-height:36px;height:auto;white-space:normal;}
+.panel-shell main .nv-panel-card [data-service-footer] button {min-height:var(--panel-control-height);height:auto;white-space:normal;}
 @media (max-width:767px) {
   .panel-shell {--nv-field:44px}
   .panel-shell main .nv-panel-card [data-service-footer] button,.panel-shell [data-ip-badge] {min-height:40px}
