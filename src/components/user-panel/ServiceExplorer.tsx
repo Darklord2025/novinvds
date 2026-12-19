@@ -1,3 +1,4 @@
+import { ServiceCost } from "./ServiceCost";
 import { lazy, Suspense, useState, useEffect, type ReactNode } from "react";
 import { Eye, Settings2, LayoutGrid, Table2, Copy, Pin } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -203,7 +204,7 @@ export default function ServiceExplorer({list,states,onManage,onRenew,renderCard
         <tbody>{items.map(v=><tr key={v.id} className="border-t hover:bg-muted/30">
           <td className="p-3 flex items-center gap-1">{controls(v)}<bdi>{v.name}</bdi></td>
           <td className="p-3">{states[v.status]}</td>
-          {visible.map(k=><td className="p-3" key={k}>{value(v,k)}</td>)}
+          {visible.map(k=><td className="p-3" key={k}>{k==="price"?<><ServiceCost service={v}/> / {cycleLabel(v.billingCycle,fa)}</>:value(v,k)}</td>)}
           <td className="p-3">{actions(v)}</td>
         </tr>)}</tbody>
       </table>

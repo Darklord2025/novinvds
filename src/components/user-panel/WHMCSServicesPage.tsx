@@ -3,8 +3,7 @@ import {locationCountries,publicRegions} from "@/data/publicGeography";
 import CountryFlag from "@/components/public/CountryFlag";
 import {searchText} from "@/lib/localized-number";
 import ServiceOperationsMenu from "./ServiceOperationsMenu";
-import { useServicePrice } from "@/hooks/useServicePrice";
-import { inToman } from "@/lib/billing";
+import { ServiceCost, serviceDueDate } from "./ServiceCost";
 import BackButton from "./BackButton";
 import { lazy, Suspense, useState, useLayoutEffect } from "react";
 import { usePanelData, useServiceCatalog } from "@/contexts/PanelDataContext";
@@ -50,7 +49,6 @@ export default function WHMCSServicesPage({
   initialKind = "all",
 }: Props) {
   const [history,setHistory]=useState(false);
-  const servicePrice = useServicePrice();
   const { userServices, preview } = useServiceCatalog(),
     { fa, s, n } = usePanelCopy();
   const [kind, setKind] = useState<ServiceFilter>(
@@ -250,12 +248,12 @@ export default function WHMCSServicesPage({
             {(visible("ip")||visible("expiry"))&&<div className="text-xs bg-muted/40 p-3 rounded-xl space-y-2">
               {visible("ip")&&<ServiceAddresses service={v}/>}
               {visible("expiry")&&<p>
-                {s("سررسید", "Due date")}: {n(v.expiry)}
+                {s("سررسید", "Due date")}: {n(serviceDueDate(v))}
               </p>}
             </div>}
             {details}
             {visible("price")&&<p className="font-bold text-sm">
-              {servicePrice(inToman(v.amount, v.currency), v.country)}{" "}
+              <ServiceCost service={v}/>{" "}
               <span className="font-normal text-xs text-muted-foreground">
                 / {cycleLabel(v.billingCycle, fa)}
               </span>
