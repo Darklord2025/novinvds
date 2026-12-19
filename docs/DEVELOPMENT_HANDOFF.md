@@ -30,3 +30,7 @@
 ### نقطه ادامه
 
 اولویت با ردیف‌های باز M5 تا M13 و M18 و M19 است. از فیلترهای شخصی نام‌دار، بازگشت به موقعیت دقیق صفحه، اطلاعات سلامت و تکمیل اعلان‌های واقعی شروع شود. قرارداد فعلی دستگاه فقط بازه دو روز و حداکثر ۱۲۰ نمونه می‌دهد. پیش از تاریخچه بلندتر قرارداد نسخه‌دار و داده معتبر لازم است. در مرحله مالی، شمارش دقیق دفتر در حساب پرحجم و تفکیک مالکیت باید آزموده شود. هشدارهای پلکانی بودجه و هزینه‌های تفکیکی باقی‌اند. تغییر وضعیت واقعی بدهی، تعلیق، برداشت، فعال‌سازی رمزارز و نصب یا بازیابی وابسته به دسترسی آزمایشی مجاز هستند. برای وضعیت زیرساخت نیز خوراک معتبر نیاز است. هیچ‌یک از این موارد تأیید مالک یا مجوز انتشار ندارد.
+
+## S24 · PARTIAL
+
+Baseline 2460937 on codex/catalog-billing-review-20261207. Stabilization takes priority over new features. See GIT_REPOSITORY_AUDIT, ENVIRONMENT_SETUP, CART_PRODUCT_TEST_MATRIX, REGRESSION_TEST_MATRIX, KNOWN_ISSUES and CODEBASE_CLEANUP_REPORT. Evidence in output/stabilize-1219. Resume with remaining product paths and identity isolation. All prior unverified provider, finance, monitoring, marketplace and infrastructure work remains open.

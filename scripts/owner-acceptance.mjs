@@ -834,4 +834,25 @@ for(const [lang,w] of [["fa",360],["en",1440]])for(const tab of ["servers","dash
  await p.close();console.log(lang,w,tab,"6 addresses, 5 countries, delta 0");
 }
 }
+if(process.env.OWNER_CHECK_STABILIZATION){
+for(const k of ['linux','hourly','daily','storage','managed','custom','multilocation','windows','mikrotik']){
+const p=await open('en',1440,false);p.setDefaultTimeout(55000);
+try{await p.goto(origin+'/__review/index.html?mode=panel&lang=en&tab=order-vps-'+k);
+const choose=()=>p.locator("main [role=button][aria-pressed]").first().click();
+const next=p.getByRole('button',{name:'Next step'});
+await choose();await next.click();await choose();await next.click();
+const sel=p.locator('select:has(option[value="ubuntu"])');
+if(await sel.count()){await sel.first().selectOption('ubuntu');await p.locator('select:has(option[value="24.04 LTS"])').first().selectOption('24.04 LTS')}
+if(k==='windows'||k==='mikrotik'){
+const choices=p.locator('main select');
+for(let i=0;i<await choices.count();i++){
+ const f=choices.nth(i);
+ if(await f.isEnabled()&&!await f.inputValue()&&await f.locator('option').count()>1)await f.selectOption({index:1});
+}}
+await next.click();await p.getByRole('button',{name:'Add to cart'}).click();await p.getByRole("dialog").waitFor();
+await p.locator(".nv-notice").first().waitFor();await p.screenshot({path:out+k+'.png'});
+await p.getByRole("link",{name:"View cart"}).click();await p.waitForURL(/tab=cart/);await p.reload();await p.getByRole('button',{name:/Increase quantity/}).first().waitFor();console.log(k,"PASS")
+}catch(e){process.exitCode=1;console.log(k,e.message.slice(0,170),(await p.locator('body').innerText()).slice(-180))}
+await p.close()}
+}
 } finally { await browser.close(); }

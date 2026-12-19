@@ -540,3 +540,7 @@ M26 | PARTIAL | حالت اشتراک صفحه با آیکون و Alt+Shift+P، 
 M7، M8 | MOCK_VERIFIED | آزمایش ۶ IP و ۵ کشور، ۳ پرچم در نشان و ۶ پرچم در جزئیات. Edge فارسی ۳۶۰ و انگلیسی ۱۴۴۰ در داشبورد و خدمات، اختلاف صفر پیکسل در هر چهار مورد. scripts/owner-acceptance.mjs با OWNER_CHECK_FLAGS. نگاشت ipCountries تنها با دریافت داده از سرور قابل استفاده است.
 
 M30–M33 | PENDING_OWNER_REVIEW | آزمون پایه Edge و پرونده‌های IP، پرداخت، جست‌وجو، فیلترها و عملیات در final-suite.log به پایان رسید. صحت بارگیری ۵۴ تصویر گالری محلی در عرض‌های ۳۶۰ و ۱۴۰۰ بررسی شد. آخرین کد 2a716da است. تحویل زنده انجام نشد.
+
+## S24 · PARTIAL
+
+Baseline 2460937 on codex/catalog-billing-review-20261207. Stabilization takes priority over new features. See GIT_REPOSITORY_AUDIT, ENVIRONMENT_SETUP, CART_PRODUCT_TEST_MATRIX, REGRESSION_TEST_MATRIX, KNOWN_ISSUES and CODEBASE_CLEANUP_REPORT. Evidence in output/stabilize-1219. Resume with remaining product paths and identity isolation. All prior unverified provider, finance, monitoring, marketplace and infrastructure work remains open.
