@@ -162,10 +162,13 @@ export default function WalletPage({
         {forecast ? <>
           <dl className="grid sm:grid-cols-2 gap-3 py-3">
             {[[s("امروز","Today"),money(forecast.today)],[s("ماه جاری","This month"),money(forecast.total)],
+              [s("هفت روز اخیر","Last seven days"),data.creditLedgerComplete===true?money(forecast.week):"—"],
+              [s("ماه گذشته","Previous month"),data.creditLedgerComplete===true?money(forecast.previous):"—"],
               [s("هزینه تخمینی پایان ماه","Estimated month-end spend"),forecast.projected===null?"—":money(forecast.projected)],
               [s("مانده تخمینی اعتبار (روز)","Estimated credit remaining (days)"),forecast.remaining===null?"—":n(forecast.remaining)]].map(([label,value])=>
               <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
           </dl>
+          {!data.creditLedgerComplete&&<p className="text-muted-foreground">{s("جمع دوره‌های قبل به سابقه کامل کیف پول نیاز دارد.","Historical totals require the full credit ledger.")}</p>}
           <small>{s("مبنای تخمین، میانگین مصرف تأییدشده در روزهای کامل ماه میلادی به وقت تهران است. تا ثبت مصرف در یک روز کامل، تخمین نمایش داده نمی‌شود.","Estimates use average confirmed spending over completed days this calendar month (Tehran time). A completed day with spending is required.")}</small>
         </> : <p className="pt-2">{s("اطلاعات تأییدشده برای محاسبه کافی نیست.","Insufficient confirmed data for a forecast.")}</p>}
       </details>

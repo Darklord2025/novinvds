@@ -16,6 +16,13 @@ import { previewSnapshot } from "/src/lib/panel-demo.ts";
 const session={user:{id:"local-fixture",email:"sample@example.invalid"}};
 const snapshot=previewSnapshot();
 snapshot.testFixture=true;
+if(location.search.includes("fixture=periods")){
+  const date=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tehran"}).format(Date.now());
+  const [year,month]=date.split("-").map(Number);
+  snapshot.creditLedgerComplete=new URLSearchParams(location.search).get("full")==="yes";
+  snapshot.ledger=[{at:new Date().toISOString(),amountToman:-123456},{at:new Date(Date.UTC(year,month-2,10)).toISOString(),amountToman:-765432}].map((r,i)=>({...snapshot.ledger[0],...r,id:"usage-"+i,status:"confirmed",category:"vps"}));
+  snapshot.walletAlerts={monthlySpendingToman:123456,belowThreshold:false,monthlyBudgetReached:false};
+}
 if(location.search.includes('fixture=labels'))snapshot.settingsScope='user-a';
 if(location.search.includes("fixture=labels"))Object.assign(snapshot.services[0],{datacenterId:"IR-1",panelLabel:{alias:"Tehran",color:"green",favorite:true}});
 if(location.search.includes("fixture=ops")||location.search.includes("operationId=")){
@@ -764,5 +771,19 @@ await m.scrollIntoViewIfNeeded();await p.screenshot({path:out+"monitor.png"});
 await p.getByRole("button",{name:"Check backup"}).click();
 await p.getByText("Unverified",{exact:false}).first().waitFor();
 await p.close();console.log("MOCK telemetry and offline backup passed");
+}
+if(process.env.OWNER_CHECK_PERIODS){
+for(const [lang,w,full] of [["en",1440,true],["fa",390,true],["en",390,false]]){
+const p=await open(lang,w,true);
+await p.goto(origin+"/user-panel?tab=wallet&fixture=periods&full="+(full?"yes":"no"));
+await p.getByText(/Spending and credit forecast|مصرف و پیش‌بینی اعتبار/).first().click();
+const totals=p.locator("details").filter({hasText:/Spending and credit forecast|مصرف و پیش‌بینی اعتبار/}).first();
+const text=await totals.innerText();
+assert.match(text,/123,456|۱۲۳[٬,]۴۵۶/);
+if(full)assert.match(text,/765,432|۷۶۵[٬,]۴۳۲/);
+else {assert.doesNotMatch(text,/765,432/);assert.match(text,/full credit ledger/)}
+await totals.evaluate(e=>e.scrollIntoView({block:"center"}));await p.screenshot({path:out+"periods"+lang+w+".png"});
+await p.close();console.log(lang,w,"complete",full,"passed");
+}
 }
 } finally { await browser.close(); }

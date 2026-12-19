@@ -563,8 +563,8 @@ Deno.serve(async (req: Request) => {
       ];
       const results = await Promise.all(
         tables.map((t) => {
+          if (t === "panel_ledger") return db.from(t).select("*",{count:"exact"}).eq("user_id",uid).eq("wallet_kind","credit");
           const query = db.from(t).select("*").eq("user_id", uid);
-          if (t === "panel_ledger") return query.eq("wallet_kind","credit");
           if (t === "panel_invoices") return query.order("created_at", { ascending: false }).order("id", { ascending: false });
           return query;
         }),
@@ -625,6 +625,7 @@ Deno.serve(async (req: Request) => {
         loyalty:loyalty.error ? undefined : loyalty.data ?? undefined,
         credit:financialPolicy?await debtRecords(uid):undefined,
         settingsScope:uid,
+        creditLedgerComplete:results[tables.indexOf("panel_ledger")].count===ledger.length,
         walletAlerts:walletAlerts.error ? undefined : walletAlerts.data,
         updates:(updates||[]).map((v:any)=>({id:v.id,kind:v.kind,important:v.important,publishedAt:v.publish_at,
           title:{fa:text(v.title?.fa,200),en:text(v.title?.en,200)},body:{fa:text(v.body?.fa,1200),en:text(v.body?.en,1200)},
