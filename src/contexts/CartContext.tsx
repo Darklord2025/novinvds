@@ -1,4 +1,6 @@
 import {validCartLines} from "../../supabase/functions/_shared/cart-lines";
+import {Toaster as Sonner} from "@/components/ui/sonner";
+import {usePanelCopy} from "@/components/user-panel/PanelPrimitives";
 import {notice} from "@/components/ui/panel-notice";
 import { useLanguage } from "./LanguageContext";
 import React, {
@@ -53,6 +55,8 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
   const { language } = useLanguage();
+  const {money,n}=usePanelCopy();
+  const [added,setAdded]=useState<CartInput[]>([]);
   const [addedName, setAddedName] = useState("");
   const pending = React.useRef(false);
   function dismiss() {
@@ -101,6 +105,7 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
       if (!validCartLines(next,true)) return invalid();
       pending.current = true;
       setItems(next);
+      setAdded(entries);
       setAddedName(entries.map(item=>item.name).join(" · "));
     },[language,items]);
   React.useEffect(() => {
@@ -172,12 +177,17 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
         count,
       }}
     >
+      <Sonner/>
       {children}
       {addedName && <Dialog open onOpenChange={open => { if (!open) dismiss(); }}>
         <DialogContent className="w-[calc(100%-2rem)] max-h-[85dvh] overflow-y-auto rounded-2xl [&>button]:right-auto [&>button]:end-4" dir={language === "fa" ? "rtl" : "ltr"}>
           <DialogTitle className="pe-8 leading-7">{language === "fa" ? "سرویس به سبد خرید اضافه شد." : "Service added to your cart."}</DialogTitle>
           <DialogDescription>{language==="fa"?"سرویس انتخابی شما با موفقیت به سبد خرید اضافه شد.":"Your selection was added to the cart."}</DialogDescription>
           <p className="break-words text-sm" dir="auto">{language==="fa"?addedName.replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[Number(d)]):addedName}</p>
+          {added.map((line,i)=><div key={i} className="text-sm break-words">
+            <bdi>{line.specs?.join(" · ")}</bdi>
+            <p>{line.period} · {n(line.quantity??1)} × {money(line.price)}</p>
+          </div>)}
           <div className="flex flex-wrap gap-2">
             <Button asChild>
               <Link to={window.location.pathname.startsWith("/__review/") ? window.location.pathname + "?mode=panel&tab=cart&lang=" + language : "/user-panel?tab=cart"} onClick={dismiss}>

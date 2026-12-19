@@ -195,12 +195,12 @@ const CartPage: React.FC<CartPageProps> = ({
                 {items.map(row=>draftLabels(row,fa)).map((item) => (
                   <Card
                     key={item.id}
-                    className="overflow-hidden hover:shadow-md transition-shadow"
+                    className="min-w-0 max-w-full [overflow-wrap:anywhere] hover:shadow-md transition-shadow"
                   >
                     <CardContent className="p-0">
                       <div className="flex flex-col md:flex-row">
                         {/* Item Info */}
-                        <div className="flex-1 p-4 flex items-start gap-4">
+                        <div className="min-w-0 flex-1 p-4 flex items-start gap-4">
                           <div
                             className={`w-14 h-14 rounded-xl flex items-center justify-center shrink-0 ${getTypeIcon(item.type)}`}
                           >
@@ -208,7 +208,7 @@ const CartPage: React.FC<CartPageProps> = ({
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
-                              <h3 className="font-bold truncate">
+                              <h3 className="font-bold min-w-0 whitespace-normal">
                                 {lineCountry(item)&&<CountryFlag code={lineCountry(item)} size={16}/>} <bdi>{item.name}</bdi>
                               </h3>
                               <Badge
@@ -221,12 +221,27 @@ const CartPage: React.FC<CartPageProps> = ({
                             <p className="text-sm text-muted-foreground mb-2">
                               {s("دوره پرداخت","Billing period")} · {item.period}
                             </p>
+                            {item.type==="dedicated"&&item.meta&&<details className="my-2 text-sm min-w-0">
+                              <summary className="cursor-pointer text-primary">{s("مشاهده جزئیات","View details")}</summary>
+                              <dl className="space-y-1">
+                                {Object.entries({
+                                  [s("کشور","Country")]:item.meta.country,
+                                  [s("دیتاسنتر","Datacenter")]:item.meta.datacenterId,
+                                  [s("سیستم‌عامل","Operating system")]:item.meta.os,
+                                  [s("کنترل پنل","Control panel")]:item.meta.controlPanel,
+                                  RAID:item.meta.hardware?.raid,
+                                  [s("شبکه","Network")]:item.meta.hardware?.port,
+                                  [s("ترافیک","Traffic")]:item.meta.hardware?.traffic,
+                                  Hypervisor:item.meta.hardware?.hypervisor,
+                                }).map(([key,v])=>typeof v==="string"||typeof v==="number"?<div key={key} className="flex flex-wrap gap-2"><dt>{key}</dt><dd className="min-w-0"><bdi>{v}</bdi></dd></div>:null)}
+                              </dl>
+                            </details>}
                             {item.specs && (
                               <div className="flex flex-wrap gap-2">
                                 {item.specs.map((spec, idx) => (
                                   <span
                                     key={idx}
-                                    className="text-xs bg-muted px-2 py-1 rounded-full"
+                                    className="text-xs max-w-full whitespace-normal bg-muted px-2 py-1 rounded-lg"
                                   >
                                     {spec}
                                   </span>
@@ -237,7 +252,7 @@ const CartPage: React.FC<CartPageProps> = ({
                         </div>
 
                         {/* Controls */}
-                        <div className="p-4 bg-muted/30 flex flex-row md:flex-col items-center justify-between md:justify-center gap-4 md:w-48">
+                        <div className="min-w-0 max-w-full p-4 bg-muted/30 flex flex-wrap flex-row md:flex-col items-center justify-between md:justify-center gap-4 md:w-48">
                           {/* Quantity */}
                           <div className="flex items-center gap-2">
                             <button
@@ -385,7 +400,7 @@ const CartPage: React.FC<CartPageProps> = ({
                     </div>
 
                     <SettlementSummary order={total}/>
-                      <Button disabled={data.credit?.restricted} onClick={onCheckout}
+                      <Button disabled={data.credit?.restricted || items.some(row=>row.meta?.demo===true)} onClick={onCheckout}
                       className="w-full py-6 bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/90 hover:to-indigo-700"
                     >
                       <CreditCard className="w-5 h-5 me-2" />

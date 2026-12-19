@@ -1,6 +1,6 @@
 import React from "react";
 import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
+
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
@@ -8,7 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { LanguageProvider } from "./contexts/LanguageContext";
 import { CartProvider } from "./contexts/CartContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
-import Index from "./pages/Index";
+const Index = React.lazy(() => import("./pages/Index"));
 const Chatbot = React.lazy(() => import("./components/Chatbot"));
 const Vps = React.lazy(() => import("./pages/Vps"));
 const Dedicated = React.lazy(() => import("./pages/Dedicated"));
@@ -32,8 +32,6 @@ const VpsCustomOrder = React.lazy(() => import("./pages/VpsCustomOrder"));
 const DedicatedServices = React.lazy(() => import("./pages/DedicatedServices"));
 const DomainServices = React.lazy(() => import("./pages/DomainServices"));
 const NetworkServices = React.lazy(() => import("./pages/NetworkServices"));
-const ShopAccount = React.lazy(() => import("./pages/ShopAccount"));
-const NetworkStore = React.lazy(() => import("./pages/NetworkStore"));
 const OAuthConsent = React.lazy(() => import("./pages/OAuthConsent"));
 
 const Recover = React.lazy(() => import("./pages/Recover"));
@@ -45,7 +43,7 @@ const FAQ = React.lazy(() => import("./pages/FAQ"));
 const Downloads = React.lazy(() => import("./pages/Downloads"));
 const Affiliate = React.lazy(() => import("./pages/Affiliate"));
 const Calculator = React.lazy(() => import("./pages/Calculator"));
-const routes = import.meta.glob(["./pages/*.tsx", "!./pages/Index.tsx"]);
+const routes = import.meta.glob(["./pages/*.tsx", "!./pages/Index.tsx", "!./pages/ShopAccount.tsx", "!./pages/NetworkStore.tsx"]);
 function RoutePreload() {
   React.useEffect(() => {
     const ref = new URLSearchParams(location.search).get("ref");
@@ -67,8 +65,6 @@ function RoutePreload() {
           "/hosting": "Hosting",
           "/domain": "Domain",
           "/services": "Services",
-          "/network-store": "NetworkStore",
-          "/shop/account": "ShopAccount",
           "/addons": "Addons",
           "/support": "Support",
           "/knowledge": "Knowledge",
@@ -105,7 +101,7 @@ const App = () => (
           <BrowserRouter>
             <TooltipProvider>
               <Toaster />
-              <Sonner />
+
               <CartProvider>
                 <RoutePreload />
                 <React.Suspense
@@ -131,8 +127,6 @@ const App = () => (
                     <Route path="/hosting" element={<Hosting />} />
                     <Route path="/domain" element={<Domain />} />
                     <Route path="/network" element={<Network />} />
-                    <Route path="/shop/account" element={<ShopAccount />} />
-                    <Route path="/network-store" element={<NetworkStore />} />
                     <Route path="/license" element={<License />} />
                     <Route path="/datacenter" element={<Datacenter />} />
                     <Route path="/blog" element={<Blog />} />

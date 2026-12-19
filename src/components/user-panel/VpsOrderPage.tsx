@@ -84,6 +84,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
         ? "hourly"
         : "virtual",
   );
+  const demoMulti=import.meta.env.DEV && window.location.pathname.startsWith("/__review/") && mode==="multilocation";
   const [step, setStep] = useState(1);
   const [selectedPlan, setSelectedPlan] = useState<VpsPlan | null>(null);
   const [selectedLocation, setSelectedLocation] = useState<string>("");
@@ -188,7 +189,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
   const selectedOsObj = osCatalog.find((o) => o.id === selectedOs);
   const availableLocations = locations.filter(location => {
     const country = vpsLocationCountry(location.id);
-    if (mode === "multilocation" && !isApprovedLocation(location.id)) return false;
+    if (mode === "multilocation" && (country==="ir" || location.id.startsWith("iran-") || (!demoMulti && !isApprovedLocation(location.id)))) return false;
     return (!countryFilter || countryFilter === country) && (!initialProfile.endsWith("-ir") || country === "ir");
   });
   const selectedLocationObj = availableLocations.find((l) => l.id === selectedLocation);
@@ -209,6 +210,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
     if (!selectedPlan || !selectedLocationObj || !validOs(osSelection) || identityInvalid) return;
     onAddToCart?.({
       plan: selectedPlan,
+      ...(demoMulti?{demo:true,inventoryVerified:false}:{}),
       mode,
       location: selectedLocation,
       os: selectedOs,
@@ -426,7 +428,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                     <Globe className="w-5 h-5 text-blue-600 mt-0.5 shrink-0" />
                     <div className="text-sm">
                       <p className="font-medium text-blue-800 dark:text-blue-200">
-                        سرور مولتی لوکیشن - یک سرور با چند IP
+                        {demoMulti?s("طرح آزمایشی، بدون امکان پرداخت","DEMO plans · payment disabled"):!availableLocations.length?s("عرضه متوقف است. موقعیت تأییدشده نداریم.","Ordering unavailable. No verified locations."):s("سرور چندمکانی","Multi-location server")}
                       </p>
                       <p className="text-blue-700 dark:text-blue-200">
                         سرور شما با چندین IP از لوکیشن‌های مختلف تنظیم می‌شود.
@@ -437,7 +439,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                 </Card>
               )}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {plans.map((plan) => (
+                {(mode==="multilocation"&&!availableLocations.length?[]:plans).map((plan) => (
                   <Card
                     key={plan.id}
                     role="button"
