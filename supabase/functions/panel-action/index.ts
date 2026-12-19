@@ -624,6 +624,7 @@ Deno.serve(async (req: Request) => {
       return json({
         loyalty:loyalty.error ? undefined : loyalty.data ?? undefined,
         credit:financialPolicy?await debtRecords(uid):undefined,
+        settingsScope:uid,
         walletAlerts:walletAlerts.error ? undefined : walletAlerts.data,
         updates:(updates||[]).map((v:any)=>({id:v.id,kind:v.kind,important:v.important,publishedAt:v.publish_at,
           title:{fa:text(v.title?.fa,200),en:text(v.title?.en,200)},body:{fa:text(v.body?.fa,1200),en:text(v.body?.en,1200)},

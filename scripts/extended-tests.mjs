@@ -1144,7 +1144,8 @@ import {serverProperties} from "../supabase/functions/_shared/server-properties.
 test("Optional personal service labels preserve existing properties and reject invalid controls",()=>{
  const value={tags:["A"],description:"Host",alias:"Web",color:"violet",favorite:true};
  assert.deepEqual(serverProperties(value),value);
- for(const fields of [{alias:"\nadmin"},{color:"red-500"},{favorite:1}])assert.throws(()=>serverProperties({...value,...fields}));
+ assert.deepEqual(serverProperties({...value,project:" درگاه ",pinned:true}),{...value,project:"درگاه",pinned:true});
+ for(const fields of [{pinned:1},{project:"project\nname"},{project:"a".repeat(33)},{alias:"\nadmin"},{color:"red-500"},{favorite:1}])assert.throws(()=>serverProperties({...value,...fields}));
 });
 
 import {fundingDigits,fundingWords} from "../src/lib/funding-input.ts";

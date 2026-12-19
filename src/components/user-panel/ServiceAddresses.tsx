@@ -42,15 +42,16 @@ export default function ServiceAddresses({ service }: {service: UnifiedService})
     <div className="min-h-0 overflow-y-auto overscroll-contain divide-y text-sm" data-ip-list>
       {ips.map(({address,family,location},i)=>{
         // A service spanning locations must never lend its primary site to an unrelated IP.
-        const country=i===0 && service.kind!=="multilocation" && /^[a-z]{2}$/i.test(service.country||"")
-          ? new Intl.DisplayNames(fa?"fa":"en",{type:"region",fallback:"none"}).of(service.country!.toUpperCase()):undefined;
+        const code=service.ipCountries?.[address];
+        const country=code && /^[a-z]{2}$/i.test(code)
+          ? new Intl.DisplayNames(fa?"fa":"en",{type:"region",fallback:"none"}).of(code.toUpperCase()):undefined;
         const site=location || (i===0 && service.kind!=="multilocation" ? service.datacenterId : undefined);
         return <div key={address} className="flex items-center gap-2 py-2">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap gap-2 items-center text-xs text-muted-foreground">
               <bdi dir="ltr">{family}</bdi>
               {!i && <span className="text-blue-700 dark:text-blue-300">{s("اصلی","Primary")}</span>}
-              {country&&<CountryFlag code={service.country} size={16}/>}
+              {country&&code&&<CountryFlag code={code} size={16}/>}
               {(country||site) && <bdi className="break-words">{[country,site].filter(Boolean).join(" · ")}</bdi>}
             </div>
             <bdi dir="ltr" className="block font-mono break-all select-all text-start">{address}</bdi>
@@ -67,6 +68,7 @@ export default function ServiceAddresses({ service }: {service: UnifiedService})
   </>;
   return <div className="text-xs flex items-center gap-2 min-w-0" data-service-ips={service.id}>
     <bdi dir="ltr" className="min-w-0 break-all font-mono">{primary.address}</bdi>
+    {ips.length===1 && <button type="button" className="p-1" aria-label={s("کپی ","Copy ")+primary.address} onClick={()=>void copy(primary.address)}>{copied?<CopyCheck size={14}/>:<Copy size={14}/>}</button>}
     {ips.length>1 && (mobile?
       <Sheet open={open} onOpenChange={toggle}>
         <SheetTrigger asChild>{badge}</SheetTrigger>

@@ -4,7 +4,7 @@ import { accountWallet, type PanelSnapshot } from "./panel-model";
 import { parsePanelPublicKey } from "../../supabase/functions/_shared/ssh-public-key";
 import { ipReviewRequest, readIpReview, readRecoveryReview } from "../../supabase/functions/_shared/infrastructure-review";
 import { deterministicFinanceAdvisor } from "../../supabase/functions/_shared/finance-advice";
-import { blankServerProperties, serverProperties } from "../../supabase/functions/_shared/server-properties";
+import { serviceLabel, blankServerProperties, serverProperties } from "../../supabase/functions/_shared/server-properties";
 
 type Recovery = ReturnType<typeof readRecoveryReview>;
 type RecoveryKind = keyof Recovery;
@@ -57,7 +57,7 @@ export function createPreviewOperations() {
 
   function snapshot(data: PanelSnapshot): PanelSnapshot {
     const ids = new Set(stored.requests.map((row) => row.id));
-    return {...data,requests:[...stored.requests,...data.requests.filter((row) => !ids.has(row.id))],
+    return {...data,services:data.services.map(v=>stored.properties[v.id]?{...v,panelLabel:serviceLabel(stored.properties[v.id])}:v),requests:[...stored.requests,...data.requests.filter((row) => !ids.has(row.id))],
       ledger:[...stored.balances,...data.ledger.filter((row) => !row.id.startsWith("demo-operation:"))]};
   }
   function owner(serviceId: unknown, data: PanelSnapshot) {

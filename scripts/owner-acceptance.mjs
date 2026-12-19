@@ -16,6 +16,7 @@ import { previewSnapshot } from "/src/lib/panel-demo.ts";
 const session={user:{id:"local-fixture",email:"sample@example.invalid"}};
 const snapshot=previewSnapshot();
 snapshot.testFixture=true;
+if(location.search.includes('fixture=labels'))snapshot.settingsScope='user-a';
 if(location.search.includes("fixture=labels"))Object.assign(snapshot.services[0],{datacenterId:"IR-1",panelLabel:{alias:"Tehran",color:"green",favorite:true}});
 if(location.search.includes("fixture=ops")||location.search.includes("operationId=")){
  snapshot.requests.push({id:"op-test-123",kind:"device-operation",serviceId:"VPS-1234",operation:"restart",createdAt:"2026-10-11T05:00:00Z",status:"completed",deviceHistory:[{status:"completed",at:"2026-10-11T05:03:00Z"}]});
@@ -47,7 +48,7 @@ if(location.search.includes('fixture=actions')){
   if(body.action==='hosting-access-v1')return {data:{enabled:['login','ftp']}};
   if(body.action==='device-details-v1'){
     const dedicated=body.serviceId==='DED-9012', windows=body.serviceId==='VPS-5678';
-    return {data:{operationsEnabled:true,device:{state:windows?'stopped':'running',operations:windows?['start']:dedicated?['shutdown']:['restart','stop','shutdown'],consoleModes:[],consoleAvailable:false,changes:[],drives:[],observedAt:new Date().toISOString(),uptimeSeconds:null,datacenterId:'test-dc'}}};
+    return {data:{operationsEnabled:true,device:{telemetry:[{at:new Date(Date.now()-7200000).toISOString(),cpuPercent:36,memoryPercent:44},{at:new Date(Date.now()-120000).toISOString(),cpuPercent:96,memoryPercent:78}],state:windows?'stopped':'running',operations:windows?['start']:dedicated?['shutdown']:['restart','stop','shutdown'],consoleModes:[],consoleAvailable:false,changes:[],drives:[],observedAt:new Date().toISOString(),uptimeSeconds:null,datacenterId:'test-dc'}}};
   }
   if(body.action==='device-quote-v1'){
     window.actionTest={id:body.serviceId,operation:body.request.operation};
@@ -171,7 +172,7 @@ await p.close();
   await go("servers");
   const card=id=>p.locator("article").filter({hasText:id});
   await card("HOST-1122").getByText(/\$2\.54/).waitFor();
-  assert.match(await card("HOST-7890").innerText(),/\$0\.94/);
+  assert.match(await card("HOST-7890").innerText(),/\$0\.99/);
   assert.match(await card("VPS-1234").innerText(),/\$2\.78/);
   await card("HOST-1122").scrollIntoViewIfNeeded();
   await p.screenshot({path:out+"services-usd.png"});
@@ -602,7 +603,7 @@ for(const [width,lang,dark] of [[1440,"fa",false],[390,"en",true],[1440,"en",tru
   const primary=p.locator('[data-service-ips="VPS-1234"]');
   await primary.waitFor();await p.evaluate(()=>document.fonts.ready);
   await primary.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));await p.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));await p.waitForTimeout(300);
-  const badge=primary.locator("button");
+  const badge=primary.locator("[data-ip-badge]");
   const rects=()=>p.locator('[data-service-footer]').evaluateAll(footers=>footers.map(el=>{
     const rect=node=>{const {x,y,width,height}=node.getBoundingClientRect();return [x,y,width,height]};
     return [rect(el.closest("article")),...[...el.querySelectorAll("button")].map(rect)];
@@ -694,4 +695,74 @@ if(process.env.OWNER_CHECK_FUNDING){for(const lang of ['fa','en']){
  await currency.selectOption('TOMAN');assert.doesNotMatch(await ir.innerText(),/\$/);
  console.log(lang,'IRR, input, seven widths, FX and Iran OK');await p.close();
 }}
+if(process.env.OWNER_CHECK_SERVICES){
+for(const [lang,w] of [["en",1440],["fa",360],["en",768],["fa",1024],["en",390],["fa",1366],["fa",1920]]){
+const p=await open(lang,w,true),fa=lang==="fa";
+p.setDefaultTimeout(16000);
+const b=(name)=>p.getByRole("button",{name,exact:true});
+await p.goto(origin+"/user-panel?tab=servers&fixture=labels");
+await p.locator("article:has([data-service-footer])").first().waitFor();
+const shot=async label=>{await p.waitForTimeout(380);await p.screenshot({path:out+label+w+".png"});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.getElementById("panel-main").scrollWidth<=document.getElementById("panel-main").clientWidth+1),label+w)};
+await shot("cards");
+await b(fa?"تنظیم کارت":"Customize cards").click();
+const id=p.getByRole("checkbox",{name:fa?"شناسه":"ID",exact:true});
+await id.uncheck();await b(fa?"ذخیره نمایش":"Save view").click();
+await p.reload();await p.locator("article:has([data-service-footer])").first().waitFor();
+assert.doesNotMatch(await p.locator("article:has([data-service-footer])").first().innerText(),/VPS-1234/);
+await b(fa?"جدول":"Table").click();
+const table=p.locator("[data-service-table]");
+await table.waitFor();
+await p.getByLabel(fa?"تعداد نتایج":"Page size",{exact:true}).selectOption("5");
+await p.reload();await table.waitFor();
+assert.equal(await table.locator("tbody tr").count(),5);
+await b(fa?"بعدی":"Next").click();assert.ok(await table.locator("tbody tr").count()<5);
+await b(fa?"قبلی":"Previous").click();
+await shot("table");
+await table.locator("tbody tr button").first().click();const modal=p.getByRole("dialog");await modal.waitFor();await shot("quick");
+await p.keyboard.press("Escape");await modal.waitFor({state:"detached"});
+await b(fa?"مقایسه":"Compare").click();
+const check=table.locator('input[type=checkbox]');
+for(let i=0;i<4;i++)await check.nth(i).check();assert.ok(await check.nth(4).isDisabled());
+await p.getByRole("button",{name:/^(Compare|مقایسه) \(/}).click();await modal.waitFor();
+assert.equal(await modal.locator("dl").count(),4);await shot("compare");
+await p.keyboard.press("Escape");await modal.waitFor({state:"detached"});
+await b(fa?"لغو":"Cancel").click();
+await p.getByPlaceholder(fa?"جستجوی سرویس…":"Search services…").fill("Tehran");
+assert.equal(await table.locator("tbody tr").count(),1);
+await p.reload();await table.waitFor();assert.equal(await table.locator("tbody tr").count(),1);
+await b(fa?"پاک‌کردن فیلترها":"Clear filters").click();assert.equal(await table.locator("tbody tr").count(),5);
+console.log("passed",lang,w);await p.close();
+}
+{
+const p=await open('en',1440,false);
+await p.goto(origin+'/__review/index.html?mode=panel&lang=en&tab=servers');
+const quick=p.getByRole('button',{name:'Quick view VPS-5678',exact:true});await quick.click();
+const modal=p.getByRole("dialog");
+await modal.getByLabel("Pin in list").check();
+await modal.getByLabel("Personal project").fill("Project QA");
+await modal.getByRole("button",{name:"Save panel properties"}).click();
+await modal.getByText("Panel properties saved.").waitFor();
+await p.reload();await quick.waitFor();await p.getByLabel("Project",{exact:true}).waitFor({state:"attached"});
+assert.match(await p.locator("article:has([data-service-footer])").first().innerText(),/VPS-5678/);
+await p.getByText(/More filters/).click();
+await p.getByLabel("Project",{exact:true}).selectOption("Project QA");
+assert.equal(await p.locator("article:has([data-service-footer])").count(),1);
+await p.screenshot({path:out+"project.png"});
+await p.close();console.log('DEMO project and pin reload passed');
+}
+}
+if(process.env.OWNER_CHECK_SERVICES){
+const p=await open('en',1440,true);
+await p.goto(origin+'/user-panel?tab=servers&fixture=actions');
+await p.getByRole('button',{name:'Quick view VPS-1234',exact:true}).click();
+const m=p.locator("[data-telemetry]");await m.waitFor();
+assert.match(await m.innerText(),/Sample average 66%/);
+assert.match(await m.innerText(),/Critical/);
+await m.getByLabel("Monitoring window").selectOption("1");
+assert.match(await m.innerText(),/Sample average 96%/);
+await m.scrollIntoViewIfNeeded();await p.screenshot({path:out+"monitor.png"});
+await p.getByRole("button",{name:"Check backup"}).click();
+await p.getByText("Unverified",{exact:false}).first().waitFor();
+await p.close();console.log("MOCK telemetry and offline backup passed");
+}
 } finally { await browser.close(); }

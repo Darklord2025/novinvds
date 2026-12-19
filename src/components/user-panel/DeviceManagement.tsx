@@ -151,11 +151,69 @@ export function DeviceNetworks({device}:{device?:DeviceDetails}) {
 
 export function DeviceMonitoring({device}:{device?:DeviceDetails}) {
   const {s,n,fa}=usePanelCopy();
-  const samples=device?.telemetry?.slice(-10).reverse();
-  if (!samples?.length) return <p className="text-sm text-muted-foreground">
+  const [hours,setHours]=useState(24);
+  const [thresholds,setThresholds]=useState(()=>{
+    try{
+      const [warn,critical]=JSON.parse(localStorage.getItem("nv.metrics.thresholds")||"[]");
+      if(Number.isInteger(warn)&&Number.isInteger(critical)&&warn>0&&warn<critical&&critical<=100)return [warn,critical];
+    }catch{ /* use defaults */ }
+    return [75,90];
+  });
+  const [warning,critical]=thresholds;
+  const [now,setNow]=useState(Date.now);
+  useEffect(()=>{
+    const timer=setInterval(()=>setNow(Date.now()),60000);
+    return ()=>clearInterval(timer);
+  },[]);
+  const all=(device?.telemetry??[]).filter(row=>Date.parse(row.at)<=now+60000)
+    .sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
+  const samples=all.filter(row=>Date.parse(row.at)>=now-hours*3600000);
+  const latest=all[0];
+  const format=(at:string)=>new Date(at).toLocaleString(fa?"fa-IR":"en-US");
+  const percentage=(v:number)=>n(Math.round(v*10)/10)+(fa?"٪":"%");
+  const update=(values:number[])=>{
+    setThresholds(values);
+    try{localStorage.setItem("nv.metrics.thresholds",JSON.stringify(values))}catch{/* session only */}
+  };
+  if(!latest)return <p className="text-sm text-muted-foreground">
     {s("اندازه‌گیری تأییدشده برای این دستگاه در دسترس نیست.","Verified measurements are unavailable for this device.")}
   </p>;
-  return <div className="overflow-x-auto">
+  return <section className="space-y-3 text-sm" data-telemetry>
+    <div className="flex items-center flex-wrap gap-2">
+      <select value={hours} onChange={e=>setHours(Number(e.target.value))} aria-label={s("بازه پایش","Monitoring window")} className="rounded-lg border p-2 bg-card">
+        <option value="1">{s("یک ساعت","1 hour")}</option>
+        <option value="24">{s("۲۴ ساعت","24 hours")}</option>
+      </select>
+      <span>{s("آخرین نمونه","Last sample")} · {format(latest.at)}</span>
+      <span className="text-muted-foreground">{n(Math.max(0,Math.floor((now-Date.parse(latest.at))/60000)))} {s("دقیقه قبل","minutes ago")}</span>
+    </div>
+    <details>
+      <summary className="cursor-pointer">{s("آستانه نمایش مصرف در این مرورگر","Usage thresholds on this browser")}</summary>
+      <label className="flex gap-2 items-center">{s("هشدار","Warning")} {percentage(warning)}
+        <input type="range" min={1} max={critical-1} value={warning} onChange={e=>update([Number(e.target.value),critical])}/></label>
+      <label className="flex gap-2 items-center">{s("بحرانی","Critical")} {percentage(critical)}
+        <input type="range" min={warning+1} max={100} value={critical} onChange={e=>update([warning,Number(e.target.value)])}/></label>
+    </details>
+    {!samples.length?<p className="text-muted-foreground">{s("داده‌ها قدیمی‌تر از بازه انتخابی هستند.","All samples predate this window.")}</p>:<>
+      <div className="grid gap-3 lg:grid-cols-2">{(["cpuPercent","memoryPercent"] as const).map(metric=>{
+        const values=samples.map(row=>row[metric]),last=values[0];
+        const high=last>=critical,mid=last>=warning;
+        const series=samples.slice().reverse().map(row=>[(Date.parse(row.at)-now+hours*3600000)/(hours*36000),100-row[metric]]);
+        return <div key={metric} className="rounded-lg p-3 border space-y-2">
+          <div className="flex flex-wrap gap-2 justify-between">
+            <strong>{metric==="cpuPercent"?"CPU":"RAM"} · {percentage(last)}</strong>
+            <span className={high?"text-red-700 dark:text-red-300":mid?"text-amber-700 dark:text-amber-300":"text-emerald-700 dark:text-emerald-300"}>
+              {high?s("بحرانی","Critical"):mid?s("هشدار","Warning"):s("عادی","Normal")}
+            </span>
+          </div>
+          <div className="rounded-full bg-muted h-1.5"><div className={"rounded-full h-full "+(high?"bg-red-500":mid?"bg-amber-500":"bg-emerald-500")} style={{width:last+"%"}}/></div>
+          {series.length>1&&<svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-14 text-primary" aria-hidden="true">
+            <polyline points={series.map(point=>point.join(",")).join(" ")} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
+          </svg>}
+          <p>{s("میانگین نمونه‌ها","Sample average")} {percentage(values.reduce((a,b)=>a+b,0)/values.length)} · {s("بیشینه","Peak")} {percentage(Math.max(...values))}</p>
+        </div>;
+      })}</div>
+    <div className="overflow-x-auto max-h-80">
     <table className="w-full text-start text-sm">
       <caption className="text-start font-medium">{s("آخرین اندازه‌گیری‌های ارائه‌دهنده","Latest provider measurements")}</caption>
       <thead><tr className="border-b text-muted-foreground">
@@ -173,7 +231,8 @@ export function DeviceMonitoring({device}:{device?:DeviceDetails}) {
         <td className="p-2"><bdi>{sample.sentBytes==null?"—":n(sample.sentBytes)}</bdi></td>
       </tr>)}</tbody>
     </table>
-  </div>;
+  </div></>}
+  </section>;
 }
 
 export function DeviceConsole({serviceId,modes}:{serviceId:string;modes?:DeviceDetails["consoleModes"]}) {

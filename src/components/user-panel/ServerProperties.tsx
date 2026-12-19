@@ -74,6 +74,11 @@ export default function ServerProperties({serviceId}:{serviceId:string}) {
           onChange={e=>{setFields({...fields,favorite:e.target.checked});setMessage("")}}/>{s("علاقه‌مندی","Favorite")}</label>
       </div>
       <div className="grid gap-1 text-sm">
+        <label className="flex items-center gap-2"><input type="checkbox" disabled={busy} checked={fields.pinned??false}
+          onChange={e=>{setFields({...fields,pinned:e.target.checked});setMessage("")}}/>{s("پین در فهرست","Pin in list")}</label>
+        <label>{s("پروژه شخصی","Personal project")}<Input value={fields.project??""} maxLength={32} disabled={busy}
+          onChange={e=>{setFields({...fields,project:e.target.value});setMessage("")}}/></label>
+        <small className="text-muted-foreground">{s("رمز عبور یا کلید خصوصی را در یادداشت ذخیره نکنید.","Do not store passwords or private keys in notes.")}</small>
         <label htmlFor={descriptionId}>{s("توضیحات","Description")}</label>
         <textarea id={descriptionId} rows={3} maxLength={1000} disabled={busy} className="rounded-md border bg-background p-3"
           value={fields.description} onChange={event=>{setFields({...fields,description:event.target.value});setMessage("");}} />

@@ -10,11 +10,13 @@ export function tagSuggestions(tags:string[],selected:string[],query:string) {
 }
 
 export const serviceColors=["blue","green","violet","amber","rose"];
-export function serviceLabel(value:unknown):{alias?:string;color?:string;favorite?:boolean}{
-  const {alias="",color="",favorite=false}=(value??{}) as Record<string,unknown>;
-  if(typeof alias!=="string" || (alias!=="" && !validServerTag(alias)) ||
+export function serviceLabel(value:unknown):{alias?:string;color?:string;favorite?:boolean;pinned?:boolean;project?:string;tags?:string[]}{
+  const {alias="",color="",favorite=false,pinned=false,project='',tags=[]}=(value??{}) as Record<string,unknown>;
+  if(typeof pinned!=="boolean" || (project!=="" && !validServerTag(project)) || typeof alias!=="string" || (alias!=="" && !validServerTag(alias)) ||
       typeof favorite!=="boolean" || typeof color!=="string" || (color && !serviceColors.includes(color)))throw Error("Invalid server properties");
-  return {...(alias?{alias:alias.trim()}:{}),...(color?{color}:{}),...(favorite?{favorite}:{})};
+  return {...(pinned?{pinned}:{}),...(project?{project:project.trim()}:{}),
+    ...(Array.isArray(tags) && tags.length && tags.length<=maxServerTags && tags.every(validServerTag)?{tags:tags.map(t=>t.trim())}:{}),
+    ...(alias?{alias:alias.trim()}:{}),...(color?{color}:{}),...(favorite?{favorite}:{})};
 }
 
 export function serverProperties(value: unknown) {

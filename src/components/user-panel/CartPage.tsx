@@ -209,7 +209,7 @@ const CartPage: React.FC<CartPageProps> = ({
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
                               <h3 className="font-bold truncate">
-                                {lineCountry(item)&&<CountryFlag code={lineCountry(item)} size={16}/>} {item.name}
+                                {lineCountry(item)&&<CountryFlag code={lineCountry(item)} size={16}/>} <bdi>{item.name}</bdi>
                               </h3>
                               <Badge
                                 variant="outline"

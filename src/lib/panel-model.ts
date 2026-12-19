@@ -68,6 +68,7 @@ export interface LoyaltySummary {
 }
 export interface PanelSnapshot {
   financeReview?: boolean;
+  settingsScope?:string;
   walletAlerts?: {belowThreshold:boolean;monthlyBudgetReached:boolean;monthlySpendingToman:number};
   loyalty?: LoyaltySummary;
   updates?: PanelUpdate[];
