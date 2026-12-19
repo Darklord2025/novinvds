@@ -385,3 +385,22 @@
 .nv-notice:hover>i,.nv-notice:focus-within>i{animation-play-state:paused}
 @keyframes nvNotice{to{transform:scaleX(0)}}
 @media(prefers-reduced-motion:reduce){.nv-notice>i{animation:none}}
+
+/* Panel density affects spacing, never clips text or fixes card heights. */
+.panel-shell { --nv-pad: 14px; --nv-gap: 14px; --nv-inner: 8px; --nv-field: 40px; }
+[data-density=compact] .panel-shell { --nv-pad: 12px; --nv-gap: 12px; --nv-inner: 6px; --nv-field: 38px; }
+[data-density=comfortable] .panel-shell { --nv-pad: 16px; --nv-gap: 16px; --nv-inner: 10px; --nv-field: 44px; }
+.panel-shell main :is(.nv-panel-card, .bg-card.rounded-2xl.p-5, .bg-card.rounded-xl.p-4, .bg-card.rounded-2xl.p-6, .bg-card.rounded-2xl.p-4) { padding:var(--nv-pad); }
+.panel-shell main .nv-panel-card.flex { gap:var(--nv-inner); }
+.panel-shell main :is(.grid.gap-4,.grid.gap-5,.grid.gap-6,.nv-filters){gap:var(--nv-gap)}
+.panel-shell main :where(select,input:not([type=radio],[type=checkbox],[type=range],[type=file],[type=color],[type=hidden])) {min-height:var(--nv-field)}
+.panel-shell :is(select,input,textarea,button,summary):focus-visible {outline:2px solid hsl(var(--ring));outline-offset:2px}
+.panel-shell .nv-filters :is(button,input,select) {height:auto;min-height:var(--nv-field);padding-block:6px;max-width:100%}
+.panel-shell .nv-filters select {padding-inline:10px;font-size:.875rem}
+.panel-shell .nv-filters input {flex-basis:15rem}
+.panel-shell main .nv-panel-card [data-service-footer] button {min-height:36px;height:auto;white-space:normal;}
+@media (max-width:767px) {
+  .panel-shell {--nv-field:44px}
+  .panel-shell main .nv-panel-card [data-service-footer] button,.panel-shell [data-ip-badge] {min-height:40px}
+  .panel-shell > div > header {column-gap:4px;padding-inline:6px}
+}

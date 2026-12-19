@@ -534,11 +534,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                 >
                   <CardContent className="p-4 flex items-center gap-3">
                     <span className="text-3xl">
-                      {countryFilter ? (
-                        <CountryFlag code={vpsLocationCountry(loc.id)} />
-                      ) : (
-                        loc.flag
-                      )}
+                      <CountryFlag code={vpsLocationCountry(loc.id)} size={20}/>
                     </span>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium truncate">{loc.name}</p>
@@ -619,7 +615,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                           لوکیشن
                         </p>
                         <p className="font-bold text-lg">
-                          {selectedLocationObj?.flag}{" "}
+                          {selectedLocationObj&&<CountryFlag code={vpsLocationCountry(selectedLocationObj.id)} size={16}/>}{" "}
                           {selectedLocationObj?.name}
                         </p>
                         <p className="text-sm text-muted-foreground">

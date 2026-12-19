@@ -1,3 +1,4 @@
+import CountryFlag from "@/components/public/CountryFlag";
 import {accountApi} from "@/lib/account-api";
 import { useRef } from "react";
 import { Globe } from "lucide-react";
@@ -84,7 +85,7 @@ export default function HeaderMenus({
   const code=connection?.country;
   const country=code && /^[A-Z]{2}$/.test(code)
     ? new Intl.DisplayNames(fa?"fa":"en",{type:"region",fallback:"none"}).of(code):undefined;
-  const flag=country&&code?Array.from(code,c=>String.fromCodePoint(127397+c.charCodeAt(0))).join(""):"";
+  const flag=country && <CountryFlag code={code} size={16}/>;
   const origin=info?.status==="iran"?s("اتصال از ایران","Connected from Iran"):
     info?.status==="international" && country?s("اتصال بین‌المللی","International connection")+" · "+country:
     s("موقعیت اتصال نامشخص","Connection location unknown");
@@ -423,7 +424,7 @@ export default function HeaderMenus({
               [s("آخرین ورود موفق","Last successful login"),lastLogin && date(lastLogin)],
               [s("دستگاه و مرورگر","Device and browser"),device+" · "+(browser||"—")],
               [s("نسخه","Version"),connection && "IPv"+connection.version],
-              [s("کشور","Country"),country && flag+" "+country+" · "+code],
+              [s("کشور","Country"),country && country+" · "+code],
               ...(connection?.isp?[[s("ارائه‌دهنده","ISP"),connection.isp]]:[]),
               ...(connection?.asn?[["ASN","AS"+connection.asn]]:[]),
               [s("آخرین بررسی","Last checked"),info && date(info.checkedAt)]

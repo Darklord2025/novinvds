@@ -332,6 +332,14 @@ export default function ProfileSettingsPage({
         <TabsContent value="theme">
           <div className="mb-5">
             <CurrencyControl detailed />
+            <fieldset className="my-4 flex flex-wrap gap-2 rounded-xl border bg-card p-3">
+              <legend className="px-2 font-semibold">{s("تراکم نمایش","Display density")}</legend>
+              {(["compact","standard","comfortable"] as const).map((density,index)=>
+                <Button key={density} type="button" aria-pressed={theme.settings.density===density}
+                  variant={theme.settings.density===density?"default":"outline"} onClick={()=>theme.setDensity(density)}>
+                  {s(["فشرده","استاندارد","راحت"][index],["Compact","Standard","Comfortable"][index])}
+                </Button>)}
+            </fieldset>
           </div>
           <section className="rounded-2xl border bg-card p-5 space-y-5">
             <h2 className="font-bold">

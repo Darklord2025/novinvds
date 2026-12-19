@@ -1,3 +1,4 @@
+import CountryFlag from "@/components/public/CountryFlag";
 import HourlyUsage from "./HourlyUsage";
 import {useState} from "react";
 import {useSearchParams} from "react-router-dom";
@@ -67,7 +68,7 @@ export default function ServerManagementDetail({serverId,onBack,onRenew}:{
     <header className="flex flex-wrap items-center gap-3">
       {back}
       <div className="min-w-0">
-        <h1 className="break-words text-xl font-bold"><bdi>{service.name}</bdi></h1>
+        <h1 className="break-words text-xl font-bold"><CountryFlag code={service.country} size={20}/> <bdi>{service.name}</bdi></h1>
         <p className="text-sm text-muted-foreground"><bdi>{service.id}</bdi> · <bdi>{service.productName}</bdi></p>
       </div>
       {onRenew && <Button className="ms-auto bg-gradient-to-r from-blue-700 to-indigo-700" onClick={onRenew}>

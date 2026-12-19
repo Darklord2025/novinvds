@@ -487,3 +487,5 @@ S22-6.5 | آزمون با داده آزمایشی. جستجوی سراسری ا�
 | M33 | ۳۳. گزارش نهایی الزامی | گزارش S22 | P0 | PARTIAL | شناسه — درخواست — وضعیت قبل — تغییر انجام‌شده — نتیجه تست — Commit — وابستگی — وضعیت پذیرش، IMPLEMENTED_AND_VERIFIED، IMPLEMENTED_LOCAL_ONLY، MOCK_VERIFIED، PARTIAL، BLOCKED_BACKEND، BLOCKED_PROVIDER، NOT_IMPLEMENTED، PENDING_OWNER_REVIEW، OWNER_ACCEPTED |
 
 M3، M4، M29 | MOCK_VERIFIED | کنترل عددی فرم در Edge با ۷ عرض و هر دو زبان و ارز، معادل ایران فقط در انتخاب دلار، ۲۵۰٬۰۰۰ تومان برابر ۲٬۵۰۰٬۰۰۰ ریال در درگاه نمونه. هیچ درخواست پرداختی ارسال نشد. آزمون گردش واقعی و زیرصفحات دیگر همچنان باز است.
+
+M6–M9 | IMPLEMENTED_LOCAL_ONLY / PARTIAL | سه تراکم بعد از بارگذاری مجدد در Edge محلی، تصاویر density/flags.png، typecheck و ۱۶۵ آزمایش review موفق. پرچم‌های محلی در مسیرهای مشترک اضافه شدند. پوشش تمام صفحات و داده کشور IP هنوز کامل نیست.

@@ -1,3 +1,4 @@
+import CountryFlag from "@/components/public/CountryFlag";
 import { useState } from "react";
 import { Copy, CopyCheck } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -49,6 +50,7 @@ export default function ServiceAddresses({ service }: {service: UnifiedService})
             <div className="flex flex-wrap gap-2 items-center text-xs text-muted-foreground">
               <bdi dir="ltr">{family}</bdi>
               {!i && <span className="text-blue-700 dark:text-blue-300">{s("اصلی","Primary")}</span>}
+              {country&&<CountryFlag code={service.country} size={16}/>}
               {(country||site) && <bdi className="break-words">{[country,site].filter(Boolean).join(" · ")}</bdi>}
             </div>
             <bdi dir="ltr" className="block font-mono break-all select-all text-start">{address}</bdi>

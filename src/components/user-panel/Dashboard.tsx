@@ -1,3 +1,4 @@
+import CountryFlag from "@/components/public/CountryFlag";
 import { useServicePrice } from "@/hooks/useServicePrice";
 import { inToman, invoiceServiceNames, statusLabels } from "@/lib/billing";
 import MarketRates from "./MarketRates";
@@ -206,7 +207,7 @@ export default function Dashboard({
                 }
               />
               <div className="flex justify-between gap-2">
-                <strong className="text-sm">{v.name}</strong>
+                <strong className="text-sm break-words"><CountryFlag code={v.country} size={16}/> {v.name}</strong>
                 <span className="text-xs text-emerald-600 bg-emerald-500/10 px-2 py-1 rounded-full">
                   {preview ? s("نمونه", "Sample") : ({active:s("فعال","Active"),pending:s("در انتظار","Pending"),expired:s("منقضی","Expired"),expiring:s("در حال انقضا","Expiring"),suspended:s("معلق","Suspended")})[v.status]}
                 </span>

@@ -1,6 +1,10 @@
+import { useLanguage } from "@/contexts/LanguageContext";
 import { locationCountries } from "@/data/publicGeography";
-export default function CountryFlag({ code }: { code: string }) {
-  const label = locationCountries.find((c) => c.id === code)?.en || code;
+export default function CountryFlag({code:input,size}: {code?:string;size?:16|20|24}){
+  const fa=useLanguage().language==="fa";
+  const code=input?.toLowerCase()||"";
+  const country=locationCountries.find(c=>c.id===code);
+  const label=country?country[fa?"fa":"en"]:fa?"کشور نامشخص":"Unknown country";
   let art;
   const bands = (colors: string[], vertical = false) =>
     colors.map((color, i) => (
@@ -161,8 +165,9 @@ export default function CountryFlag({ code }: { code: string }) {
       viewBox="0 0 30 20"
       role="img"
       aria-label={label}
-      style={{ flexShrink: 0 }}
+      style={{ flexShrink: 0,display:"inline-block",verticalAlign:"middle",borderRadius:3,...(size?{width:size*1.5,height:size}:{}) }}
     >
+      <title>{label}</title>
       {art}
     </svg>
   );

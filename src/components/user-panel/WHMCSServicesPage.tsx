@@ -1,3 +1,4 @@
+import CountryFlag from "@/components/public/CountryFlag";
 import {searchText} from "@/lib/localized-number";
 import ServiceOperationsMenu from "./ServiceOperationsMenu";
 import { useServicePrice } from "@/hooks/useServicePrice";
@@ -126,14 +127,14 @@ export default function WHMCSServicesPage({
         {history && <Suspense fallback={<span role="status">…</span>}><OperationsCenter/></Suspense>}
       </details>
       <ServiceFilters value={kind} onChange={setKind} />
-      <div className="flex flex-wrap gap-3">
+      <div className="nv-filters flex flex-wrap items-center gap-3">
         <Input
           className="flex-1 min-w-40"
           placeholder={s("جستجوی سرویس…", "Search services…")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        {!!countries.length && <select className="rounded-xl border p-3 bg-card max-w-full" aria-label={s("کشور","Country")} value={country} onChange={e=>{setCountry(e.target.value);setDc("")}}>
+        {country&&<CountryFlag code={country} size={16}/>}{!!countries.length && <select className="rounded-xl border p-3 bg-card max-w-full" aria-label={s("کشور","Country")} value={country} onChange={e=>{setCountry(e.target.value);setDc("")}}>
           <option value="">{s("همه کشورها","All countries")}</option>
           {countries.map(code=><option key={code} value={code}>{/^[a-z]{2}$/i.test(code)?regions.of(code.toUpperCase()):code}</option>)}
         </select>}
@@ -171,7 +172,7 @@ export default function WHMCSServicesPage({
           >
             <div className="flex gap-3 items-start">
               <span className="rounded-xl bg-blue-500/10 text-blue-500 p-3">
-                <Server size={20} />
+                {v.country?<CountryFlag code={v.country} size={16}/>:<Server size={20} />}
               </span>
               <div className="flex-1 min-w-0">
                 <h2 className="font-bold text-sm break-words">{v.panelLabel?.favorite && <span className="text-amber-500">★ </span>}
@@ -200,14 +201,7 @@ export default function WHMCSServicesPage({
                 / {cycleLabel(v.billingCycle, fa)}
               </span>
             </p>
-            {preview && (
-              <p className="text-[11px] text-muted-foreground">
-                {s(
-                  "اطلاعات نمونه؛ مصرف و وضعیت زنده نیست.",
-                  "Sample data; usage and status are not live.",
-                )}
-              </p>
-            )}
+
             <div className="mt-auto flex flex-wrap gap-2" data-service-footer>
               <Button
                 className="flex-1 gap-1 px-2"
