@@ -16,6 +16,10 @@ import { previewSnapshot } from "/src/lib/panel-demo.ts";
 const session={user:{id:"local-fixture",email:"sample@example.invalid"}};
 const snapshot=previewSnapshot();
 snapshot.testFixture=true;
+if(location.search.includes('fixture=ipflags')){
+  const ips=Array.from({length:6},(_,i)=>'192.0.2.'+(101+i));
+  Object.assign(snapshot.services.find(s=>s.id==='MUL-7745'),{ip:ips[0],ips,ipCountries:Object.fromEntries(ips.map((ip,i)=>[ip,['de','de','fr','nl','gb','us'][i]]))});
+}
 if(location.search.includes("fixture=periods")){
   const date=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tehran"}).format(Date.now());
   const [year,month]=date.split("-").map(Number);
@@ -808,6 +812,26 @@ for(const tab of ["wallet","invoices","profile","servers"]){
  assert.deepEqual(leaks,[],tab);
 }
 await p.keyboard.press("Alt+Shift+p");await p.waitForTimeout(350);assert.equal(await hidden(ip),false);await p.close();console.log(lang,w,"screen masking passed");
+}
+}
+if(process.env.OWNER_CHECK_FLAGS){
+for(const [lang,w] of [["fa",360],["en",1440]])for(const tab of ["servers","dashboard"]){
+ const p=await open(lang,w,true);p.setDefaultTimeout(18000);
+ await p.goto(origin+"/user-panel?tab="+tab+"&fixture=ipflags");
+ const row=p.locator('[data-service-ips="MUL-7745"]');
+ await row.waitFor();await p.evaluate(()=>document.fonts.ready);
+ await row.evaluate(e=>e.scrollIntoView({block:"center"}));await p.waitForTimeout(600);
+ const rects=()=>p.locator('[data-service-footer]').evaluateAll(items=>items.flatMap(el=>[el.closest("article"),...el.querySelectorAll("button")].map(node=>{const {x,y,width,height}=node.getBoundingClientRect();return [x,y,width,height]})));
+ const before=await rects();assert.ok(before.length>=8);
+ assert.equal(await row.locator("[data-ip-flags] svg").count(),3);
+ assert.match(await row.locator("[data-ip-flags]").innerText(),/2|۲/);
+ assert.equal(await p.locator("main").evaluate(el=>el.scrollWidth-el.clientWidth),0);
+ await p.screenshot({path:out+tab+w+"-flags.png"});
+ await row.locator("[data-ip-badge]").click();
+ const list=p.locator("[data-ip-list]");await list.waitFor();await p.waitForTimeout(600);
+ assert.equal(await list.locator("svg[role=img]").count(),6);
+ assert.deepEqual(await rects(),before);await p.screenshot({path:out+tab+w+"-list.png"});
+ await p.close();console.log(lang,w,tab,"6 addresses, 5 countries, delta 0");
 }
 }
 } finally { await browser.close(); }

@@ -33,8 +33,17 @@ export default function ServiceAddresses({ service }: {service: UnifiedService})
       notice(id,"error",fa,s("کپی ممکن نشد. نشانی را انتخاب و کپی کنید.","Copy failed. Select and copy the address manually."));
     }
   };
+  const ipRegions=service.kind==="multilocation"?
+    [...new Set(ips.flatMap(({address})=>{
+      const code=service.ipCountries?.[address];
+      return typeof code==="string" && /^[a-z]{2}$/i.test(code)?[code.toUpperCase()]:[];
+    }))]:[];
   const badge=<button type="button" data-ip-badge aria-label={s(count+" نشانی دیگر",count+" more IPs")}
     className="shrink-0 rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-500/20 focus-visible:ring-2 focus-visible:ring-ring">
+    {ipRegions.length>0&&<span data-ip-flags className="me-1 inline-flex items-center gap-0.5 align-middle">
+      {ipRegions.slice(0,3).map(code=><CountryFlag key={code} code={code} size={16}/>)}
+      {ipRegions.length>3&&<span dir="ltr" className="rounded-full bg-muted px-1 text-[10px]" title={s("کشورهای بیشتر","More countries")}>+{n(ipRegions.length-3)}</span>}
+    </span>}
     <bdi dir="ltr">+{count}</bdi>
   </button>;
   const all=ips.map(ip=>ip.address).join("\n");
