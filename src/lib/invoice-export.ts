@@ -1,4 +1,4 @@
-import { invoicePageRanges } from './invoice-pagination';
+import { invoicePageFit, invoicePageRanges } from './invoice-pagination';
 
 const PAGE_WIDTH_MM = 190;
 const PAGE_HEIGHT_MM = 277;
@@ -16,21 +16,23 @@ async function snapshotInvoice(element: HTMLElement) {
     const { default: html2canvas } = await import('html2canvas');
     const box = clone.getBoundingClientRect();
     const blocks = Array.from(clone.querySelectorAll<HTMLElement>(
-      '.invoice-line, .invoice-heading, .invoice-parties, .invoice-metadata, .invoice-bottom, .invoice-footer',
+      '.invoice-line, .invoice-heading, .invoice-parties, .invoice-metadata, .invoice-payment-row, .invoice-bottom',
     )).map(node => {
       const rect = node.getBoundingClientRect();
-      return { start: rect.top - box.top, end: node.classList.contains('invoice-footer') ? box.height : rect.bottom - box.top };
+      // Keep totals and the document footer on the same final page when possible.
+      return { start: rect.top - box.top, end: node.classList.contains('invoice-bottom') ? box.height : rect.bottom - box.top };
     });
     const canvas = await html2canvas(clone, {
       scale: 2, useCORS: true, backgroundColor: '#ffffff',
       windowWidth: document.documentElement.clientWidth, scrollX: 0, scrollY: 0,
     });
     const ratio = canvas.width / box.width;
+    const widthMm = invoicePageFit(canvas.width, canvas.height, PAGE_WIDTH_MM, PAGE_HEIGHT_MM);
     const ranges = invoicePageRanges(
-      canvas.height, Math.floor(canvas.width * PAGE_HEIGHT_MM / PAGE_WIDTH_MM),
+      canvas.height, widthMm < PAGE_WIDTH_MM ? canvas.height : Math.floor(canvas.width * PAGE_HEIGHT_MM / PAGE_WIDTH_MM),
       blocks.map(b => ({ start: b.start * ratio, end: b.end * ratio })),
     );
-    return { canvas, ranges };
+    return { canvas, ranges, widthMm };
   } finally { host.remove(); }
 }
 
@@ -45,14 +47,14 @@ function pageCanvas(canvas: HTMLCanvasElement, start: number, end: number) {
 }
 
 export async function buildInvoicePdf(element: HTMLElement) {
-  const { canvas, ranges } = await snapshotInvoice(element);
+  const { canvas, ranges, widthMm } = await snapshotInvoice(element);
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   ranges.forEach(({ start, end }, index) => {
     if (index) pdf.addPage();
     const page = pageCanvas(canvas, start, end);
-    pdf.addImage(page.toDataURL('image/png'), 'PNG', 10, 10,
-      PAGE_WIDTH_MM, page.height * PAGE_WIDTH_MM / canvas.width, undefined, 'FAST');
+    pdf.addImage(page.toDataURL('image/png'), 'PNG', (210-widthMm)/2, 10,
+      widthMm, page.height * widthMm / canvas.width, undefined, 'FAST');
   });
   return pdf;
 }
@@ -63,7 +65,7 @@ export async function downloadInvoice(element: HTMLElement, filename: string) {
 }
 
 export async function printInvoice(element: HTMLElement) {
-  const { canvas, ranges } = await snapshotInvoice(element);
+  const { canvas, ranges, widthMm } = await snapshotInvoice(element);
   const frame = document.createElement('iframe');
   frame.className = 'invoice-print-frame';
   frame.title = 'Invoice print';
@@ -75,7 +77,7 @@ export async function printInvoice(element: HTMLElement) {
     const win = frame.contentWindow;
     if (!doc || !win) throw new Error('Print unavailable');
     const style = doc.createElement('style');
-    style.textContent = '@page{size:A4;margin:10mm}html,body{margin:0;background:white}.invoice-print-page{width:190mm;height:277mm;break-after:page;page-break-after:always}.invoice-print-page:last-child{break-after:auto;page-break-after:auto}img{display:block;width:190mm;height:auto}';
+    style.textContent = '@page{size:A4;margin:10mm}html,body{margin:0;background:white}.invoice-print-page{width:190mm;height:277mm;break-after:page;page-break-after:always}.invoice-print-page:last-child{break-after:auto;page-break-after:auto}img{display:block;margin-inline:auto;width:' + widthMm + 'mm;height:auto}';
     doc.head.appendChild(style);
     const images = ranges.map(({ start, end }, index) => {
       const page = doc.createElement('div');

@@ -1,5 +1,6 @@
+import { isApprovedLocation } from "../../supabase/functions/_shared/multilocation-inventory";
 import { countries, datacenters, type Country } from "./datacenters";
-import { locations } from "./vpsCatalog";
+import { locations, vpsLocationCountry } from "./vpsCatalog";
 import type { PublicVariant, PublicFamily } from "./publicCatalog";
 export const publicRegions = [
   { id: "ir", title: ["ایران", "Iran"] },
@@ -21,22 +22,7 @@ export const locationCountries: Country[] = [
     flag: "🇦🇪",
   },
 ];
-const prefixes: Record<string, string> = {
-  iran: "ir",
-  germany: "de",
-  netherlands: "nl",
-  france: "fr",
-  uk: "gb",
-  usa: "us",
-  canada: "ca",
-  singapore: "sg",
-  japan: "jp",
-  turkey: "tr",
-  uae: "ae",
-};
-export function vpsLocationCountry(id: string) {
-  return prefixes[id.split("-")[0]] || "";
-}
+export { vpsLocationCountry };
 export function offerMode(v: PublicVariant) {
   const id = v.id;
   if (v.family === "hosting")
@@ -92,7 +78,10 @@ export function countriesForOffers(items: PublicVariant[], mode: string) {
     const fixed = offerCountry(v);
     if (fixed) ids.add(fixed);
     else if (v.family === "vps")
-      for (const l of locations) ids.add(vpsLocationCountry(l.id));
+      for (const l of locations) {
+        if (mode === "multilocation" && !isApprovedLocation(l.id)) continue;
+        ids.add(vpsLocationCountry(l.id));
+      }
   }
   return locationCountries.filter((c) => ids.has(c.id));
 }
@@ -101,6 +90,7 @@ export function choicesForCountry(
   mode: string,
   country: string,
 ) {
+  if (!countriesForOffers(items, mode).some(row => row.id === country)) return [];
   const rows = items.filter((v) => offerMode(v) === mode),
     exact = rows.filter((v) => offerCountry(v) === country);
   return exact.length

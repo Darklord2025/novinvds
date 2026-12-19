@@ -91,12 +91,7 @@ const Navbar = () => {
                 </div>
               </div>
 
-              <Link
-                to="/network-store"
-                className="text-foreground hover:text-primary transition-colors font-medium"
-              >
-                فروشگاه تجهیزات
-              </Link>
+
 
               <Link
                 to="/blog"
@@ -169,13 +164,7 @@ const Navbar = () => {
                   ))}
                 </div>
 
-                <Link
-                  to="/network-store"
-                  className="text-foreground hover:text-primary transition-colors py-3 px-2 rounded-lg hover:bg-gray-50 text-right"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  فروشگاه تجهیزات
-                </Link>
+
 
                 <Link
                   to="/blog"

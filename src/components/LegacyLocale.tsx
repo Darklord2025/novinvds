@@ -21,7 +21,7 @@ export default function LegacyLocale({
       return language === "fa"
         ? localizedDigits(node, true)
         : englishText(node);
-    if (Array.isArray(node)) return node.map(visit);
+    if (Array.isArray(node)) return React.Children.map(node, visit);
     if (!React.isValidElement(node)) return node;
     const props: Record<string, unknown> = {};
     for (const key of [

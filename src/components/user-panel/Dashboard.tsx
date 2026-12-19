@@ -1,6 +1,10 @@
-import { inToman } from "@/lib/billing";
+import CountryFlag from "@/components/public/CountryFlag";
+import { useServicePrice } from "@/hooks/useServicePrice";
+import { inToman, invoiceServiceNames, statusLabels } from "@/lib/billing";
 import MarketRates from "./MarketRates";
 import ReferralReward from "./ReferralReward";
+import DashboardUpdates from "./DashboardUpdates";
+import DashboardCalendar from "./DashboardCalendar";
 import { useServiceCatalog } from "@/contexts/PanelDataContext";
 import React, { useState } from "react";
 import {
@@ -19,7 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 
-import { serviceIPs } from "@/lib/serviceIdentity";
+import ServiceAddresses from "./ServiceAddresses";
 import { accountWallet } from "@/lib/panel-model";
 import {
   matchesServiceFilter,
@@ -42,16 +46,18 @@ export default function Dashboard({
 }) {
   const { userServices, userDomains } = useServiceCatalog();
   const { data, preview } = usePanelData();
+  const servicePrice=useServicePrice();
   const { fa, s, n, money } = usePanelCopy();
   const [kind, setKind] = useState<ServiceFilter>("all");
   const wallet = accountWallet(data);
-  const services = userServices.filter((v) => matchesServiceFilter(v, kind));
+  const services = userServices.filter((v) => v.kind!=="network" && matchesServiceFilter(v, kind));
   return (
     <div className="space-y-6 min-w-0" dir={fa ? "rtl" : "ltr"}>
+      <DashboardUpdates updates={data.updates || []} />
       <ReferralReward />
       <PanelHeading
         title={s(
-          "به پنل نوین وی‌دی‌اس خوش آمدید",
+          "به پنل NovinVDS خوش آمدید",
           "Welcome to your NovinVDS panel",
         )}
         subtitle={s(
@@ -65,7 +71,7 @@ export default function Dashboard({
           value={money(wallet.balance)}
           icon={Wallet}
           color="blue"
-          hint={s("موجودی تاییدشده به تومان", "Confirmed balance in Toman")}
+          hint={s("موجودی تأییدشده", "Confirmed balance")}
         />
         <ColorStat
           title={s("سرویس‌های من", "My services")}
@@ -89,7 +95,8 @@ export default function Dashboard({
           hint={s("همراه شما در تمام مراحل", "We are here to help")}
         />
       </div>
-      <div className="grid lg:grid-cols-[1.4fr_1fr] gap-5 items-start">
+      <DashboardCalendar onNavigate={onNavigate} />
+      <div className="grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-5 lg:items-stretch">
         <Card className="rounded-2xl shadow-sm">
           <CardHeader className="flex-row justify-between gap-3">
             <CardTitle className="flex gap-2 items-center text-base">
@@ -175,6 +182,7 @@ export default function Dashboard({
               {s("مشاهده همه", "View all")}
             </Button>
           </div>
+          {kind==="license" && <Button variant="outline" onClick={()=>onNavigate("/order/licenses")}>{s("لایسنس‌ها · به‌زودی ارائه می‌شود","Licences · Coming soon")}</Button>}
           <ServiceFilters value={kind} onChange={setKind} />
         </CardHeader>
         <CardContent className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -186,7 +194,7 @@ export default function Dashboard({
           {services.map((v) => (
             <article
               key={v.id}
-              className="rounded-xl border p-4 space-y-3 relative overflow-hidden"
+              className="nv-panel-card flex flex-col gap-2 relative overflow-hidden"
             >
               <div
                 className={
@@ -199,25 +207,19 @@ export default function Dashboard({
                 }
               />
               <div className="flex justify-between gap-2">
-                <strong className="text-sm">{v.name}</strong>
+                <strong className="text-sm break-words"><CountryFlag code={v.country} size={16}/> {v.name}</strong>
                 <span className="text-xs text-emerald-600 bg-emerald-500/10 px-2 py-1 rounded-full">
-                  {s("نمونه", "Sample")}
+                  {preview ? s("نمونه", "Sample") : ({active:s("فعال","Active"),pending:s("در انتظار","Pending"),expired:s("منقضی","Expired"),expiring:s("در حال انقضا","Expiring"),suspended:s("معلق","Suspended")})[v.status]}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                {n(v.id)} · {v.productName}
+                <bdi>{v.id}</bdi> · {v.productName}
               </p>
-              <div className="text-xs text-muted-foreground">
-                {serviceIPs(v).map((ip) => (
-                  <p key={n(ip.address)} dir="ltr" className="break-all">
-                    {n(ip.address)}
-                  </p>
-                ))}
-              </div>
+              <ServiceAddresses service={v}/>
               <p className="text-sm font-bold">
-                {money(inToman(v.amount, v.currency))}
+                {servicePrice(inToman(v.amount, v.currency),v.country)}
               </p>
-              <div className="flex gap-2">
+              <div className="mt-auto flex flex-wrap gap-2" data-service-footer>
                 <Button
                   size="sm"
                   className="flex-1 rounded-lg"
@@ -255,17 +257,21 @@ export default function Dashboard({
               <button
                 key={i.id}
                 className="flex justify-between w-full gap-2 p-3 rounded-xl bg-muted/40 text-sm"
-                onClick={() => onNavigate("/invoices/" + i.id)}
+                onClick={() => onNavigate("/invoices/" + encodeURIComponent(i.id))}
               >
-                <span>{n(i.id)}</span>
+                <span className="min-w-0 text-start [overflow-wrap:anywhere]">
+                  <bdi className="block font-medium">{n(invoiceServiceNames(i))}</bdi>
+                  <bdi className="text-xs text-muted-foreground" dir="ltr">{n(i.id)}</bdi>
+                </span>
                 <span
                   className={
-                    i.status === "Paid" ? "text-emerald-600" : "text-amber-600"
+                    "shrink-0 " + (i.status === "Paid" ? "text-emerald-700 dark:text-emerald-300"
+                      : i.status === "Cancelled" ? "text-muted-foreground"
+                      : i.status === "Overdue" ? "text-rose-700 dark:text-rose-300"
+                      : "text-amber-800 dark:text-amber-300")
                   }
                 >
-                  {i.status === "Paid"
-                    ? s("پرداخت شده", "Paid")
-                    : s("بررسی صورتحساب", "Review invoice")}
+                  {statusLabels[i.status][fa ? 0 : 1]}
                 </span>
               </button>
             ))}

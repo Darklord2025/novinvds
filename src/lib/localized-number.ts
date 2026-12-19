@@ -9,3 +9,7 @@ export function localizedDigits(value: string | number, fa: boolean) {
   const latin = normalizeDigits(String(value));
   return fa ? latin.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]) : latin;
 }
+// A displayed Persian reference must also be searchable when pasted back into the panel.
+export function searchText(value: string) {
+  return normalizeDigits(value).trim().toLowerCase();
+}

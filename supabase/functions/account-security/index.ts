@@ -3,8 +3,10 @@ import {
   check,
   cors,
   emailStatus,
+  guard,
   hash,
   identity,
+  idleState,
   json,
   nativeGuard,
   sendMail,
@@ -16,6 +18,20 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json(),
       action = String(body.action);
+    if(action==="account-audit-v1"){
+      const ctx=await guard(req);
+      return json(check(await ctx.db.rpc("panel_account_audit_v1",{p_user:ctx.user.id,p_current:ctx.sessionId})).data);
+    }
+    if (action==="dormancy-status-v1" || action==="dormancy-save-v1") {
+      const {db,user}=await guard(req);
+      if (action==="dormancy-save-v1" &&
+        (!Number.isInteger(body.days) || body.days<30 || body.days>180))
+        return json({error:"Invalid account dormancy period"},400);
+      const {data}=check(await db.rpc("panel_dormancy_policy_v1",{
+        p_user:user.id,p_days:action==="dormancy-save-v1"?body.days:null,
+      }));
+      return json(data);
+    }
     if (action === "recover") {
       const db = admin(),
         email = text(body.email, 254).toLowerCase(),
@@ -99,7 +115,20 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true });
     }
     const ctx = await identity(req);
+    const session = await idleState(ctx);
+    const isIdleAction = ["idle-status", "idle-touch", "idle-update"].includes(action);
+    if (session.expired)
+      return isIdleAction || action === "status" ? json(session) : json({ error: "Session expired" }, 401);
     await nativeGuard(ctx);
+    if (isIdleAction) {
+      if ((await emailStatus(ctx)).required)
+        return json({ expired: false, requiresEmail: true });
+      if (action === "idle-status") return json(session);
+      if (action === "idle-touch") return json(await idleState(ctx, true));
+      if (!Number.isInteger(body.minutes) || body.minutes < 5 || body.minutes > 180)
+        return json({ error: "Invalid idle timeout" }, 400);
+      return json(await idleState(ctx, false, body.minutes));
+    }
     const purpose = ["enable", "disable"].includes(body.purpose)
       ? String(body.purpose)
       : "login";

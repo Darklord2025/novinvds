@@ -20,6 +20,8 @@ const fixtureEnglish: Record<string, string> = {
   "سرورهای مجازی": "Virtual servers",
   "سرورهای اختصاصی": "Dedicated servers",
   "سرور ابری تجاری": "Business cloud server",
+  "دیتاسنتر پارس‌آنلاین": "Pars Online datacenter",
+  "دیتاسنتر افرانت": "Afranet datacenter",
   "دیتاسنتر آسیاتک": "Asiatech datacenter",
   "پکیج حرفه‌ای": "Professional package",
   "پکیج VIP": "VIP package",

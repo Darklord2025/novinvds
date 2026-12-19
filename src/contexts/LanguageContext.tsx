@@ -21,6 +21,7 @@ const LanguageContext = createContext<LanguageContextType | undefined>(
 
 const translations: Record<Language, Record<string, string>> = {
   fa: {
+    "panel.unavailable": "ارتباط با سرویس حساب برقرار نشد",
     // Navigation
     dashboard: "داشبورد",
     services: "سرویس‌های من",
@@ -79,6 +80,7 @@ const translations: Record<Language, Record<string, string>> = {
     knowledgeBase: "مرکز دانش",
   },
   en: {
+    "panel.unavailable": "Account service unavailable",
     // Navigation
     dashboard: "Dashboard",
     services: "My Services",
@@ -138,6 +140,7 @@ const translations: Record<Language, Record<string, string>> = {
   },
 };
 
+const missing = new Set<string>();
 export const LanguageProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
@@ -157,7 +160,12 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({
   }, [language]);
 
   const t = (key: string): string => {
-    return translations[language][key] || key;
+    const value=Object.prototype.hasOwnProperty.call(translations[language],key) ? translations[language][key] : undefined;
+    if(import.meta.env.DEV && !value && /^[a-z][a-z0-9._-]{0,64}$/i.test(key) && !missing.has(language+key)) {
+      missing.add(language+key);
+      console.warn("Missing translation",language,key);
+    }
+    return value || key;
   };
 
   return (

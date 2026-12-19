@@ -3,13 +3,16 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 type Theme = 'light' | 'dark';
 export type ThemeMode = 'light' | 'dark' | 'system' | 'schedule';
 
+export type Density="compact"|"standard"|"comfortable";
 interface ThemeSettings {
+  density:Density;
   mode: ThemeMode;
   darkStart: string; // HH:MM
   darkEnd: string;   // HH:MM
 }
 
 interface ThemeContextValue {
+  setDensity:(mode:Density)=>void;
   theme: Theme;
   mode: ThemeMode;
   settings: ThemeSettings;
@@ -24,6 +27,7 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 const STORAGE_KEY = 'nv-theme-settings';
 
 const defaultSettings: ThemeSettings = {
+  density:"standard",
   mode: 'light',
   darkStart: '19:00',
   darkEnd: '07:00',
@@ -75,7 +79,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Persist + recompute when settings change
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    document.documentElement.dataset.density=settings.density;
+    try{localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))}catch{/* in-memory only */}
     setThemeState(computeTheme(settings));
   }, [settings]);
 
@@ -104,7 +109,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const toggleTheme = () => setSettings((s) => ({ ...s, mode: theme === 'dark' ? 'light' : 'dark' }));
 
   return (
-    <ThemeContext.Provider value={{ theme, mode: settings.mode, settings, toggleTheme, setTheme, setMode, updateSchedule }}>
+    <ThemeContext.Provider value={{ theme, mode: settings.mode, settings, setDensity:density=>setSettings(s=>({...s,density})), toggleTheme, setTheme, setMode, updateSchedule }}>
       {children}
     </ThemeContext.Provider>
   );

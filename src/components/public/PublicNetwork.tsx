@@ -103,35 +103,7 @@ export default function PublicNetwork() {
               </span>
             ))}
           </div>
-          <div className="nv-shop-promo">
-            <div className="nv-shop-promo-art" aria-hidden="true">
-              <Network size={64} />
-              <Wifi size={42} />
-              <ShieldCheck size={36} />
-            </div>
-            <div>
-              <span className="nv-eyebrow">
-                {s("تجهیزات شبکه", "NETWORK EQUIPMENT")}
-              </span>
-              <h2>
-                {s(
-                  "برای شبکه‌تان، ابزار مناسب انتخاب کنید.",
-                  "Find the right gear for your network.",
-                )}
-              </h2>
-              <p>
-                {s(
-                  "پیش‌نمایش فروشگاه تجهیزات؛ روتر، سوئیچ، اکسس‌پوینت و لوازم جانبی.",
-                  "Explore the equipment shop preview: routers, switches, access points and accessories.",
-                )}
-              </p>
-              <Link to="/network-store" className="nv-button">
-                <ShoppingBag size={18} />
-                {s("ورود به فروشگاه", "Explore the shop")}
-                <DirectionArrow />
-              </Link>
-            </div>
-          </div>
+
         </div>
       </section>
     </SiteLayout>

@@ -1,6 +1,9 @@
+import CountryFlag from "@/components/public/CountryFlag";
+import { useServicePrice, lineCountry, foreignCart } from "@/hooks/useServicePrice";
+import {SettlementSummary} from "./DebtOverview";
 import { usePanelCopy } from "./PanelPrimitives";
 import { usePanelData } from "@/contexts/PanelDataContext";
-import LegacyLocale from "@/components/LegacyLocale";
+import { draftLabels } from "@/lib/cart-display";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -22,7 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { toPersianDigits } from "@/lib/numberUtils";
+
 import { useCart } from "@/contexts/CartContext";
 
 interface CartPageProps {
@@ -43,9 +46,10 @@ const CartPage: React.FC<CartPageProps> = ({
   onCheckout,
   onBrowseServices,
 }) => {
-  const { items, removeItem, updateQuantity, reward, setReward } = useCart();
-  const { money, s, n } = usePanelCopy();
-  const { action } = usePanelData();
+  const { items, count, removeItem, updateQuantity, reward, setReward } = useCart();
+  const servicePrice=useServicePrice();
+  const { money, s, n, fa } = usePanelCopy();
+  const { action,data } = usePanelData();
   const [discountMessage, setDiscountMessage] = useState("");
 
   const [discountCode, setDiscountCode] = useState(reward?.code || "");
@@ -121,41 +125,41 @@ const CartPage: React.FC<CartPageProps> = ({
   const getTypeLabel = (type: string) => {
     switch (type) {
       case "vps":
-        return "سرور مجازی";
+        return s("سرور مجازی","Virtual server");
       case "domain":
-        return "دامنه";
+        return s("دامنه","Domain");
       case "hosting":
-        return "هاست";
+        return s("هاست","Hosting");
       case "license":
-        return "لایسنس";
+        return s("لایسنس","License");
       case "dedicated":
         return s("سرور اختصاصی", "Dedicated server");
       default:
-        return type;
+        return type==="addon"?s("افزونه","Add-on"):type;
     }
   };
 
   return (
-    <LegacyLocale>
+    <>
       {
         <div className="space-y-6">
           {/* Header */}
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap gap-3 items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 bg-gradient-to-br from-primary to-indigo-600 rounded-xl flex items-center justify-center">
                 <ShoppingCart className="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold">سبد خرید</h1>
+                <h1 className="text-2xl font-bold">{s("سبد خرید","Shopping cart")}</h1>
                 <p className="text-muted-foreground text-sm">
                   {items.length > 0
-                    ? `${toPersianDigits(items.length.toString())} آیتم در سبد خرید`
-                    : "سبد خرید شما خالی است"}
+                    ? n(count)+" "+s("آیتم در سبد خرید","items in your cart")
+                    : s("سبد خرید شما خالی است","Your cart is empty")}
                 </p>
               </div>
             </div>
+          {items.length>0 && <Button variant="outline" onClick={onBrowseServices}>{s("ادامه خرید","Continue shopping")}</Button>}
           </div>
-
           {quoteOnly && (
             <p className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm leading-7">
               {demoOnly
@@ -176,26 +180,27 @@ const CartPage: React.FC<CartPageProps> = ({
                   <ShoppingCart className="w-12 h-12 text-muted-foreground" />
                 </div>
                 <h3 className="text-xl font-bold mb-2">
-                  سبد خرید شما خالی است
+                  {s("سبد خرید شما خالی است","Your cart is empty")}
                 </h3>
                 <p className="text-muted-foreground mb-6">
-                  برای شروع، از بخش سفارش سرویس جدید استفاده کنید
+                  {s("برای شروع، از بخش سفارش سرویس جدید استفاده کنید","Choose a service to begin.")}
                 </p>
+                <Button onClick={onBrowseServices}>{s("سفارش سرویس جدید","Order a new service")}</Button>
               </CardContent>
             </Card>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Cart Items */}
               <div className="lg:col-span-2 space-y-4">
-                {items.map((item) => (
+                {items.map(row=>draftLabels(row,fa)).map((item) => (
                   <Card
                     key={item.id}
-                    className="overflow-hidden hover:shadow-md transition-shadow"
+                    className="min-w-0 max-w-full [overflow-wrap:anywhere] hover:shadow-md transition-shadow"
                   >
                     <CardContent className="p-0">
                       <div className="flex flex-col md:flex-row">
                         {/* Item Info */}
-                        <div className="flex-1 p-4 flex items-start gap-4">
+                        <div className="min-w-0 flex-1 p-4 flex items-start gap-4">
                           <div
                             className={`w-14 h-14 rounded-xl flex items-center justify-center shrink-0 ${getTypeIcon(item.type)}`}
                           >
@@ -203,8 +208,8 @@ const CartPage: React.FC<CartPageProps> = ({
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
-                              <h3 className="font-bold truncate">
-                                {item.name}
+                              <h3 className="font-bold min-w-0 whitespace-normal">
+                                {lineCountry(item)&&<CountryFlag code={lineCountry(item)} size={16}/>} <bdi>{item.name}</bdi>
                               </h3>
                               <Badge
                                 variant="outline"
@@ -214,14 +219,29 @@ const CartPage: React.FC<CartPageProps> = ({
                               </Badge>
                             </div>
                             <p className="text-sm text-muted-foreground mb-2">
-                              دوره پرداخت: {item.period}
+                              {s("دوره پرداخت","Billing period")} · {item.period}
                             </p>
+                            {item.type==="dedicated"&&item.meta&&<details className="my-2 text-sm min-w-0">
+                              <summary className="cursor-pointer text-primary">{s("مشاهده جزئیات","View details")}</summary>
+                              <dl className="space-y-1">
+                                {Object.entries({
+                                  [s("کشور","Country")]:item.meta.country,
+                                  [s("دیتاسنتر","Datacenter")]:item.meta.datacenterId,
+                                  [s("سیستم‌عامل","Operating system")]:item.meta.os,
+                                  [s("کنترل پنل","Control panel")]:item.meta.controlPanel,
+                                  RAID:item.meta.hardware?.raid,
+                                  [s("شبکه","Network")]:item.meta.hardware?.port,
+                                  [s("ترافیک","Traffic")]:item.meta.hardware?.traffic,
+                                  Hypervisor:item.meta.hardware?.hypervisor,
+                                }).map(([key,v])=>typeof v==="string"||typeof v==="number"?<div key={key} className="flex flex-wrap gap-2"><dt>{key}</dt><dd className="min-w-0"><bdi>{v}</bdi></dd></div>:null)}
+                              </dl>
+                            </details>}
                             {item.specs && (
                               <div className="flex flex-wrap gap-2">
                                 {item.specs.map((spec, idx) => (
                                   <span
                                     key={idx}
-                                    className="text-xs bg-muted px-2 py-1 rounded-full"
+                                    className="text-xs max-w-full whitespace-normal bg-muted px-2 py-1 rounded-lg"
                                   >
                                     {spec}
                                   </span>
@@ -232,10 +252,11 @@ const CartPage: React.FC<CartPageProps> = ({
                         </div>
 
                         {/* Controls */}
-                        <div className="p-4 bg-muted/30 flex flex-row md:flex-col items-center justify-between md:justify-center gap-4 md:w-48">
+                        <div className="min-w-0 max-w-full p-4 bg-muted/30 flex flex-wrap flex-row md:flex-col items-center justify-between md:justify-center gap-4 md:w-48">
                           {/* Quantity */}
                           <div className="flex items-center gap-2">
                             <button
+                              disabled={!!item.meta?.serverIdentity || item.quantity <= 1}
                               aria-label={
                                 s("کاهش تعداد ", "Decrease quantity ") +
                                 item.name
@@ -246,9 +267,10 @@ const CartPage: React.FC<CartPageProps> = ({
                               <Minus size={14} />
                             </button>
                             <span className="w-8 text-center font-bold">
-                              {toPersianDigits(item.quantity.toString())}
+                              {n(item.quantity)}
                             </span>
                             <button
+                              disabled={!!item.meta?.serverIdentity}
                               aria-label={
                                 s("افزایش تعداد ", "Increase quantity ") +
                                 item.name
@@ -263,7 +285,7 @@ const CartPage: React.FC<CartPageProps> = ({
                           {/* Price */}
                           <div className="text-center">
                             <p className="font-bold text-lg">
-                              {money(item.price * item.quantity)}
+                              {servicePrice(item.price * item.quantity,lineCountry(item))}
                             </p>
                           </div>
 
@@ -286,13 +308,13 @@ const CartPage: React.FC<CartPageProps> = ({
                   <CardHeader className="pb-3">
                     <CardTitle className="text-base flex items-center gap-2">
                       <Tag className="w-4 h-4" />
-                      کد تخفیف
+                      {s("کد تخفیف","Discount code")}
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className="flex gap-3">
                       <Input
-                        placeholder="کد تخفیف خود را وارد کنید"
+                        placeholder={s("کد تخفیف خود را وارد کنید","Enter your discount code")}
                         value={discountCode}
                         onChange={(e) => setDiscountCode(e.target.value)}
                         className="flex-1"
@@ -302,7 +324,7 @@ const CartPage: React.FC<CartPageProps> = ({
                         disabled={!discountCode}
                         variant="outline"
                       >
-                        اعمال
+                        {s("اعمال","Apply")}
                       </Button>
                     </div>
                     {discountApplied && (
@@ -325,32 +347,28 @@ const CartPage: React.FC<CartPageProps> = ({
                   <CardHeader className="bg-gradient-to-br from-primary to-indigo-600 text-white rounded-t-lg">
                     <CardTitle className="flex items-center gap-2">
                       <CreditCard className="w-5 h-5" />
-                      خلاصه سفارش
+                      {s("خلاصه سفارش","Order summary")}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="p-6 space-y-4">
                     <div className="space-y-3">
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">
-                          تعداد آیتم‌ها:
+                          {s("تعداد آیتم‌ها:","Items")}
                         </span>
                         <span className="font-medium">
-                          {toPersianDigits(
-                            items
-                              .reduce((sum, item) => sum + item.quantity, 0)
-                              .toString(),
-                          )}
+                          {n(count)}
                         </span>
                       </div>
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">
-                          جمع سبد خرید:
+                          {s("جمع سبد خرید:","Subtotal")}
                         </span>
                         <span className="font-medium">{money(subtotal)}</span>
                       </div>
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">
-                          مالیات ({toPersianDigits("10")}٪):
+                          {s("مالیات (۱۰٪)","VAT (10%)")}
                         </span>
                         <span className="font-medium">{money(tax)}</span>
                       </div>
@@ -358,7 +376,7 @@ const CartPage: React.FC<CartPageProps> = ({
                         <div className="flex justify-between text-sm text-green-600">
                           <span className="flex items-center gap-1">
                             <Percent className="w-3 h-3" />
-                            تخفیف:
+                            {s("تخفیف:","Discount")}
                           </span>
                           <span className="font-medium">
                             - {money(discountAmount)}
@@ -378,14 +396,14 @@ const CartPage: React.FC<CartPageProps> = ({
                           ? s("برآورد با مالیات:", "Estimate incl. tax:")
                           : s("مبلغ قابل پرداخت:", "Amount payable:")}
                       </span>
-                      <span className="text-primary">{money(total)}</span>
+                      <span className="text-primary">{foreignCart(items)?servicePrice(total,lineCountry(items[0])):money(total)}</span>
                     </div>
 
-                    <Button
-                      onClick={onCheckout}
+                    <SettlementSummary order={total}/>
+                      <Button disabled={data.credit?.restricted || items.some(row=>row.meta?.demo===true)} onClick={onCheckout}
                       className="w-full py-6 bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/90 hover:to-indigo-700"
                     >
-                      <CreditCard className="w-5 h-5 ml-2" />
+                      <CreditCard className="w-5 h-5 me-2" />
                       {quoteOnly
                         ? s(
                             "بررسی و استعلام سفارش",
@@ -395,7 +413,7 @@ const CartPage: React.FC<CartPageProps> = ({
                     </Button>
 
                     <p className="text-xs text-center text-muted-foreground">
-                      با تکمیل خرید، قوانین و مقررات را می‌پذیرید
+                      {s("با تکمیل خرید، قوانین و مقررات را می‌پذیرید","By completing your purchase you agree to the terms and conditions.")}
                     </p>
                   </CardContent>
                 </Card>
@@ -404,7 +422,7 @@ const CartPage: React.FC<CartPageProps> = ({
           )}
         </div>
       }
-    </LegacyLocale>
+    </>
   );
 };
 

@@ -18,7 +18,7 @@ export default function ServiceFilters({
       dir={fa ? "rtl" : "ltr"}
       className="flex flex-wrap gap-2"
     >
-      {serviceFilters.map((id) => (
+      {serviceFilters.filter(id=>id!=="network").map((id) => (
         <Button
           key={id}
           size="sm"

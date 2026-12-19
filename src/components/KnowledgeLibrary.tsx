@@ -216,7 +216,7 @@ export default function KnowledgeLibrary({
           )}
         </p>
         <Input
-          className="mt-6 max-w-2xl bg-white text-slate-900 h-12"
+          className="mt-6 max-w-2xl bg-card text-card-foreground placeholder:text-muted-foreground h-12"
           placeholder={s(
             "دنبال چه موضوعی هستید؟",
             "What would you like to learn?",

@@ -1,47 +1,34 @@
-import AccountSpaceSwitcher from "@/components/AccountSpaceSwitcher";
+import ScreenPrivacy from "./ScreenPrivacy";
 import CurrencyControl from "@/components/CurrencyControl";
 import HeaderMenus from "./HeaderMenus";
 import { usePanelData } from "@/contexts/PanelDataContext";
-import React, { useState } from "react";
-import { Menu, Clock, Sun, Moon, Search } from "lucide-react";
+import { Award, Menu, Clock, Sun, Moon, Search } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import LanguageControl from "@/components/LanguageControl";
 import { usePanelCopy } from "./PanelPrimitives";
 import { useNavigate } from "react-router-dom";
 export default function Header({
   activeTab,
+  onSearch,
   onNavigate,
   onToggleMobileSidebar,
   sessionTimeLeft = "00:00",
 }: {
   activeTab?: string;
+  onSearch?:()=>void;
   onNavigate?: (tab: string) => void;
   onToggleMobileSidebar?: () => void;
   sessionTimeLeft?: string;
 }) {
   const { data, preview } = usePanelData();
-  const { s, n } = usePanelCopy(),
+  const { s, n, fa } = usePanelCopy(),
     { theme, toggleTheme } = useTheme(),
     navigate = useNavigate();
-  const [query, setQuery] = useState("");
-  const search = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = query.toLowerCase();
-    onNavigate?.(
-      /invoice|فاکتور/.test(q)
-        ? "invoices"
-        : /ticket|تیکت/.test(q)
-          ? "tickets"
-          : /domain|دامنه/.test(q)
-            ? "domains"
-            : /wallet|کیف|موجودی/.test(q)
-              ? "wallet"
-              : "servers",
-    );
-    setQuery("");
-  };
+  const club=data.loyalty;
+  const clubLabel=s("باشگاه مشتریان","Customer club");
+  const clubLevel=club?.level.title[fa?"fa":"en"];
+  const clubSummary=club && [clubLabel,clubLevel,n(club.balance)+" "+s("امتیاز","points")].join(" · ");
   return (
     <header className="shrink-0 border-b bg-card px-3 md:px-6 py-3 flex items-center gap-2">
       <Button
@@ -53,7 +40,7 @@ export default function Header({
       >
         <Menu />
       </Button>
-      <div className="hidden lg:block text-sm font-semibold">
+      <div data-private className="hidden lg:block text-sm font-semibold">
         {data.profile.name || s("پنل کاربری", "Client area")}
         {data.profile.kind === "company" && (
           <small className="block text-xs text-muted-foreground mt-1">
@@ -61,35 +48,20 @@ export default function Header({
           </small>
         )}
       </div>
-      <form
-        onSubmit={search}
-        className="hidden md:flex max-w-sm flex-1 mx-auto relative"
-      >
-        <Input
-          aria-label={s("جستجو", "Search")}
-          placeholder={s(
-            "جستجوی سرویس، فاکتور، تیکت…",
-            "Find services, invoices, tickets…",
-          )}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <button
-          className="absolute end-3 top-3"
-          aria-label={s("جستجو", "Search")}
-        >
-          <Search size={16} />
-        </button>
-      </form>
+      <button type="button" aria-label={s("جستجو در پنل","Search panel")} aria-keyshortcuts="Control+k Meta+k"
+        className="flex items-center gap-2 md:border md:bg-background md:rounded-xl md:flex-1 md:mx-auto md:max-w-sm text-muted-foreground text-sm p-2 hover:text-foreground" onClick={onSearch}>
+        <Search size={16}/><span className="hidden md:inline">{s("جستجوی سرویس، فاکتور، تیکت…","Find services, invoices, tickets…")}</span>
+        <kbd className="hidden lg:inline ms-auto" dir="ltr">Ctrl+K</kbd>
+      </button>
       <div className="flex flex-wrap justify-end gap-1 items-center ms-auto">
         <span
-          className="flex items-center gap-1 text-xs rounded-lg bg-blue-500/10 text-blue-600 p-2 tabular-nums"
+          className="flex items-center gap-1 text-xs rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-300 p-2 tabular-nums"
           aria-label={s("زمان نشست", "Session time")}
         >
           <Clock size={14} />
           {n(sessionTimeLeft)}
         </span>
-        <AccountSpaceSwitcher current="services" />
+        <ScreenPrivacy/>
         <LanguageControl />
         <CurrencyControl />
         <Button
@@ -100,6 +72,14 @@ export default function Header({
         >
           {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
         </Button>
+        {club && <Button variant="ghost" size="sm" onClick={()=>onNavigate?.("loyalty")}
+          aria-label={clubSummary} title={clubSummary}
+          aria-current={activeTab==="loyalty"?"page":undefined}
+          className="gap-1 px-2 text-violet-700 dark:text-violet-300">
+          <Award size={17} aria-hidden />
+          <span className="hidden sm:inline">{clubLevel}</span>
+          <bdi className="tabular-nums">{n(club.balance)}</bdi>
+        </Button>}
         <HeaderMenus
           activeTab={activeTab}
           onNavigate={onNavigate}

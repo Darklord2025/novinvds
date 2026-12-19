@@ -15,7 +15,8 @@ export default function HostingCostBreakdown({
   hours?: number;
   months?: number;
 }) {
-  const { s, n, money } = usePanelCopy();
+  const { s, n, original, money:display } = usePanelCopy();
+  const money=location==="ir"?original:display;
   const lines = hostingCostLines(resources, location, hours);
   const subtotal = lines.reduce((sum, line) => sum + line.total * months, 0),
     tax = Math.round(subtotal * 0.1);

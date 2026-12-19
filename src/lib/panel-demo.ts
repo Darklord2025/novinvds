@@ -1,6 +1,7 @@
 import {hostingPlans} from "@/data/hostingCatalog";
 import { userServices, userDomains } from "@/data/userServices";
 import { emptySnapshot, withVat, type PanelSnapshot } from "./panel-model";
+import { draftInvoiceBuyer } from "./invoice-buyer";
 export function previewSnapshot(): PanelSnapshot {
   const s = emptySnapshot();
   const today=new Date(),start=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),1)),end=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()+1,1));
@@ -10,8 +11,23 @@ export function previewSnapshot(): PanelSnapshot {
     ...s.profile,
     name: "کاربر نمونه",
     email: "preview@example.com",
+    phone: "+12025550101",
     username: "preview",
+    nationalId: "0000000000",
+    postalCode: "0000000000",
+    address: "نشانی نمایشی نوین‌وی‌دی‌اس / NovinVDS sample address",
   };
+  s.loyalty = {balance:0,level:{id:"base",rank:0,threshold:0,title:{fa:"پایه",en:"Base"}}};
+  s.updates = [{
+    id:"sample-update-feature",kind:"feature",important:false,read:false,publishedAt:today.toISOString(),
+    title:{fa:"نمونهٔ تازه‌های پنل",en:"Sample panel update"},
+    body:{fa:"این خبر برای بررسی پیش‌نمایش استوری در پنل نمایش داده می‌شود.",en:"This sample is shown in the panel preview to demonstrate stories."},
+  },{
+    id:"sample-update-guide",kind:"guide",important:false,read:false,publishedAt:today.toISOString(),
+    title:{fa:"نمونهٔ راهنمای خدمات",en:"Sample service guide"},
+    body:{fa:"با دکمه‌های قبلی و بعدی می‌توانید خبرها را مرور کنید.",en:"Use Previous and Next to browse updates."},
+    href:"/blog",
+  }];
   s.notifications = [
     {
       id: "sample-notice",
@@ -111,10 +127,22 @@ export function previewSnapshot(): PanelSnapshot {
     status: status as any,
     currency: "TOMAN",
     demo: true,
+    buyer: draftInvoiceBuyer(s.profile),
     items: [
       { name: "سرویس نمونه " + (i + 1), quantity: 1, price: 250000 * (i + 1) },
     ],
-    tax: withVat(250000 * (i + 1)).tax,
+    tax: withVat(250000 * (i + 1) - (i === 0 ? 35000 : 0)).tax,
+    ...(i === 0 ? {
+      discount: 35000,
+      discountDetails: [
+        { title: { fa: "تخفیف ثابت نمونه", en: "Sample fixed discount" }, amount: 10000 },
+        { title: { fa: "تخفیف درصدی نمونه", en: "Sample percentage discount" }, amount: 25000, percent: 10 },
+      ],
+      payments: [
+        { method: "wallet", amountToman: 100000, paidAt: "2026-10-11T09:00:00Z" },
+        { method: "online", amountToman: 136500, paidAt: "2026-10-11T09:05:00Z", reference: "DEMO-CAPTURE-001" },
+      ],
+    } : {}),
   }));
   return s;
 }

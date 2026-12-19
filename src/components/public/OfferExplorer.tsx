@@ -113,6 +113,12 @@ export default function OfferExplorer({
             )}
           </p>
         </div>
+      ) : !regions.length ? (
+        <div className="nv-choice-empty" role="status">
+          <Globe size={42} />
+          <strong>{s("در حال حاضر موقعیت تأییدشده‌ای برای این سرویس موجود نیست.",
+            "No verified locations are currently available for this service.")}</strong>
+        </div>
       ) : (
         <>
           <div

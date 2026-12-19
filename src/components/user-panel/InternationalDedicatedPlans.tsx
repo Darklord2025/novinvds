@@ -1,3 +1,5 @@
+import { useDisplayCurrency } from "@/contexts/DisplayCurrencyContext";
+import { referenceUsdRate } from "@/lib/display-currency";
 import DatacenterPicker from "./DatacenterPicker";
 import { countries, validDatacenter } from "@/data/datacenters";
 import BackButton from "./BackButton";
@@ -87,12 +89,8 @@ export default function InternationalDedicatedPlans({
               usd: 229,
             },
           ];
-  const fx =
-    rates?.usdToman &&
-    rates.fxAsOf &&
-    Date.now() - Date.parse(rates.fxAsOf) < 172800000
-      ? rates.usdToman
-      : undefined;
+  const fx = referenceUsdRate(rates) ?? undefined;
+  const tomanFirst=useDisplayCurrency().currency==="TOMAN" && !!fx;
   return (
     <div className="space-y-6">
       <PanelHeading
@@ -142,7 +140,7 @@ export default function InternationalDedicatedPlans({
               </span>
               <h2 className="text-xl font-extrabold mt-2">{p.name}</h2>
               <p className="text-3xl font-bold mt-4" dir="ltr">
-                ${n(p.usd + regionExtra)}
+                {tomanFirst ? money(Math.ceil((p.usd + regionExtra) * fx!)) : "$"+n(p.usd + regionExtra)}
                 <small className="text-sm"> / {s("ماه", "month")}</small>
               </p>
             </header>
@@ -166,7 +164,7 @@ export default function InternationalDedicatedPlans({
                 ))}
               </dl>
               <p className="text-blue-600 font-bold">
-                {fx
+                {tomanFirst ? "$"+n(p.usd + regionExtra) : fx
                   ? money(Math.ceil((p.usd + regionExtra) * fx))
                   : s("در انتظار نرخ آنلاین ارز", "Waiting for online FX rate")}
               </p>

@@ -4,11 +4,14 @@ import {
   InvoiceData,
   invoiceTotals,
   localize,
-  formatMoney,
   inToman,
   statusLabels,
 } from "@/lib/billing";
 import BrandLogo from "@/components/BrandLogo";
+import { panelDate } from "@/lib/panel-date";
+import { invoiceNotes, invoicePaymentNotes } from "@/data/invoiceNotes";
+import { findVpsApp } from "../../../supabase/functions/_shared/vps-app-catalog";
+import { historicalPaymentNames, paymentMethods } from "@/data/paymentMethods";
 export type InvoiceDocumentData = InvoiceData;
 export const InvoiceDocument: React.FC<{
   invoice: InvoiceData;
@@ -35,15 +38,20 @@ export const InvoiceDocument: React.FC<{
     buyer = invoice.buyer,
     company = buyer?.kind === "company",
     paid = invoice.status === "Paid";
+  const copyIndex = fa ? 0 : 1;
+  const note = invoiceNotes[invoice.status === "Cancelled" ? "cancelled" : paid ? "paid" : "due"][copyIndex];
+  const discounts = invoice.discountDetails || [];
   const title =
     invoice.status === "Cancelled"
       ? s("صورتحساب لغوشده", "Cancelled invoice")
+      : invoice.officialDraft
+        ? s("پیش‌نویس فاکتور رسمی", "Official invoice draft")
       : invoice.officialNumber
         ? s("فاکتور رسمی", "Official invoice")
         : invoice.proforma || !paid
           ? s(
-              company ? "پیش‌فاکتور حقوقی" : "پیش‌فاکتور خدمات",
-              company ? "Company proforma" : "Service proforma",
+              company ? "پیش‌فاکتور رسمی حقوقی" : "پیش‌فاکتور خدمات",
+              company ? "Company proforma invoice" : "Service proforma",
             )
           : s(
               company ? "صورتحساب حقوقی" : "صورتحساب خدمات",
@@ -57,7 +65,7 @@ export const InvoiceDocument: React.FC<{
     >
       <header className="invoice-heading">
         <div>
-          <BrandLogo />
+          {<BrandLogo />}
           <p>
             {s(
               "راهکارهای میزبانی و زیرساخت ابری",
@@ -83,10 +91,20 @@ export const InvoiceDocument: React.FC<{
           )}
         </p>
       )}
+      {invoice.officialDraft && <p className="invoice-demo">{s(
+        "پیش‌نویس؛ شماره و تأیید نهایی ندارد و سند رسمی مالیاتی نیست.",
+        "Draft only. This document has no final verification or official tax status.")}</p>}
       <section className="invoice-parties">
         <div>
           <span className="invoice-label">{s("فروشنده", "Seller")}</span>
-          <strong>{s("نوین وی‌دی‌اس", "NovinVDS")}</strong>
+          <strong>{invoice.seller?.company || s("نوین وی‌دی‌اس", "NovinVDS")}</strong>
+          {invoice.seller && <div>
+            <p>{s("شناسه ملی", "Company ID")}: <bdi>{n(invoice.seller.nationalId)}</bdi></p>
+            <p>{s("شماره ثبت", "Registration number")}: <bdi>{n(invoice.seller.registrationNumber)}</bdi></p>
+            <p>{s("کد اقتصادی", "Economic code")}: <bdi>{n(invoice.seller.economicCode)}</bdi></p>
+            <p>{invoice.seller.address} · <bdi>{n(invoice.seller.postalCode)}</bdi></p>
+            <p><bdi dir="ltr">{n(invoice.seller.phone)}</bdi> · <bdi dir="ltr">{invoice.seller.email}</bdi></p>
+          </div>}
           <p>
             {s(
               "خدمات میزبانی و زیرساخت",
@@ -103,6 +121,11 @@ export const InvoiceDocument: React.FC<{
                 invoice.customer ||
                 s("اطلاعات خریدار ارائه نشده", "Buyer details not provided")}
           </strong>
+          {company && buyer?.name && (
+            <p>
+              {s("نماینده خریدار", "Buyer contact")}: {buyer.name}
+            </p>
+          )}
           {buyer?.nationalId && (
             <p>
               {s(
@@ -117,11 +140,20 @@ export const InvoiceDocument: React.FC<{
               {s("کد اقتصادی", "Economic code")}: {n(buyer.economicCode)}
             </p>
           )}
-          {buyer?.address && (
+          {company && buyer?.registrationNumber && (
             <p>
-              {buyer.address} {n(buyer.postalCode)}
+              {s("شماره ثبت", "Registration number")}:{" "}
+              {n(buyer.registrationNumber)}
             </p>
           )}
+          {buyer?.address && (
+            <p>
+              {s("نشانی", "Address")}: {n(buyer.address)}
+            </p>
+          )}
+          {buyer?.postalCode && <p>{s("کد پستی", "Postal code")}: <bdi>{n(buyer.postalCode)}</bdi></p>}
+          {buyer?.phone && <p>{s("شماره تماس", "Phone")}: <bdi dir="ltr">{n(buyer.phone)}</bdi></p>}
+          {buyer?.email && <p>{s("ایمیل", "Email")}: <bdi dir="ltr">{buyer.email}</bdi></p>}
         </div>
       </section>
       <dl className="invoice-metadata">
@@ -131,7 +163,13 @@ export const InvoiceDocument: React.FC<{
         </div>
         <div>
           <dt>{s("تاریخ صدور", "Issue date")}</dt>
-          <dd>{n(invoice.issueDate)}</dd>
+          <dd>
+            {n(
+              /^\d{4}-\d{2}-\d{2}/.test(invoice.issueDate)
+                ? panelDate(invoice.issueDate, fa)
+                : invoice.issueDate,
+            )}
+          </dd>
         </div>
         <div>
           <dt>{s("سررسید", "Due date")}</dt>
@@ -162,21 +200,37 @@ export const InvoiceDocument: React.FC<{
           </div>
         ))}
       </section>
+      {paid && (
+        <section className="invoice-payments">
+          <strong className="invoice-label">{invoice.demo
+            ? s("سوابق پرداخت نمونه", "Sample payment history") : s("سوابق پرداخت", "Payment history")}</strong>
+          {!!invoice.payments?.length ? invoice.payments.map((payment, index) => {
+            const method = paymentMethods.find((item) => item.id === payment.method);
+            const name = method ? s(method.fa, method.en)
+              : payment.method === "wallet" ? s("کیف پول", "Wallet")
+              : payment.method === "online" ? s("درگاه آنلاین", "Online gateway")
+              : historicalPaymentNames[payment.method ?? ""] ?? s("روش پرداخت ثبت نشده", "Payment method not recorded");
+            return <div key={index} className="invoice-payment-row">
+              <p><strong>{name}</strong> · {n(panelDate(payment.paidAt, fa))} · {money(invoice.currency === "IRR" ? payment.amountToman * 10 : payment.amountToman)}</p>
+              {payment.reference && <p>{s("شناسه پیگیری", "Reference")}: <bdi dir="ltr">{n(payment.reference)}</bdi></p>}
+              {!invoice.demo && payment.method && invoicePaymentNotes[payment.method] && <p>{invoicePaymentNotes[payment.method][copyIndex]}</p>}
+            </div>;
+          }) : <p>{s("جزئیات تأییدشدهٔ تراکنش برای این سند ثبت نشده است.", "Verified transaction details are unavailable for this document.")}</p>}
+        </section>
+      )}
+      {!!invoice.softwareSelections?.length && <section className="invoice-payments">
+        <strong className="invoice-label">{s("نرم‌افزارِ تأییدشده در استعلام","Software confirmed in quote")}</strong>
+        {invoice.softwareSelections.map(selection=><div className="invoice-payment-row" key={selection.cartItemId}>
+          <bdi>{findVpsApp(selection.appId)?.name || selection.appId} · {selection.version}</bdi>
+          <span>{s("هزینهٔ مجوز","License cost")}</span>
+          <span><bdi>{n(selection.licenseToman.toLocaleString("en-US"))}</bdi> {s("تومان","Toman")}</span>
+        </div>)}
+      </section>}
       <section className="invoice-bottom">
         <div className="invoice-note">
           <strong>{s("یادداشت صورتحساب", "Invoice notes")}</strong>
-          <p>
-            {s(
-              "شناسه صورتحساب را در مکاتبات و رسید پرداخت درج کنید.",
-              "Include the invoice number in correspondence and payment receipts.",
-            )}
-          </p>
-          <p>
-            {s(
-              "کارمزد بانک یا شبکه پرداخت هنگام پرداخت اعلام می‌شود.",
-              "Bank or network charges are disclosed at checkout.",
-            )}
-          </p>
+          <p>{note}</p>
+          {invoice.officialNumber && <p>{invoiceNotes.official[copyIndex]}</p>}
           {invoice.currency === "IRR" && (
             <p>
               {s(
@@ -191,21 +245,34 @@ export const InvoiceDocument: React.FC<{
               {n(invoice.officialNumber)}
             </p>
           )}
+          {invoice.officialIssuedAt && <p>{s("تاریخ صدور رسمی", "Official issue date")}: {n(panelDate(invoice.officialIssuedAt,fa))}</p>}
         </div>
         <dl className="invoice-totals">
           <div>
             <dt>{s("جمع خدمات", "Subtotal")}</dt>
             <dd>{money(subtotal)}</dd>
           </div>
-          {invoice.discount !== undefined && (
-            <div>
-              <dt>{s("تخفیف", "Discount")}</dt>
-              <dd>{money(invoice.discount)}</dd>
+          {discounts.map((discount, index) => (
+            <div key={index}>
+              <dt>{discount.title[fa ? "fa" : "en"]}{discount.percent !== undefined ? " (" + n(discount.percent) + s("٪", "%") + ")" : ""}</dt>
+              <dd>{money(discount.amount)}</dd>
             </div>
+          ))}
+          {(invoice.discount ?? 0) > 0 && (
+            <>
+            <div>
+              <dt>{s("جمع تخفیف", "Total discount")}</dt>
+              <dd>{money(invoice.discount!)}</dd>
+            </div>
+            <div>
+              <dt>{s("مبلغ پس از تخفیف", "After discounts")}</dt>
+              <dd>{money(subtotal - invoice.discount!)}</dd>
+            </div>
+            </>
           )}
           {invoice.tax !== undefined && (
             <div>
-              <dt>{s("مالیات ارزش افزوده (۱۰٪)", "VAT (10%)")}</dt>
+              <dt>{s("مالیات ارزش افزوده", "VAT")}</dt>
               <dd>{money(invoice.tax)}</dd>
             </div>
           )}
@@ -214,7 +281,7 @@ export const InvoiceDocument: React.FC<{
               {invoice.status === "Cancelled"
                 ? s("جمع سند لغوشده", "Cancelled total")
                 : paid
-                  ? s("مبلغ پرداخت شده", "Amount paid")
+                  ? s("جمع صورتحساب", "Invoice total")
                   : s("مبلغ قابل پرداخت", "Amount due")}
             </dt>
             <dd>{money(total)}</dd>

@@ -61,7 +61,7 @@ export function PublicBack({ title }: { title: string }) {
 }
 export function DepartmentContact() {
   const { s, fa } = useSiteCopy(),
-    icons = [Headphones, Wallet, ShoppingBag, ShieldCheck];
+    icons = { technical: Headphones, billing: Wallet, sales: ShoppingBag, security: ShieldCheck };
   return (
     <section className="nv-departments">
       <div className="nv-container">
@@ -89,8 +89,8 @@ export function DepartmentContact() {
           </Link>
         </div>
         <div className="nv-department-grid">
-          {supportDepartments.map((d, i) => {
-            const Icon = icons[i];
+          {supportDepartments.map((d) => {
+            const Icon = icons[d.id as keyof typeof icons] ?? Headphones;
             return (
               <Link
                 key={d.id}

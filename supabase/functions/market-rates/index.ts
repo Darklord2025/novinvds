@@ -15,7 +15,7 @@ Deno.serve(async (req) => {
       key = Deno.env.get("PANEL_PROVIDER_KEY");
     return new Response(
       JSON.stringify(
-        await fetchMarketSnapshot(url && key ? { url, key } : undefined),
+        await fetchMarketSnapshot(url && key ? { url, key } : undefined,Deno.env.get("PANEL_FX_SOURCE_URL")),
       ),
       { headers },
     );

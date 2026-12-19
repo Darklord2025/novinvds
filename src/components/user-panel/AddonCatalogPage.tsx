@@ -3,18 +3,19 @@ import type { ServiceKind } from "@/data/userServices";
 import React, { useState } from "react";
 import { useCart } from "@/contexts/CartContext";
 
-import { addonsFor, addonCategories, toggleAddon } from "@/data/serviceAddons";
+import { licenceOnly, addonsFor, addonCategories, toggleAddon } from "@/data/serviceAddons";
 import { categoryLabel } from "@/lib/panel-model";
 import { Button } from "@/components/ui/button";
 import { PanelHeading, usePanelCopy } from "./PanelPrimitives";
 export default function AddonCatalogPage() {
-  const { userServices } = useServiceCatalog();
+  const { userServices,preview } = useServiceCatalog();
   const { fa, s, money } = usePanelCopy();
   const [kind, setKind] = useState<ServiceKind>("vps"),
     [serviceId, setServiceId] = useState(""),
     [selected, setSelected] = useState<string[]>([]);
-  const { addItem } = useCart();
-  const items = addonsFor(kind);
+  const { addItems } = useCart();
+  const target=userServices.find(s=>s.id===serviceId&&s.kind===kind);
+  const items = addonsFor(kind).filter(a=>!licenceOnly(a.id) && (preview||(target?.status==="active"&&Array.isArray(target.availableAddonIds)&&target.availableAddonIds.includes(a.id))));
   return (
     <div className="space-y-6">
       <PanelHeading
@@ -58,19 +59,20 @@ export default function AddonCatalogPage() {
         className="rounded-xl border bg-card p-3 w-full"
         aria-label={s("سرویس مقصد", "Target service")}
         value={serviceId}
-        onChange={(e) => setServiceId(e.target.value)}
+        onChange={(e) => {setSelected([]);setServiceId(e.target.value)}}
       >
         <option value="">
           {s("سرویس مقصد را انتخاب کنید", "Select the target service")}
         </option>
         {userServices
-          .filter((v) => v.kind === kind)
+          .filter((v) => v.kind === kind && (preview||v.status==="active"))
           .map((v) => (
             <option key={v.id} value={v.id}>
               {v.id} · {v.name}
             </option>
           ))}
       </select>
+      {target&&!items.length&&<p role="status">{s("افزونه‌ای برای این سرویس تأیید نشده است.","No approved add-ons for this service.")}</p>}
       {Object.entries(addonCategories).map(([category, label]) => {
         const options = items.filter((a) => a.category === category);
         return options.length ? (
@@ -110,11 +112,11 @@ export default function AddonCatalogPage() {
         ) : null;
       })}
       <Button
-        disabled={!serviceId || !selected.length}
+        disabled={!target || !selected.length || selected.some(id=>!items.some(item=>item.id===id))}
         onClick={() =>
-          selected.forEach((id) => {
+          addItems(selected.map((id) => {
             const a = items.find((v) => v.id === id)!;
-            addItem({
+            return {
               id: "addon-" + serviceId + "-" + id,
               name: a.name,
               type: "addon",
@@ -134,8 +136,8 @@ export default function AddonCatalogPage() {
                 requiresQuote: true,
                 pricingStatus: "proposal",
               },
-            });
-          })
+            };
+          }))
         }
       >
         {s("افزودن انتخاب‌ها به سبد خرید", "Add selected add-ons to cart")}

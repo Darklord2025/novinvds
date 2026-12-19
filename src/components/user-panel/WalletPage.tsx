@@ -1,5 +1,8 @@
+import {spendingForecast} from "@/lib/spending-forecast";
+import {DebtOverview} from "./DebtOverview";
 import { normalizeDigits } from "@/lib/localized-number";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Wallet,
   ArrowDownLeft,
@@ -29,14 +32,25 @@ import {
   PanelHeading,
   usePanelCopy,
 } from "./PanelPrimitives";
+import CommissionWallet from "./CommissionWallet";
+import { WalletFundingHistory } from "./WalletTopUpPage";
 export default function WalletPage({
   onNavigate = () => {},
 }: {
   onNavigate?: (tab: string) => void;
 }) {
   const { data, action, preview } = usePanelData();
-  const { s, n, money } = usePanelCopy();
+  const [,setParams]=useSearchParams();
+  const { s, n, money, rawMoney } = usePanelCopy();
   const summary = accountWallet(data);
+  const forecast=spendingForecast(data.ledger,summary.balance,data.walletAlerts?.monthlySpendingToman);
+  const walletAlerts = data.walletAlerts ?? (preview ? {
+    belowThreshold:summary.balance<data.preferences.thresholdToman,
+    monthlyBudgetReached:false,
+    monthlySpendingToman:0,
+  } : undefined);
+  const [withdrawal,setWithdrawal] = useState<{walletKind:"credit"|"commission";balance:number}>();
+  const [commissionRevision,setCommissionRevision] = useState(0);
   const [open, setOpen] = useState(false),
     [source, setSource] = useState("saved"),
     [amount, setAmount] = useState(""),
@@ -45,10 +59,22 @@ export default function WalletPage({
     [confirmed, setConfirmed] = useState(false),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
+  const withdrawalKey = useRef<{ draft: string; key: string }>();
+  function openWithdrawal(walletKind: "credit" | "commission", balance: number) {
+      withdrawalKey.current = undefined;
+    setWithdrawal({walletKind,balance});
+    setAmount("");
+    setIban("");
+    setOwner("");
+    setSource("saved");
+    setConfirmed(false);
+    setMessage("");
+    setOpen(true);
+  }
   async function withdraw(e: React.FormEvent) {
     e.preventDefault();
     const value = Number(normalizeDigits(amount).replace(/[^\d]/g, ""));
-    if (!value || value > summary.balance || !confirmed) {
+    if (!withdrawal || !value || value > withdrawal.balance || !confirmed || busy) {
       setMessage(
         s(
           "مبلغ و مالکیت حساب را بررسی کنید.",
@@ -68,8 +94,12 @@ export default function WalletPage({
     }
     setBusy(true);
     try {
+      const draft = JSON.stringify([withdrawal.walletKind, value, source, iban]);
+      if (withdrawalKey.current?.draft !== draft) withdrawalKey.current = {draft,key:crypto.randomUUID()};
       const r = await action("withdraw", {
+        requestKey: withdrawalKey.current.key,
         amountToman: value,
+        walletKind:withdrawal.walletKind,
         source,
         iban: source === "other" ? iban : undefined,
         owner: source === "other" ? owner : undefined,
@@ -85,8 +115,15 @@ export default function WalletPage({
               "Withdrawal request submitted for review.",
             ),
       );
+      withdrawalKey.current = undefined;
       setIban("");
       setOwner("");
+      setAmount("");
+      setConfirmed(false);
+      if (withdrawal.walletKind === "commission") {
+        setCommissionRevision(value => value+1);
+      }
+      setWithdrawal({...withdrawal,balance:withdrawal.balance-value});
     } catch (e) {
       setMessage((e as Error).message);
     } finally {
@@ -98,12 +135,20 @@ export default function WalletPage({
       <PanelHeading
         title={s("مدیریت کیف پول", "Wallet management")}
         subtitle={s(
-          "واریز، برداشت و ریز مصرف، همگی به تومان",
-          "Deposits, withdrawals and usage, all in Toman",
+          "واریز، برداشت و ریز مصرف با تسویه به تومان",
+          "Deposits, withdrawals and usage · settlement in Toman",
         )}
         action={
           <Button
-            onClick={() => onNavigate("wallet-topup")}
+            onClick={() => {
+              setParams(previous=>{
+                const next=new URLSearchParams(previous);
+                next.set("tab","wallet-topup");
+                next.delete("funding");
+                return next;
+              });
+              onNavigate("wallet-topup");
+            }}
             className="rounded-xl gap-2"
           >
             <Plus size={17} />
@@ -111,6 +156,41 @@ export default function WalletPage({
           </Button>
         }
       />
+      {data.credit&&<DebtOverview credit={data.credit}/>}
+      <details className="rounded-xl border p-4 bg-card text-sm">
+        <summary className="cursor-pointer font-medium">{s("مصرف و پیش‌بینی اعتبار","Spending and credit forecast")}</summary>
+        {forecast ? <>
+          <dl className="grid sm:grid-cols-2 gap-3 py-3">
+            {[[s("امروز","Today"),money(forecast.today)],[s("ماه جاری","This month"),money(forecast.total)],
+              [s("هفت روز اخیر","Last seven days"),data.creditLedgerComplete===true?money(forecast.week):"—"],
+              [s("ماه گذشته","Previous month"),data.creditLedgerComplete===true?money(forecast.previous):"—"],
+              [s("هزینه تخمینی پایان ماه","Estimated month-end spend"),forecast.projected===null?"—":money(forecast.projected)],
+              [s("مانده تخمینی اعتبار (روز)","Estimated credit remaining (days)"),forecast.remaining===null?"—":n(forecast.remaining)]].map(([label,value])=>
+              <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
+          </dl>
+          {!data.creditLedgerComplete&&<p className="text-muted-foreground">{s("جمع دوره‌های قبل به سابقه کامل کیف پول نیاز دارد.","Historical totals require the full credit ledger.")}</p>}
+          <small>{s("مبنای تخمین، میانگین مصرف تأییدشده در روزهای کامل ماه میلادی به وقت تهران است. تا ثبت مصرف در یک روز کامل، تخمین نمایش داده نمی‌شود.","Estimates use average confirmed spending over completed days this calendar month (Tehran time). A completed day with spending is required.")}</small>
+        </> : <p className="pt-2">{s("اطلاعات تأییدشده برای محاسبه کافی نیست.","Insufficient confirmed data for a forecast.")}</p>}
+      </details>
+      {(preview || data.financeReview) && <Button variant="outline" onClick={() => onNavigate("finance-bank")}>
+        {s("صف بررسی امور مالی","Finance review queue")}
+      </Button>}
+      {walletAlerts && (walletAlerts.belowThreshold || data.preferences.monthlyBudgetToman > 0) && (
+        <div className="rounded-xl border bg-card p-4 text-sm space-y-2">
+          {walletAlerts.belowThreshold && <p className="font-medium">
+            {s("موجودی قابل استفاده کمتر از آستانه است.","Available balance is below your threshold.")}{" "}
+            {rawMoney(data.preferences.thresholdToman)}
+          </p>}
+          {data.preferences.monthlyBudgetToman > 0 && <p>
+            {s("هزینهٔ تأییدشدهٔ این ماه","Confirmed spending this month")}{" "}
+            {rawMoney(walletAlerts.monthlySpendingToman)} / {rawMoney(data.preferences.monthlyBudgetToman)}
+            {walletAlerts.monthlyBudgetReached && <> · {s("به سقف بودجه رسیده‌اید.","Budget reached.")}</>}
+          </p>}
+          <Button variant="link" className="h-auto p-0" onClick={() => onNavigate("profile")}>
+            {s("تنظیمات اعلان‌ها","Notification preferences")}
+          </Button>
+        </div>
+      )}
       <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <ColorStat
           title={s("موجودی قابل استفاده", "Available balance")}
@@ -165,19 +245,9 @@ export default function WalletPage({
           </CardHeader>
           <CardContent className="space-y-3">
             <Button
-              className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 justify-between h-14"
-              onClick={() => onNavigate("wallet-topup")}
-            >
-              {s("واریز به کیف پول", "Add funds")}
-              <ArrowDownLeft />
-            </Button>
-            <Button
               variant="outline"
               className="w-full rounded-xl justify-between h-14"
-              onClick={() => {
-                setOpen(true);
-                setMessage("");
-              }}
+              onClick={() => openWithdrawal("credit",summary.balance)}
             >
               {s("درخواست برداشت", "Request withdrawal")}
               <ArrowUpRight />
@@ -225,11 +295,15 @@ export default function WalletPage({
           ))}
         </CardContent>
       </Card>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <WalletFundingHistory />
+      <CommissionWallet onNavigate={onNavigate} revision={commissionRevision}
+        onWithdraw={balance => openWithdrawal("commission",balance)} />
+      <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {s("درخواست برداشت موجودی", "Request a withdrawal")}
+              {withdrawal?.walletKind === "commission" ? s("درخواست برداشت پورسانت","Request commission withdrawal")
+                : s("درخواست برداشت موجودی", "Request a withdrawal")}
             </DialogTitle>
             <DialogDescription>
               {s(

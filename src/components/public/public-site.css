@@ -1075,11 +1075,7 @@
 }
 .nv-configurator {
   padding-block: 40px 70px;
-  --background: 210 40% 98%;
-  --foreground: 222 47% 11%;
-  --card: 0 0% 100%;
-  --muted: 210 40% 96%;
-  --muted-foreground: 215 16% 47%;
+  /* Inherit matching surface and text tokens from the active site theme. */
 }
 .nv-profile-select {
   display: flex;

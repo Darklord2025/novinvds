@@ -1,4 +1,6 @@
+import CommissionWallet from "./CommissionWallet";
 import AffiliateTerms from "./AffiliateTerms";
+import AffiliateCampaigns from "./AffiliateCampaigns";
 import MarketingBanners from "./MarketingBanners";
 import ReferralReward from "./ReferralReward";
 import { useState } from "react";
@@ -22,8 +24,10 @@ import { Input } from "@/components/ui/input";
 import BrandLogo from "@/components/BrandLogo";
 export default function AffiliateCenter({
   onWallet,
+  onNavigate,
 }: {
   onWallet?: () => void;
+  onNavigate: (path: string) => void;
 }) {
   const { fa, s, n, money } = usePanelCopy();
   const { data, preview, createTicket } = usePanelData();
@@ -65,20 +69,8 @@ export default function AffiliateCenter({
   return (
     <div className="space-y-6" dir={fa ? "rtl" : "ltr"}>
       <ReferralReward />
-      <section className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5 space-y-3">
-        <h2 className="font-bold">
-          {s("پورسانت در کیف پول شما", "Commission in your wallet")}
-        </h2>
-        <p className="text-sm leading-7">
-          {s(
-            "پورسانت خرید تأییدشده، پس از تأیید همکاری و نرخ قرارداد، مستقیم به کیف پول واریز می‌شود؛ برای خرید سرویس یا درخواست برداشت از همان موجودی استفاده کنید.",
-            "Commission on verified purchases is credited directly to your wallet after program and contract-rate approval. Use that balance to buy services or request a withdrawal.",
-          )}
-        </p>
-        <Button onClick={onWallet}>
-          {s("مدیریت کیف پول", "Manage wallet")}
-        </Button>
-      </section>
+      <AffiliateCampaigns />
+      <CommissionWallet onNavigate={onNavigate} onCreditWallet={onWallet} />
       <PanelHeading
         title={s("مرکز همکاری در فروش", "Affiliate center")}
         subtitle={s(

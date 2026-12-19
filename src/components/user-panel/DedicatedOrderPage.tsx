@@ -51,7 +51,7 @@ export default function DedicatedOrderPage({
   initialCountry?: string;
   initialDatacenter?: string;
 }) {
-  const { s, n, money, fa } = usePanelCopy();
+  const { s, n, original:money, fa } = usePanelCopy();
   const [step, setStep] = useState(1);
   const [datacenter, setDatacenter] = useState(initialDatacenter);
   const [c, setC] = useState(newDedicatedConfig());
@@ -542,7 +542,7 @@ export default function DedicatedOrderPage({
         </section>
       </div>
       <div hidden={!reviewOnly && step !== 3}>
-        <OperatingSystemPicker
+        <OperatingSystemPicker allowHypervisor
           value={os}
           onChange={setOs}
           panel={panel}

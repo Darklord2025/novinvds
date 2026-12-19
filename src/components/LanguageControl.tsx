@@ -7,7 +7,15 @@ export default function LanguageControl() {
     <Button
       variant="ghost"
       size="sm"
-      onClick={() => setLanguage(language === "fa" ? "en" : "fa")}
+      onClick={() => {
+        const next = language === "fa" ? "en" : "fa";
+        const url = new URL(location.href);
+        if (url.searchParams.has("lang")) {
+          url.searchParams.set("lang", next);
+          history.replaceState(history.state, "", url);
+        }
+        setLanguage(next);
+      }}
       aria-label={
         language === "fa" ? "Switch to English" : "تغییر زبان به فارسی"
       }

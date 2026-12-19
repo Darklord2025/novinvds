@@ -21,7 +21,7 @@ const DomainPricingSection: React.FC = () => {
         </div>
         
         <div className="text-center mt-12">
-          <Link to="/domain" className="inline-flex items-center text-blue-600 hover:text-blue-800 font-medium">
+          <Link to="/domain" className="inline-flex items-center text-blue-600 hover:text-blue-800 dark:text-blue-300 dark:hover:text-blue-200 font-medium">
             مشاهده همه پسوندها <ArrowRight size={16} className="mr-2" />
           </Link>
         </div>

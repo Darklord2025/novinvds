@@ -22,8 +22,6 @@ export default function PublicServerCatalog({
       ? [
           ["order-vps-linux", "لینوکس", "Linux"],
           ["order-vps-windows", "ویندوز", "Windows"],
-          ["order-vps-linux-ir", "لینوکس ایران", "Iran Linux"],
-          ["order-vps-windows-ir", "ویندوز ایران", "Iran Windows"],
           ["order-vps-hourly", "ساعتی", "Hourly"],
           ["order-vps-daily", "روزانه", "Daily"],
           ["order-vps-multilocation", "چند لوکیشن", "Multi-location"],
@@ -49,7 +47,8 @@ export default function PublicServerCatalog({
       : s("سرور اختصاصی نوین", "Novin dedicated servers");
   const order = (it: any) => {
     addItem({
-      id: kind + "-" + (it.supplierPlanId || it.plan?.id || Date.now()),
+      id: kind + "-" + (it.supplierPlanId || it.plan?.id || Date.now()) +
+        (it.softwareRequest ? "-" + [it.softwareRequest.appId,it.location,it.osSelection?.product,it.osSelection?.version,it.billingPeriod].map(encodeURIComponent).join("-") : ""),
       name: title + " — " + (it.plan?.name || ""),
       type: kind,
       price: it.price || 0,
@@ -61,11 +60,11 @@ export default function PublicServerCatalog({
               it.plan?.cpu + " vCPU",
               it.plan?.ram + " GB RAM",
               it.plan?.disk + " GB " + it.plan?.diskType,
+              ...(it.softwareRequest ? [s("استعلام نرم‌افزار","Software quote")+" · "+it.softwareRequest.appId] : []),
             ]
           : [it.plan?.cpu, it.plan?.ram, it.plan?.disk].filter(Boolean),
       meta: { ...it, requiresQuote: true },
     });
-    navigate("/user-panel?tab=cart");
   };
   return (
     <>

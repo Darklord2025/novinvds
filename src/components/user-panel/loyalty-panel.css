@@ -1,0 +1,66 @@
+.nv-club {
+  --club-cyan: #0e7490;
+  --club-ink: #08244b;
+  --club-line: hsl(var(--border));
+}
+.dark .nv-club { --club-cyan: #67e8f9; }
+.nv-club-hero {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  align-items: center;
+  justify-items: start;
+  gap: clamp(1rem, 4vw, 2.5rem);
+  padding: clamp(1rem, 4vw, 2.6rem);
+  border: 1px solid #28618b;
+  border-radius: 1.4rem;
+  color: #f8fafc;
+  background: radial-gradient(ellipse at 12% 8%, #136186, transparent 54%), linear-gradient(118deg, #071a36, #10335d);
+}
+.nv-club-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: repeating-linear-gradient(120deg, transparent 0 31px, #b9deff10 32px 33px);
+  mask-image: linear-gradient(120deg, #000, transparent 70%);
+  pointer-events: none;
+}
+.nv-club-hero-copy { width: 100%; }
+.nv-club-kicker { color: #b4e7f2; font-size: .75rem; font-weight: 700; letter-spacing: .035em; }
+.nv-club-balance { font-size: clamp(1.8rem, 5vw, 3rem); font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.nv-club-emblem {
+  display: grid;
+  place-items: center;
+  width: clamp(4rem, 13vw, 7.8rem);
+  aspect-ratio: 1;
+  color: var(--tone, #a5eef7);
+  background: linear-gradient(145deg, #afdcf233, #2f639b22);
+  border: 1px solid #9ed4f273;
+  border-radius: 28%;
+  box-shadow: inset 0 1px #ffffff40, 0 14px 38px #04172d85;
+}
+.nv-club-track { overflow: hidden; height: .52rem; border-radius: 10rem; background: #c1def03c; }
+.nv-club-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#41adfb,#78f0df); transition: width .45s ease; }
+.nv-club-tier-base { --tone: #95e3ef; --tier-accent: #0e7490; }
+.nv-club-tier-silver { --tone: #e2e8f0; --tier-accent: #61708b; }
+.nv-club-tier-gold { --tone: #fde68a; --tier-accent: #a06008; }
+.nv-club-tier-platinum { --tone: #c6ceff; --tier-accent: #6355ac; }
+.dark .nv-club-tier { --tier-accent: var(--tone); }
+.nv-club-tier, .nv-club-section, .nv-club-reward { min-width: 0; border: 1px solid var(--club-line); border-radius: 1rem; background: hsl(var(--card)); }
+.nv-club-tier { padding: .85rem; display: grid; justify-items: start; align-content: start; gap: .42rem; }
+.nv-club-tier[aria-current="step"] { border-color: var(--tier-accent); background: color-mix(in srgb,var(--tier-accent) 9%,hsl(var(--card))); }
+.nv-club-tier-icon { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: .78rem; color: var(--tier-accent,var(--club-cyan)); background: color-mix(in srgb, currentColor 12%,transparent); }
+.nv-club-section { padding: clamp(1rem, 3vw, 1.45rem); }
+.nv-club-section h2 > svg, .nv-club-empty > svg { color: var(--club-cyan); }
+.nv-club-reward { padding: .95rem; background: linear-gradient(135deg,#178baf0c,transparent 75%),hsl(var(--card)); }
+.nv-club-tag { border: 1px solid var(--club-line); border-radius: 999px; padding: .27rem .55rem; font-size: .77rem; font-weight: 700; white-space: nowrap; }
+.nv-club-empty { display: grid; justify-items: center; gap: .65rem; text-align: center; border: 1px dashed var(--club-line); border-radius: .9rem; background: hsl(var(--muted) / .38); padding: 1.4rem .85rem; }
+.nv-club-positive { color: var(--club-cyan); }
+@media (min-width: 640px) { .nv-club-hero { grid-template-columns: auto minmax(0, 1fr); } }
+@media (prefers-reduced-motion: no-preference) {
+  .nv-club-emblem, .nv-club-balance { animation: nv-club-reveal .35s ease-out both; }
+  @keyframes nv-club-reveal { from { transform: translateY(4px); opacity: .66; } }
+}
+@media (prefers-reduced-motion: reduce) { .nv-club-track > span { transition: none; } }

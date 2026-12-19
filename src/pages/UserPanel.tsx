@@ -1,25 +1,27 @@
 import AccountChallenge from "@/components/AccountChallenge";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import UserPanelLayout from "@/components/user-panel/UserPanelLayout";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Helmet } from "react-helmet-async";
 export default function UserPanel() {
-  const [verified, setVerified] = useState(false);
-  const [status, setStatus] = useState<"loading" | "in" | "out">("loading");
+  const [verifiedAccount, setVerifiedAccount] = useState("");
+  const reverify = useCallback(() => setVerifiedAccount(""), []);
+  const [account, setAccount] = useState<string | null>(null);
   const { language } = useLanguage();
   useEffect(() => {
-    let live = true;
+    let live = true, receivedAuthEvent = false;
     supabase.auth.getSession().then(({ data, error }) => {
-      if (live) setStatus(!error && data.session ? "in" : "out");
+      if (live && !receivedAuthEvent) setAccount(!error && data.session ? data.session.user.id : "");
     });
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (live) {
-        setStatus(session ? "in" : "out");
-        if (!session) setVerified(false);
+        receivedAuthEvent = true;
+        setAccount(session?.user.id ?? "");
+        if (!session) setVerifiedAccount("");
       }
     });
     return () => {
@@ -27,13 +29,13 @@ export default function UserPanel() {
       subscription.unsubscribe();
     };
   }, []);
-  if (status === "loading")
+  if (account === null)
     return (
       <p className="p-6" role="status">
         {language === "fa" ? "" : ""}
       </p>
     );
-  if (status === "out")
+  if (!account)
     return (
       <Navigate
         to={
@@ -43,10 +45,10 @@ export default function UserPanel() {
         replace
       />
     );
-  if (!verified)
+  if (verifiedAccount !== account)
     return (
       <main className="min-h-screen grid place-items-center bg-background p-5">
-        <AccountChallenge onVerified={() => setVerified(true)} />
+        <AccountChallenge key={account} onVerified={() => setVerifiedAccount(account)} />
       </main>
     );
   return (
@@ -58,7 +60,7 @@ export default function UserPanel() {
             : "User panel | NovinVDS"}
         </title>
       </Helmet>
-      <UserPanelLayout />
+      <UserPanelLayout key={account} onReverify={reverify} />
     </div>
   );
 }

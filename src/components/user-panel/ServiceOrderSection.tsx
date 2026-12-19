@@ -89,7 +89,7 @@ export default function ServiceOrderSection({
         "کنترل‌پنل، بکاپ و شبکه در کنار سرویس سازگار",
         "Control panels, backup and network options for compatible services",
       ),
-      links: [["modules", "انتخاب برای سرویس من", "Choose for my service"]],
+      links: [["licenses","لایسنس","Licences"],["modules", "انتخاب برای سرویس من", "Choose for my service"]],
     },
     {
       id: "support",
@@ -117,7 +117,7 @@ export default function ServiceOrderSection({
         {groups.map((g) => (
           <article
             key={g.id}
-            className="rounded-2xl border bg-card overflow-hidden"
+            className="nv-panel-card !p-0 overflow-hidden"
           >
             <header className={"p-5 text-white bg-gradient-to-br " + g.color}>
               <g.icon className="mb-3" />

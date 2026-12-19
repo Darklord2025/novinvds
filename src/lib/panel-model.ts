@@ -1,17 +1,25 @@
+import { canonicalDomain } from "../../supabase/functions/_shared/domain-name";
+export { canonicalDomain };
 import type {TicketContext} from "../../supabase/functions/_shared/support-routing";
 import type { UnifiedService, UnifiedDomain } from "@/data/userServices";
 import type { InvoiceData } from "./billing";
+import type { TicketFile } from "../../supabase/functions/_shared/ticket-files";
 export type TicketState = "open" | "answered" | "closed";
+export interface TicketReference { id: string; number: number; subject: string }
 export interface PanelTicket {
   id: string;
   number: number;
   subject: string;
   department: string;
   context?: TicketContext;
+  reference?: TicketReference;
+  invoiceId?: string;
+  commissionTransferId?: string;
+  staffReadOnly?: boolean;
   status: TicketState;
   createdAt: string;
   survey?: { rating: number; comment: string; at: string };
-  messages: { body: string; at: string; sender: "customer" | "support" }[];
+  messages: { body: string; at: string; sender: "customer" | "support"; attachments?: TicketFile[] }[];
 }
 export interface LedgerEntry {
   id: string;
@@ -34,6 +42,7 @@ export interface AccountProfile {
   postalCode: string;
   address: string;
   email: string;
+  phone: string;
   username: string;
 }
 export interface PanelPreferences {
@@ -46,9 +55,27 @@ export interface PanelPreferences {
   wallet: boolean;
   marketing: boolean;
   thresholdToman: number;
+  monthlyBudgetToman: number;
+}
+export interface PanelUpdate {
+  id:string; kind:"service"|"feature"|"offer"|"maintenance"|"urgent"|"guide";
+  title:{fa:string;en:string}; body:{fa:string;en:string}; href?:string;
+  important:boolean; publishedAt:string; read?:boolean;
+}
+export interface LoyaltySummary {
+  balance: number;
+  level: {id:string;rank:number;threshold:number;title:{fa:string;en:string}};
 }
 export interface PanelSnapshot {
+  financeReview?: boolean;
+  settingsScope?:string;
+  creditLedgerComplete?:boolean;
+  walletAlerts?: {belowThreshold:boolean;monthlyBudgetReached:boolean;monthlySpendingToman:number};
+  loyalty?: LoyaltySummary;
+  updates?: PanelUpdate[];
+  credit?: import("@/lib/credit-policy").Credit;
   notifications?: {
+    severity?: import("@/components/ui/panel-notice").Severity;
     id: string;
     title: { fa: string; en: string };
     body: { fa: string; en: string };
@@ -94,6 +121,12 @@ export interface PanelSnapshot {
     createdAt: string;
     status: string;
     amountToman?: number;
+    walletKind?: "credit" | "commission";
+    serviceId?: string;
+    operation?: string;
+    deviceHistory?: {status:string;at:string}[];
+    fundingVersion?: number;
+    fundingCode?: string;
   }[];
 }
 export const emptyProfile: AccountProfile = {
@@ -106,6 +139,7 @@ export const emptyProfile: AccountProfile = {
   postalCode: "",
   address: "",
   email: "",
+  phone: "",
   username: "",
 };
 export const defaultPreferences: PanelPreferences = {
@@ -118,6 +152,7 @@ export const defaultPreferences: PanelPreferences = {
   wallet: true,
   marketing: false,
   thresholdToman: 100000,
+  monthlyBudgetToman: 0,
 };
 export const emptySnapshot = (): PanelSnapshot => ({
   services: [],
@@ -169,21 +204,6 @@ export function usageGroups(ledger: LedgerEntry[]) {
     );
   return Object.entries(groups).map(([name, value]) => ({ name, value }));
 }
-export function canonicalDomain(value: string) {
-  const raw = value.trim();
-  if (/[\s/:@?#\\]/.test(raw)) throw Error("Invalid domain");
-  const host = new URL("https://" + raw).hostname.toLowerCase();
-  if (
-    host.length > 253 ||
-    !host
-      .split(".")
-      .every((p) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(p)) ||
-    !/(?:^|\.)(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/.test(host) ||
-    !host.includes(".")
-  )
-    throw Error("Invalid domain");
-  return host;
-}
 export function validDomain(value: string) {
   try {
     canonicalDomain(value);
@@ -234,6 +254,7 @@ export const categoryLabel = (key: string, fa: boolean) =>
     deposit:["واریز به کیف پول","Wallet deposit"],
     withdraw:["برداشت از کیف پول","Wallet withdrawal"],
     affiliate:["پورسانت همکاری در فروش","Affiliate commission"],
+    "commission-transfer":["انتقال پورسانت به اعتبار","Commission transfer to credit"],
     refund:["بازگشت وجه","Refund"],
     payment:["پرداخت فاکتور","Invoice payment"],
     other: ["سایر", "Other"],
@@ -242,7 +263,9 @@ export const categoryLabel = (key: string, fa: boolean) =>
 export function accountWallet(data: PanelSnapshot) {
   const sum = walletSummary(data.ledger);
   const holds = data.requests.filter(
-    (r) => r.kind === "withdraw" && ["pending", "approved"].includes(r.status),
+    (r) => (r.kind === "withdraw" && r.walletKind !== "commission" && ["pending", "approved"].includes(r.status)) ||
+      (["ip-operation","recovery-operation","device-operation"].includes(r.kind) &&
+        ["pending","processing","provider-pending","review-required"].includes(r.status)),
   );
   const reserved = holds.reduce((n, r) => n + (r.amountToman || 0), 0);
   return {

@@ -3,13 +3,14 @@ import { useState } from "react";
 import { usePanelData } from "@/contexts/PanelDataContext";
 import { categoryLabel } from "@/lib/panel-model";
 import { panelDate } from "@/lib/panel-date";
+import { searchText } from "@/lib/localized-number";
 import { downloadCsv } from "@/lib/report-export";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PanelHeading, usePanelCopy } from "./PanelPrimitives";
 export default function TransactionsPage({ onBack }: { onBack?: () => void }) {
   const { data } = usePanelData();
-  const { s, n, fa, money } = usePanelCopy();
+  const { s, n, fa, money, displayUnit } = usePanelCopy();
   const [query, setQuery] = useState(""),
     [status, setStatus] = useState("all"),
     [direction, setDirection] = useState("all");
@@ -18,9 +19,8 @@ export default function TransactionsPage({ onBack }: { onBack?: () => void }) {
       (status === "all" || r.status === status) &&
       (direction === "all" ||
         (direction === "credit" ? r.amountToman > 0 : r.amountToman < 0)) &&
-      (r.description + r.id + categoryLabel(r.category, fa))
-        .toLowerCase()
-        .includes(query.toLowerCase()),
+      searchText([r.description, r.id, categoryLabel(r.category, fa)].join(" "))
+        .includes(searchText(query)),
   );
   const headers = [
       s("شناسه", "Reference"),
@@ -106,13 +106,13 @@ export default function TransactionsPage({ onBack }: { onBack?: () => void }) {
           {s("دانلود گزارش تراکنش", "Export transactions")}
         </Button>
       </div>
-      <div className="overflow-x-auto border rounded-2xl bg-card">
+      <div className="nv-ledger overflow-x-auto border rounded-2xl bg-card">
         <table className="w-full text-start text-sm">
           <thead className="bg-blue-500/5">
             <tr>
-              {headers.map((h) => (
-                <th key={h} className="p-4 text-start">
-                  {h}
+              {headers.map((h,index) => (
+                <th scope="col" key={h} className="p-4 text-start">
+                  {index===4 && displayUnit==="USD"?"USD":h}
                 </th>
               ))}
             </tr>
@@ -127,12 +127,13 @@ export default function TransactionsPage({ onBack }: { onBack?: () => void }) {
                       "p-4 " +
                       (j === 4
                         ? rows[i].amountToman > 0
-                          ? "text-emerald-600"
-                          : "text-rose-500"
+                          ? "text-emerald-700 dark:text-emerald-300"
+                          : "text-rose-700 dark:text-rose-300"
                         : "")
                     }
                   >
-                    {j === 4 ? money(rows[i].amountToman) : v}
+                    <span className="nv-ledger-label text-muted-foreground" aria-hidden="true">{j===4 && displayUnit==="USD"?"USD":headers[j]}</span>
+                    {j === 4 ? <bdi>{money(rows[i].amountToman)}</bdi> : <bdi>{v}</bdi>}
                   </td>
                 ))}
               </tr>

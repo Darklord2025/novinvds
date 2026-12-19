@@ -583,10 +583,7 @@ export default function PublicLanding() {
               {s("ورود به پنل سرویس‌ها", "Open the services panel")}
               <DirectionArrow />
             </Link>
-            <Link className="nv-launch-text-link" to="/network-store">
-              {s("فروشگاه تجهیزات شبکه", "Network equipment shop")}
-              <DirectionArrow />
-            </Link>
+
           </div>
           <ol>
             {[

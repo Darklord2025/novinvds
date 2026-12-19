@@ -24,7 +24,7 @@ export interface MarketSnapshot {
 }
 let cached: MarketSnapshot | null = null;
 let pending: Promise<MarketSnapshot> | null = null;
-async function json(url: string) {
+async function json(url: string): Promise<unknown> {
   const r = await fetch(url, {
     signal: AbortSignal.timeout(8000),
     redirect: "error",
@@ -32,12 +32,52 @@ async function json(url: string) {
   if (!r.ok) throw Error("Market source unavailable");
   return r.json();
 }
-const positive = (v: unknown) =>
-  Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : undefined;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function record(value: unknown): Record<string, unknown> | undefined {
+  return isRecord(value) ? value : undefined;
+}
+function positive(value: unknown): number | undefined {
+  if (typeof value !== "number" && typeof value !== "string") return undefined;
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : undefined;
+}
+function unixDate(value: unknown): string | undefined {
+  const seconds = positive(value);
+  if (seconds === undefined) return undefined;
+  const date = new Date(seconds * 1000);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : undefined;
+}
+interface DomainQuote {
+  extension: string;
+  baselineToman: number;
+  costFloorToman: number;
+  renewToman: number;
+  transferToman: number | null;
+  asOf: string;
+  source: string;
+}
+function domainQuote(value: unknown): DomainQuote | undefined {
+  const quote = record(value);
+  if (!quote) return undefined;
+  const baselineToman = positive(quote.baselineToman);
+  const costFloorToman = positive(quote.costFloorToman);
+  const renewToman = positive(quote.renewToman);
+  const transferToman = quote.transferToman ? positive(quote.transferToman) : null;
+  if (
+    typeof quote.extension !== "string" || !/^[a-z0-9.-]+$/.test(quote.extension) ||
+    baselineToman === undefined || costFloorToman === undefined || renewToman === undefined || transferToman === undefined ||
+    typeof quote.source !== "string" || !quote.source.startsWith("https://") ||
+    typeof quote.asOf !== "string" || !Number.isFinite(Date.parse(quote.asOf)) ||
+    Date.now() - Date.parse(quote.asOf) >= 3600000 || Date.parse(quote.asOf) > Date.now() + 60000
+  ) return undefined;
+  return { extension: quote.extension, baselineToman, costFloorToman, renewToman, transferToman, asOf: quote.asOf, source: quote.source };
+}
 export async function fetchMarketSnapshot(domainProvider?: {
   url: string;
   key: string;
-}): Promise<MarketSnapshot> {
+}, fxUrl = "https://open.er-api.com/v6/latest/USD"): Promise<MarketSnapshot> {
   if (cached && Date.now() - Date.parse(cached.receivedAt) < 60000)
     return cached;
   if (pending) return pending;
@@ -48,43 +88,36 @@ export async function fetchMarketSnapshot(domainProvider?: {
       errors: [],
     };
     const [fx, coins, local] = await Promise.allSettled([
-      json("https://open.er-api.com/v6/latest/USD"),
+      fxUrl.startsWith("https://")?json(fxUrl):Promise.reject(Error("Invalid rate source")),
       json(
         "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,tether&vs_currencies=usd&include_last_updated_at=true",
       ),
       json("https://api.wallex.ir/v1/markets"),
     ]);
-    if (
-      fx.status === "fulfilled" &&
-      fx.value.result === "success" &&
-      positive(fx.value.rates?.IRR) &&
-      positive(fx.value.time_last_update_unix)
-    ) {
-      result.usdToman = Number(fx.value.rates.IRR) / 10;
-      result.eurToman = positive(fx.value.rates.EUR)
-        ? result.usdToman / Number(fx.value.rates.EUR)
-        : undefined;
-      result.fxAsOf = new Date(
-        Number(fx.value.time_last_update_unix) * 1000,
-      ).toISOString();
+    const fxBody = fx.status === "fulfilled" ? record(fx.value) : undefined;
+    const fxRates = record(fxBody?.rates);
+    const irr = positive(fxRates?.IRR), eur = positive(fxRates?.EUR);
+    const fxAsOf = unixDate(fxBody?.time_last_update_unix);
+    if (fxBody?.result === "success" && irr !== undefined && fxAsOf !== undefined) {
+      result.usdToman = irr / 10;
+      result.eurToman = eur !== undefined ? result.usdToman / eur : undefined;
+      result.fxAsOf = fxAsOf;
     } else result.errors.push("fx");
+    const coinPrices = coins.status === "fulfilled" ? record(coins.value) : undefined;
+    const localBody = local.status === "fulfilled" ? record(local.value) : undefined;
+    const localSymbols = record(record(localBody?.result)?.symbols);
     for (const [symbol, id] of [
       ["BTC", "bitcoin"],
       ["ETH", "ethereum"],
       ["USDT", "tether"],
     ]) {
-      const usd = coins.status === "fulfilled" ? coins.value[id] : undefined;
-      const market =
-        local.status === "fulfilled"
-          ? local.value.result?.symbols?.[symbol + "TMN"]
-          : undefined;
+      const usd = record(coinPrices?.[id]);
+      const market = record(localSymbols?.[symbol + "TMN"]);
       result.crypto.push({
         symbol,
         usd: positive(usd?.usd),
-        toman: positive(market?.stats?.lastPrice),
-        asOf: usd?.last_updated_at
-          ? new Date(usd.last_updated_at * 1000).toISOString()
-          : undefined,
+        toman: positive(record(market?.stats)?.lastPrice),
+        asOf: unixDate(usd?.last_updated_at),
         source: "CoinGecko USD / Wallex TMN",
       });
     }
@@ -105,23 +138,15 @@ export async function fetchMarketSnapshot(domainProvider?: {
           redirect: "error",
         });
         if (!response.ok) throw Error("Pricing unavailable");
-        const body = await response.json();
-        result.domainPrices = (body.prices || [])
-          .filter(
-            (p: any) =>
-              typeof p.extension === "string" &&
-              /^[a-z0-9.-]+$/.test(p.extension) &&
-              positive(p.baselineToman) &&
-              positive(p.costFloorToman) &&
-              positive(p.renewToman) &&
-              (!p.transferToman || positive(p.transferToman)) &&
-              typeof p.source === "string" &&
-              p.source.startsWith("https://") &&
-              Number.isFinite(Date.parse(p.asOf)) &&
-              Date.now() - Date.parse(p.asOf) < 3600000 &&
-              Date.parse(p.asOf) <= Date.now() + 60000,
-          )
-          .map((p: any) => ({
+        const body: unknown = await response.json();
+        const payload = record(body);
+        if (!payload) throw Error("Invalid domain pricing response");
+        const prices: unknown = payload.prices || [];
+        if (!Array.isArray(prices)) throw Error("Invalid domain pricing list");
+        result.domainPrices = prices
+          .map((value: unknown) => domainQuote(value))
+          .filter((quote): quote is DomainQuote => quote !== undefined)
+          .map((p) => ({
             extension: p.extension.replace(/^\./, ""),
             register: Math.max(
               Math.ceil(p.costFloorToman),

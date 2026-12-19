@@ -1,3 +1,6 @@
+import { useServicePrice } from "@/hooks/useServicePrice";
+import DollarEstimate from "./DollarEstimate";
+import { isApprovedLocation } from "../../../supabase/functions/_shared/multilocation-inventory";
 import CountryFlag from "@/components/public/CountryFlag";
 import { vpsLocationCountry } from "@/data/publicGeography";
 import BackButton from "./BackButton";
@@ -12,6 +15,10 @@ import {
 } from "@/data/vpsCatalog";
 import { usePanelCopy } from "./PanelPrimitives";
 import OperatingSystemPicker from "./OperatingSystemPicker";
+import { parseVpsIdentity } from "../../../supabase/functions/_shared/vps-identity";
+import { Input } from "@/components/ui/input";
+import VpsAppCatalog from "./VpsAppCatalog";
+import {findVpsApp,vpsAppCatalogVersion,vpsAppCompatibility} from "../../../supabase/functions/_shared/vps-app-catalog";
 import {
   emptyOs,
   validOs,
@@ -68,7 +75,8 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
   initialProfile = "order-vps",
   countryFilter,
 }) => {
-  const { s, n, money } = usePanelCopy();
+  const servicePrice=useServicePrice();
+  const { s, n, rawMoney:money, fa } = usePanelCopy();
   const [mode, setMode] = useState<"virtual" | "hourly" | "multilocation">(
     initialMode === "multilocation"
       ? "multilocation"
@@ -76,14 +84,30 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
         ? "hourly"
         : "virtual",
   );
+  const demoMulti=import.meta.env.DEV && window.location.pathname.startsWith("/__review/") && mode==="multilocation";
   const [step, setStep] = useState(1);
   const [selectedPlan, setSelectedPlan] = useState<VpsPlan | null>(null);
   const [selectedLocation, setSelectedLocation] = useState<string>("");
+  const lockedFamily = initialProfile.includes("mikrotik") ? "appliance"
+    : initialProfile.includes("windows") ? "windows"
+    : initialProfile.includes("linux") ? "linux" : undefined;
   const [osSelection, setOsSelection] = useState<OsSelection>({
     ...emptyOs,
-    family: initialFamily,
+    family: lockedFamily || initialFamily,
   });
   const [controlPanel, setControlPanel] = useState("");
+  const [softwareId,setSoftwareId]=useState("");
+  const [customIdentity,setCustomIdentity]=useState(false);
+  const [defaultName]=useState(() => "srv-"+crypto.randomUUID().slice(0,8));
+  const [identityDraft,setIdentityDraft]=useState({displayName:"",hostname:"",description:"",group:"",tags:""});
+  let serverIdentity:ReturnType<typeof parseVpsIdentity> | undefined;
+  let identityInvalid=false;
+  if (customIdentity) {
+    try {
+      serverIdentity=parseVpsIdentity({...identityDraft,displayName:identityDraft.displayName.trim()||defaultName,
+        hostname:identityDraft.hostname.trim()||defaultName,tags:identityDraft.tags.split(/[,،]/)});
+    } catch { identityInvalid=true; }
+  }
   const [billingPeriod, setBillingPeriod] = useState("monthly");
   const [custom, setCustom] = useState({ cpu: 2, ram: 4, disk: 50 });
   const customMode = initialProfile.includes("custom");
@@ -163,12 +187,12 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
       .filter(Boolean)
       .join(" ");
   const selectedOsObj = osCatalog.find((o) => o.id === selectedOs);
-  const availableLocations = countryFilter
-    ? locations.filter((l) => vpsLocationCountry(l.id) === countryFilter)
-    : initialProfile.endsWith("-ir")
-      ? locations.filter((l) => l.id.startsWith("iran"))
-      : locations;
-  const selectedLocationObj = locations.find((l) => l.id === selectedLocation);
+  const availableLocations = locations.filter(location => {
+    const country = vpsLocationCountry(location.id);
+    if (mode === "multilocation" && (country==="ir" || location.id.startsWith("iran-") || (!demoMulti && !isApprovedLocation(location.id)))) return false;
+    return (!countryFilter || countryFilter === country) && (!initialProfile.endsWith("-ir") || country === "ir");
+  });
+  const selectedLocationObj = availableLocations.find((l) => l.id === selectedLocation);
 
   const finalPrice = useMemo(() => {
     if (!selectedPlan) return 0;
@@ -178,17 +202,22 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
     return Math.round(selectedPlan.price * (period?.multiplier || 1));
   }, [selectedPlan, billingPeriod, mode]);
 
+  const candidate=findVpsApp(softwareId);
+  const hasControlPanel=!!controlPanel && controlPanel!=="none";
+  const software=candidate && selectedPlan && !hasControlPanel &&
+    vpsAppCompatibility(candidate,osSelection,selectedPlan)==="compatible" ? candidate : undefined;
   const handleOrder = () => {
-    toast({
-      title: "افزودن به سبد خرید",
-      description: `${selectedPlan?.name} - ${selectedLocationObj?.name} - ${selectedOsObj?.name} ${selectedOsVersion}`,
-    });
+    if (!selectedPlan || !selectedLocationObj || !validOs(osSelection) || identityInvalid) return;
     onAddToCart?.({
       plan: selectedPlan,
+      ...(demoMulti?{demo:true,inventoryVerified:false}:{}),
+      mode,
       location: selectedLocation,
       os: selectedOs,
       osSelection,
       controlPanel,
+      softwareRequest:software ? {appId:software.id,catalogVersion:vpsAppCatalogVersion} : undefined,
+      ...(serverIdentity ? {serverIdentity} : {}),
       requiresQuote: true,
       osVersion: selectedOsVersion,
       billingPeriod: initialProfile.includes("daily")
@@ -207,8 +236,8 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
 
   const canProceed = () => {
     if (step === 1) return !!selectedPlan;
-    if (step === 2) return !!selectedLocation;
-    if (step === 3) return validOs(osSelection);
+    if (step === 2) return availableLocations.some(location => location.id === selectedLocation);
+    if (step === 3) return validOs(osSelection) && !identityInvalid;
     return true;
   };
 
@@ -222,7 +251,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
   return (
     <LegacyLocale>
       {
-        <div className="space-y-6" dir="rtl">
+        <div className="space-y-6" dir={fa ? "rtl" : "ltr"}>
           {/* Header */}
           <div className="flex items-center gap-4">
             {onBack && (
@@ -258,7 +287,8 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
           <Tabs
             value={mode}
             onValueChange={(v) => {
-              setMode(v as any);
+              setMode(v as typeof mode);
+              setSelectedLocation("");
               setStep(1);
               setSelectedPlan(null);
             }}
@@ -377,14 +407,14 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                 </div>
               )}
               {mode === "hourly" && (
-                <Card className="border-amber-200 bg-amber-50/50">
+                <Card className="border-amber-200 bg-amber-50/50 dark:border-amber-900/60 dark:bg-amber-950/35">
                   <CardContent className="p-4 flex items-start gap-3">
                     <Clock className="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
                     <div className="text-sm">
-                      <p className="font-medium text-amber-800">
+                      <p className="font-medium text-amber-800 dark:text-amber-200">
                         سرور ساعتی - پرداخت به ازای مصرف
                       </p>
-                      <p className="text-amber-700">
+                      <p className="text-amber-700 dark:text-amber-200">
                         فقط به ازای ساعاتی که سرور روشن است هزینه پرداخت
                         می‌کنید. مناسب تست، توسعه و پروژه‌های موقت.
                       </p>
@@ -393,14 +423,14 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                 </Card>
               )}
               {mode === "multilocation" && (
-                <Card className="border-blue-200 bg-blue-50/50">
+                <Card className="border-blue-200 bg-blue-50/50 dark:border-blue-900/60 dark:bg-blue-950/35">
                   <CardContent className="p-4 flex items-start gap-3">
                     <Globe className="w-5 h-5 text-blue-600 mt-0.5 shrink-0" />
                     <div className="text-sm">
-                      <p className="font-medium text-blue-800">
-                        سرور مولتی لوکیشن - یک سرور با چند IP
+                      <p className="font-medium text-blue-800 dark:text-blue-200">
+                        {demoMulti?s("طرح آزمایشی، بدون امکان پرداخت","DEMO plans · payment disabled"):!availableLocations.length?s("عرضه متوقف است. موقعیت تأییدشده نداریم.","Ordering unavailable. No verified locations."):s("سرور چندمکانی","Multi-location server")}
                       </p>
-                      <p className="text-blue-700">
+                      <p className="text-blue-700 dark:text-blue-200">
                         سرور شما با چندین IP از لوکیشن‌های مختلف تنظیم می‌شود.
                         مناسب سرویس‌های بین‌المللی و کاهش تأخیر.
                       </p>
@@ -409,9 +439,18 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                 </Card>
               )}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {plans.map((plan) => (
+                {(mode==="multilocation"&&!availableLocations.length?[]:plans).map((plan) => (
                   <Card
                     key={plan.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={selectedPlan?.id === plan.id}
+                    onKeyDown={event => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setSelectedPlan(plan);
+                      }
+                    }}
                     className={`relative cursor-pointer transition-all hover:shadow-lg ${
                       selectedPlan?.id === plan.id
                         ? "border-primary border-2 ring-2 ring-primary/20"
@@ -459,7 +498,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                       </div>
                       <div className="pt-2 border-t">
                         <span className="text-xl font-bold text-primary">
-                          {money(plan.price)}
+                          {servicePrice(plan.price,vpsLocationCountry(selectedLocation))}
                         </span>
                         <span className="text-sm text-muted-foreground mr-1">
                           / {plan.period}
@@ -475,9 +514,19 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
           {/* Step 2: Select Location */}
           {step === 2 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {mode === "multilocation" && !availableLocations.length && <p role="status">{s("در حال حاضر موقعیت تأییدشده‌ای برای این سرویس موجود نیست.", "No verified locations are currently available for this service.")}</p>}
               {availableLocations.map((loc) => (
                 <Card
                   key={loc.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={selectedLocation === loc.id}
+                  onKeyDown={event => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      setSelectedLocation(loc.id);
+                    }
+                  }}
                   className={`cursor-pointer transition-all hover:shadow-md ${
                     selectedLocation === loc.id
                       ? "border-primary border-2 ring-2 ring-primary/20"
@@ -487,11 +536,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                 >
                   <CardContent className="p-4 flex items-center gap-3">
                     <span className="text-3xl">
-                      {countryFilter ? (
-                        <CountryFlag code={vpsLocationCountry(loc.id)} />
-                      ) : (
-                        loc.flag
-                      )}
+                      <CountryFlag code={vpsLocationCountry(loc.id)} size={20}/>
                     </span>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium truncate">{loc.name}</p>
@@ -509,13 +554,39 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
           )}
 
           {step === 3 && (
-            <OperatingSystemPicker
-              value={osSelection}
-              onChange={setOsSelection}
-              panel={controlPanel}
-              onPanelChange={setControlPanel}
-            />
+            <div className="space-y-4">
+              <OperatingSystemPicker lockedFamily={lockedFamily} value={osSelection} onChange={value=>{setOsSelection(value);setSoftwareId("");}}
+                panel={controlPanel} onPanelChange={value=>{setControlPanel(value);setSoftwareId("");}} />
+              <section className="rounded-xl border bg-card p-4 space-y-3">
+                <label className="flex items-center gap-2 font-medium">
+                  <input type="checkbox" checked={customIdentity} onChange={(event) => setCustomIdentity(event.target.checked)} />
+                  {s("نام و مشخصات سرور","Server name and details")}
+                </label>
+                {customIdentity && <div className="grid gap-3 sm:grid-cols-2">
+                  {([
+                    ["displayName",s("نام نمایشی","Display name"),80,defaultName],
+                    ["hostname",s("نام میزبان","Hostname"),253,defaultName],
+                    ["group",s("گروه (اختیاری)","Group (optional)"),60,""],
+                    ["tags",s("برچسب‌ها با ویرگول (اختیاری)","Comma-separated tags (optional)"),263,""],
+                    ["description",s("توضیحات (اختیاری)","Description (optional)"),300,""],
+                  ] as const).map(([key,label,max,placeholder]) =>
+                    <label key={key} className="grid gap-1 text-sm">{label}
+                      <Input value={identityDraft[key]} maxLength={max} placeholder={placeholder}
+                        dir={key==="hostname" ? "ltr" : undefined}
+                        onChange={(event) => setIdentityDraft((values) => ({...values,[key]:event.target.value}))}/>
+                    </label>)}
+                  {identityInvalid && <p role="alert" className="text-sm text-destructive sm:col-span-2">
+                    {s("نام میزبان و حداکثر هشت برچسب را بررسی کنید.","Check the hostname and the limit of eight tags.")}
+                  </p>}
+                </div>}
+              </section>
+              {selectedPlan && validOs(osSelection) && !hasControlPanel &&
+                <VpsAppCatalog os={osSelection} resources={selectedPlan} selected={software?.id} onSelect={setSoftwareId} />}
+            </div>
           )}
+          {step===4 && serverIdentity && <p className="text-sm rounded-xl border bg-card p-3">
+            {s("نام سرور","Server name")} · <bdi>{serverIdentity.displayName}</bdi> · <bdi>{serverIdentity.hostname}</bdi>
+          </p>}
           {/* Step 4: Review & Confirm */}
           {step === 4 && selectedPlan && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -546,7 +617,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                           لوکیشن
                         </p>
                         <p className="font-bold text-lg">
-                          {selectedLocationObj?.flag}{" "}
+                          {selectedLocationObj&&<CountryFlag code={vpsLocationCountry(selectedLocationObj.id)} size={16}/>}{" "}
                           {selectedLocationObj?.name}
                         </p>
                         <p className="text-sm text-muted-foreground">
@@ -558,6 +629,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                         <p className="font-bold">
                           {selectedOsObj?.name} {selectedOsVersion}
                         </p>
+                        {software && <p className="text-sm">{s("نرم‌افزار درخواستی","Requested software")} · <bdi>{software.name}</bdi></p>}
                       </div>
                     </div>
                   </CardContent>
@@ -606,8 +678,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                         مبلغ قابل پرداخت
                       </p>
                       <p className="text-3xl font-bold text-primary">
-                        {money(finalPrice)}
-                      </p>
+                        {servicePrice(finalPrice,vpsLocationCountry(selectedLocation),true)}</p><DollarEstimate primaryConverted country={vpsLocationCountry(selectedLocation)} toman={finalPrice}/>
                       <p className="text-sm text-muted-foreground">
                         /{" "}
                         {initialProfile.includes("daily")
@@ -658,7 +729,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
               disabled={step === 1}
               className="gap-2"
             >
-              <ArrowRight className="w-4 h-4" />
+              {fa ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />}
               مرحله قبل
             </Button>
             {step < 4 ? (
@@ -668,7 +739,7 @@ const VpsOrderPage: React.FC<VpsOrderPageProps> = ({
                 className="gap-2"
               >
                 مرحله بعد
-                <ArrowLeft className="w-4 h-4" />
+                {fa ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
               </Button>
             ) : null}
           </div>
