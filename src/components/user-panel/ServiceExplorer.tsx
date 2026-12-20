@@ -81,9 +81,7 @@ export default function ServiceExplorer({list,states,onManage,onRenew,renderCard
   const [prefs,setPrefs]=useState(()=>preferences(key));
   const [draft,setDraft]=useState<Prefs>();
   const [scope,setScope]=useState("all");
-  const [selected,select]=useState<string[]>([]);
   const [details,show]=useState<string[]>([]);
-  const [comparing,compare]=useState(false);
   const [page,go]=useState(0);
   const [order,sort]=useState("default");
   const [desc,reverse]=useState(false);
@@ -104,7 +102,7 @@ export default function ServiceExplorer({list,states,onManage,onRenew,renderCard
   });
   const items=sorted.slice(current*view.size,(current+1)*view.size);
   useEffect(()=>{go(0)},[filterKey,order,desc,view.size]);
-  useEffect(()=>{setPrefs(preferences(key));setDraft(undefined);select([]);show([])},[key]);
+  useEffect(()=>{setPrefs(preferences(key));setDraft(undefined);show([])},[key]);
   function save(p:Prefs){
     setPrefs(p);setDraft(undefined);
     try{localStorage.setItem(key,JSON.stringify(p))}
@@ -146,9 +144,6 @@ export default function ServiceExplorer({list,states,onManage,onRenew,renderCard
   }
   const controls=(v:Service)=><span className="inline-flex items-center gap-1">
     {v.panelLabel?.pinned&&<Pin size={14} className="text-primary"/>}
-    {comparing&&<input type="checkbox" className="size-4 accent-primary" aria-label={s("مقایسه ","Compare ")+v.id}
-      checked={selected.includes(v.id)} disabled={selected.length>=4&&!selected.includes(v.id)}
-      onChange={e=>select(e.target.checked?[...selected,v.id]:selected.filter(id=>id!==v.id))}/>}
     <Button size="sm" variant="ghost" className="size-8 p-1" title={s("مشاهده سریع","Quick view")} aria-label={s("مشاهده سریع ","Quick view ")+v.id}
       onClick={()=>show([v.id])}><Eye size={16}/></Button>
   </span>;
@@ -158,7 +153,6 @@ export default function ServiceExplorer({list,states,onManage,onRenew,renderCard
     <Button size="sm" variant="outline" onClick={()=>onRenew(v.id,v.kind)}>{s("تمدید","Renew")}</Button>
   </div>;
   const selectClass="rounded-lg bg-card border h-10 px-2 text-sm max-w-full";
-  const title=s("مقایسه","Compare");
   return <section className="min-w-0 space-y-3">
     <div className="flex flex-wrap gap-2 items-center text-sm">
       <span className="me-auto">{n(list.length)} {s("نتیجه","results")}</span>
@@ -168,8 +162,6 @@ export default function ServiceExplorer({list,states,onManage,onRenew,renderCard
         <option value="price">{label("price")}</option><option value="expiry">{label("expiry")}</option>
       </select>
       {order!=="default"&&<Button variant="outline" aria-label={s("معکوس","Reverse order")} onClick={()=>reverse(!desc)}>{desc?"↓":"↑"}</Button>}
-      <Button variant="outline" aria-pressed={comparing} onClick={()=>{compare(!comparing);select([])}}>{comparing?s("لغو","Cancel"):title}</Button>
-      {comparing&&<Button disabled={selected.length<2} onClick={()=>show(selected)}>{title} ({n(selected.length)}/‌{n(4)})</Button>}
       <Button variant="outline" disabled={!!draft} onClick={()=>save({...view,table:!view.table})}>
         {view.table?<LayoutGrid size={16}/>:<Table2 size={16}/>}{view.table?s("کارت‌ها","Cards"):s("جدول","Table")}
       </Button>
@@ -228,7 +220,7 @@ export default function ServiceExplorer({list,states,onManage,onRenew,renderCard
     <Sheet open={rows.length>0} onOpenChange={open=>{if(!open)show([])}}>
       <SheetContent side={mobile?"bottom":fa?"left":"right"} dir={fa?"rtl":"ltr"} aria-describedby={undefined}
         className={"overflow-y-auto max-h-[92dvh] sm:max-h-screen p-4 "+(rows.length>1?"sm:w-[90vw] sm:max-w-5xl":"sm:max-w-lg sm:w-full")}>
-        <SheetTitle className="px-8 mb-4 text-start">{rows.length>1?title:s("مشاهده سریع","Quick view")}</SheetTitle>
+        <SheetTitle className="px-8 mb-4 text-start">{s("مشاهده سریع","Quick view")}</SheetTitle>
         <div className="overflow-x-auto">
           <div className="grid gap-3 text-sm" style={{gridTemplateColumns:"repeat("+Math.max(rows.length,1)+", minmax(230px,1fr))"}}>
             {rows.map(v=><div key={v.id} className="min-w-0 space-y-3">
