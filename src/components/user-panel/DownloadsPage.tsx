@@ -1,4 +1,5 @@
-import { Download, ExternalLink, BookOpen, Search } from "lucide-react";
+import {searchEdit} from "@/lib/panel-display-text";
+import { Download, ExternalLink, Search } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,12 +46,8 @@ const software = [
     en: "Connect to remote Windows desktops",
   },
 ];
-export default function DownloadsPage({
-  onKnowledge,
-}: {
-  onKnowledge?: () => void;
-}) {
-  const { s } = usePanelCopy();
+export default function DownloadsPage() {
+  const { s,n } = usePanelCopy();
   const [category, setCategory] = useState("all"),
     [query, setQuery] = useState("");
   return (
@@ -61,17 +58,6 @@ export default function DownloadsPage({
           "ابزارهای اتصال و مدیریت، از وب‌سایت رسمی ناشر",
           "Connection and management tools from their official publishers",
         )}
-        action={
-          onKnowledge && (
-            <Button variant="outline" onClick={onKnowledge}>
-              <BookOpen size={16} className="me-2" />
-              {s(
-                "راهنمای سایت در مرکز دانش",
-                "Site guide in the knowledge center",
-              )}
-            </Button>
-          )
-        }
       />
       <div className="flex flex-wrap gap-3">
         <Input
@@ -81,8 +67,8 @@ export default function DownloadsPage({
             "نام ابزار یا سیستم‌عامل",
             "Tool name or operating system",
           )}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          value={n(query)}
+          onChange={(e) => setQuery(searchEdit(e.currentTarget,n))}
         />
         {[
           ["all", "همه", "All"],
@@ -99,7 +85,7 @@ export default function DownloadsPage({
           </Button>
         ))}
       </div>
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className="grid md:grid-cols-2 2xl:grid-cols-3 gap-3">
         {software
           .filter(
             (v) =>
@@ -111,9 +97,9 @@ export default function DownloadsPage({
           .map((v) => (
             <article
               key={v.name}
-              className="rounded-2xl border bg-card p-6 space-y-4"
+              className="rounded-2xl border bg-card p-4 space-y-2"
             >
-              <Download className="text-blue-500" />
+              <Download size={18} className="float-end text-blue-500" />
               <h2 className="font-bold text-lg" dir="ltr">
                 {v.name}
               </h2>

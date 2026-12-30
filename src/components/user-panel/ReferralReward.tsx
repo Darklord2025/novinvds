@@ -1,3 +1,4 @@
+import { panelStamp } from "@/lib/panel-date";
 import { useState } from "react";
 import { Gift, Copy, Sparkles } from "lucide-react";
 import { usePanelData } from "@/contexts/PanelDataContext";
@@ -38,9 +39,7 @@ export default function ReferralReward() {
               ? s("استفاده شده", "Used")
               : s("اعتبار تا", "Valid until") +
                 " " +
-                new Date(coupon.expiresAt).toLocaleDateString(
-                  s("fa-IR", "en-US"),
-                )}
+                panelStamp(new Date(coupon.expiresAt),s("fa-IR", "en-US"), "date")}
           </p>
           <Button
             variant="secondary"

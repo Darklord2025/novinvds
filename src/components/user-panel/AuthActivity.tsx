@@ -1,3 +1,4 @@
+import { panelStamp } from "@/lib/panel-date";
 import {useEffect,useState} from "react";
 import {usePanelData} from "@/contexts/PanelDataContext";
 import {accountApi} from "@/lib/account-api";
@@ -14,7 +15,7 @@ export default function AuthActivity({sessions=false}:{sessions?:boolean}){
    void accountApi("account-audit-v1").then(result=>{if(active)setAudit(result);}).catch(()=>{if(active){setAudit(undefined);setError(true);}});
    return ()=>{active=false;};
  },[preview,reload]);
- const date=(v:string)=>new Date(v).toLocaleString(fa?"fa-IR":"en-GB");
+ const date=(v:string)=>panelStamp(new Date(v),fa?"fa-IR":"en-GB");
  const names:Record<string,string>={login:s("تلاش ورود","Login attempt"),logout:s("خروج","Logout"),token_revoked:s("لغو دسترسی نشست","Session token revoked"),
    mfa_code_login:s("ورود چندمرحله‌ای","MFA login"),verification_attempted:s("بررسی عامل امنیتی","MFA verification attempt"),
    challenge_created:s("درخواست عامل امنیتی","MFA challenge"),factor_unenrolled:s("حذف عامل امنیتی","MFA factor removed"),user_updated_password:s("تغییر رمز عبور","Password changed")};

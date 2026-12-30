@@ -1,10 +1,14 @@
+import {searchEdit} from "@/lib/panel-display-text";
+import {validBankOwner,formEdit} from "../../../supabase/functions/_shared/bank-owner-name";
+import {PanelClock} from "./CampaignExpiry";
+import PreviewBankAccounts from "./PreviewBankAccounts";
 import CurrencyControl from "@/components/CurrencyControl";
 import { normalizeDigits } from "@/lib/localized-number";
 import AccountConversion from "./AccountConversion";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Building2, Shield, Wallet, Palette } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePanelData } from "@/contexts/PanelDataContext";
 import { PanelHeading, usePanelCopy } from "./PanelPrimitives";
 import SecurityCenterPage from "./SecurityCenterPage";
@@ -26,14 +30,23 @@ export default function ProfileSettingsPage({
     [prefs, setPrefs] = useState(data.preferences),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
+  const lastProfile = useRef(data.profile);
   useEffect(() => {
-    setProfile(data.profile);
-    setPrefs(data.preferences);
-  }, [data.profile, data.preferences]);
+    // Refreshes can return a new object for an unchanged profile.
+    if (JSON.stringify(lastProfile.current) !== JSON.stringify(data.profile)) {
+      lastProfile.current = data.profile;
+      setProfile(data.profile);
+    }
+  }, [data.profile]);
+  useEffect(() => { setPrefs(data.preferences); }, [data.preferences]);
   async function save(kind: string) {
+    if(kind==="profile"&&profile.kind!=="company"&&profile.name!==data.profile.name&&!validBankOwner(profile.name,fa?"fa":"en")){
+      setMessage(s("نام کامل را با حروف فارسی یا لاتین و بدون عدد وارد کنید.","Enter your full name in Persian or Latin letters without digits."));
+      return;
+    }
     setBusy(true);
     try {
-      if (kind === "profile") await saveProfile(profile);
+      if (kind === "profile") await saveProfile(profile,fa?"fa":"en");
       else await savePreferences(prefs);
       setMessage(
         preview
@@ -110,7 +123,7 @@ export default function ProfileSettingsPage({
                     : s("حساب حقیقی", "Individual account")}
                 </strong>
                 <p className="mt-2">
-                  {profile.kind === "company" ? profile.company : profile.name}
+                  {profile.kind === "company" ? n(profile.company) : profile.name}
                 </p>
               </div>
               {(
@@ -133,12 +146,13 @@ export default function ProfileSettingsPage({
                   ["address", "نشانی", "Address"],
                   ["phone", "شماره تماس صورتحساب", "Billing contact number"],
                 ] as string[][]
-              ).map(([key, fa, en]) => (
+              ).map(([key, local, en]) => (
                 <Label key={key}>
-                  {s(fa, en)}
+                  {s(local, en)}
                   <Input
                     className="mt-2"
-                    type={key === "phone" ? "tel" : "text"}
+                    aria-invalid={key==="name"&&profile.kind!=="company"&&profile.name!==data.profile.name&&!validBankOwner(profile.name,fa?"fa":"en")}
+                    dir={["phone","username"].includes(key)?"ltr":undefined} type={key === "phone" ? "tel" : "text"}
                     readOnly={
                       profile.kind === "company" &&
                       [
@@ -153,13 +167,19 @@ export default function ProfileSettingsPage({
                       [
                         "nationalId",
                         "postalCode",
+                        "phone",
                         "economicCode",
                         "registrationNumber",
                       ].includes(key)
-                        ? n(String(profile[key as keyof typeof profile]))
-                        : String(profile[key as keyof typeof profile])
+                        ? n(String(profile[key as keyof typeof profile] ?? ""))
+                        : String(profile[key as keyof typeof profile] ?? "")
                     }
                     onChange={(e) =>
+                      {const value=e.target.value;
+                      if(key==="username"&&/[^a-zA-Z0-9._-]/.test(value)||["name","address"].includes(key)&&formEdit(value,fa,key)!==value){
+                        e.currentTarget.setCustomValidity(s("از نویسه‌های مجاز فارسی استفاده کنید.","Use valid Latin characters."));e.currentTarget.reportValidity();return;
+                      }
+                      e.currentTarget.setCustomValidity("");
                       setProfile({
                         ...profile,
                         [key]: [
@@ -169,16 +189,16 @@ export default function ProfileSettingsPage({
                           "registrationNumber",
                           "phone",
                         ].includes(key)
-                          ? normalizeDigits(e.target.value)
+                          ? searchEdit(e.currentTarget,n)
                           : e.target.value,
-                      })
+                      })}
                     }
                   />
                 </Label>
               ))}
               <Label>
                 {s("ایمیل تاییدشده", "Verified email")}
-                <Input
+                <Input type="email"
                   className="mt-2"
                   value={profile.email}
                   readOnly
@@ -217,7 +237,7 @@ export default function ProfileSettingsPage({
                 ["wallet", "کاهش موجودی کیف پول", "Low wallet balance"],
                 ["marketing", "پیشنهادها و بازاریابی", "Offers and marketing"],
                 ["login", "اطلاع‌رسانی ورود جدید", "New sign-in alerts"],
-             ].map(([key, fa, en]) => (
+             ].map(([key, local, en]) => (
                 <label
                   key={key}
                   className="border rounded-xl p-4 flex items-center gap-3"
@@ -229,7 +249,7 @@ export default function ProfileSettingsPage({
                       setPrefs({ ...prefs, [key]: e.target.checked })
                     }
                   />
-                  <span className="text-sm">{s(fa, en)}</span>
+                  <span className="text-sm">{s(local, en)}</span>
                 </label>
               ))}
             </div>
@@ -273,12 +293,12 @@ export default function ProfileSettingsPage({
           <SecurityCenterPage />
         </TabsContent>
         <TabsContent value="bank">
-          <form
+          {preview?<PreviewBankAccounts owner={data.profile.name}/>: <form
             className="rounded-2xl border bg-card p-5 space-y-5"
             onSubmit={async (e) => {
               e.preventDefault();
               try {
-                await action("bank-save", bank);
+                await action("bank-save", {...bank,lang:fa?"fa":"en"});
                 setMessage(
                   s(
                     "مشخصات برای بررسی مالکیت ثبت شد.",
@@ -301,7 +321,7 @@ export default function ProfileSettingsPage({
               {s("نام صاحب حساب", "Account holder")}
               <Input
                 value={bank.owner}
-                onChange={(e) => setBank({ ...bank, owner: e.target.value })}
+                onChange={(e) => setBank({ ...bank, owner: formEdit(e.target.value,fa,"name") })}
                 required
                 className="mt-2"
               />
@@ -327,19 +347,12 @@ export default function ProfileSettingsPage({
             <Button>
               {s("ثبت برای بررسی مالکیت", "Submit for ownership review")}
             </Button>
-          </form>
+          </form>}
         </TabsContent>
         <TabsContent value="theme">
           <div className="mb-5">
             <CurrencyControl detailed />
-            <fieldset className="my-4 flex flex-wrap gap-2 rounded-xl border bg-card p-3">
-              <legend className="px-2 font-semibold">{s("تراکم نمایش","Display density")}</legend>
-              {(["compact","standard","comfortable"] as const).map((density,index)=>
-                <Button key={density} type="button" aria-pressed={theme.settings.density===density}
-                  variant={theme.settings.density===density?"default":"outline"} onClick={()=>theme.setDensity(density)}>
-                  {s(["فشرده","استاندارد","راحت"][index],["Compact","Standard","Comfortable"][index])}
-                </Button>)}
-            </fieldset>
+
           </div>
           <section className="rounded-2xl border bg-card p-5 space-y-5">
             <h2 className="font-bold">
@@ -355,7 +368,7 @@ export default function ProfileSettingsPage({
                 <Button
                   key={key}
                   variant={theme.mode === key ? "default" : "outline"}
-                  onClick={() => theme.setMode(key as any)}
+                  onClick={() => theme.setMode(key as Parameters<typeof theme.setMode>[0])}
                 >
                   {s(f, en)}
                 </Button>
@@ -365,29 +378,11 @@ export default function ProfileSettingsPage({
               <div className="flex flex-wrap gap-4">
                 <Label>
                   {s("شروع حالت تاریک", "Dark mode starts")}
-                  <Input
-                    type="time"
-                    value={theme.settings.darkStart}
-                    onChange={(e) =>
-                      theme.updateSchedule(
-                        e.target.value,
-                        theme.settings.darkEnd,
-                      )
-                    }
-                  />
+                  <PanelClock required value={theme.settings.darkStart} change={v=>theme.updateSchedule(v,theme.settings.darkEnd)}/>
                 </Label>
                 <Label>
                   {s("پایان حالت تاریک", "Dark mode ends")}
-                  <Input
-                    type="time"
-                    value={theme.settings.darkEnd}
-                    onChange={(e) =>
-                      theme.updateSchedule(
-                        theme.settings.darkStart,
-                        e.target.value,
-                      )
-                    }
-                  />
+                  <PanelClock required value={theme.settings.darkEnd} change={v=>theme.updateSchedule(theme.settings.darkStart,v)}/>
                 </Label>
               </div>
             )}

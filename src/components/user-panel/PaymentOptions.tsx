@@ -1,3 +1,4 @@
+import PaymentMark from "./PaymentMark";
 import { useId } from "react";
 import { paymentMethods, type InvoicePaymentMethod } from "@/data/paymentMethods";
 import { Wallet } from "lucide-react";
@@ -40,7 +41,7 @@ export default function PaymentOptions({ value, onChange, includeWallet = false,
           className={"grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-3 border rounded-xl p-3 min-w-0 text-start focus-within:ring-2 focus-within:ring-ring "+
             (disabled?"cursor-not-allowed bg-muted/50 text-muted-foreground":value===m.id?"cursor-pointer border-primary bg-primary/10":"cursor-pointer hover:bg-muted/50")}>
           <RadioGroupItem id={id} value={m.id} disabled={disabled} aria-labelledby={id+"-title"} aria-describedby={id+"-hint"}/>
-          <m.icon aria-hidden className="h-4 w-4 text-primary"/>
+          <PaymentMark method={m.id}/>
           <span className="space-y-1 leading-5">
             <span id={id+"-title"}>{fa?m.fa:m.en}</span>
             <small id={id+"-hint"} className="block text-xs font-normal text-muted-foreground">

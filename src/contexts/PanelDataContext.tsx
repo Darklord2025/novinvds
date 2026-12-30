@@ -1,3 +1,4 @@
+import {restorePreviewTickets, savePreviewTicket} from "@/lib/preview-tickets";
 import { useDisplayCurrency } from "./DisplayCurrencyContext";
 import { watchInbox } from "@/lib/watch-inbox";
 import {eventFeedback,shouldNotify} from "@/lib/panel-feedback";
@@ -47,7 +48,7 @@ interface PanelData {
   closeTicket: (id: string) => Promise<void>;
   reply: (id: string, body: string, files?: File[]) => Promise<void>;
   downloadTicketFile: (ticketId: string, file: TicketFile) => Promise<void>;
-  saveProfile: (profile: AccountProfile) => Promise<void>;
+  saveProfile: (profile: AccountProfile,lang?:string) => Promise<void>;
   savePreferences: (preferences: PanelPreferences) => Promise<void>;
 }
 const Context = createContext<PanelData | null>(null);
@@ -92,6 +93,7 @@ export function PanelDataProvider({
       if (!preview) return emptySnapshot();
       records.current = previewRenewalRecords();
       const seed = previewSnapshot();
+      seed.tickets = restorePreviewTickets(seed.tickets);
       return records.current.slice().reverse().reduce(
         (snapshot, row) => applyPreviewRenewal(snapshot, row, seed.profile), seed);
     }),
@@ -204,6 +206,7 @@ export function PanelDataProvider({
         }))) : [];
     const response = await demo.action(name,payload,data);
     if (response !== undefined) {
+      if (response && typeof response==="object" && "replayed" in response) return response;
       for (const {file,metadata} of receiptFiles) previewFiles.current.set(metadata.id,file);
       const ticketId=receiptFiles.length ? crypto.randomUUID() : undefined;
       const createdAt=new Date().toISOString();
@@ -369,6 +372,7 @@ export function PanelDataProvider({
           },
         ],
       };
+      savePreviewTicket(t);
       setData((d) => ({ ...d, tickets: [t, ...d.tickets],
         notifications: commissionTransferId ? [{
           id:crypto.randomUUID(),at:t.createdAt,read:false,important:false,
@@ -378,61 +382,29 @@ export function PanelDataProvider({
       }));
       return t;
     }
-    if (name === "ticket-close")
-      setData((d) => ({
-        ...d,
-        tickets: d.tickets.map((t) =>
-          t.id === payload.id ? { ...t, status: "closed" } : t,
-        ),
-      }));
-    if (name === "ticket-reply") {
-      const ticket = data.tickets.find((t) => t.id === payload.id);
-      if (!ticket || ticket.status === "closed") throw Error("Ticket unavailable or closed");
-      await stagePreviewFiles();
-      setData((d) => ({
-        ...d,
-        tickets: d.tickets.map((t) =>
-          t.id === payload.id
-            ? {
-                ...t,
-                status: "open",
-                messages: [
-                  ...t.messages,
-                  {
-                    body: String(payload.body),
-                    at: new Date().toISOString(),
-                    sender: "customer",
-                    attachments,
-                  },
-                ],
-              }
-            : t,
-        ),
-      }));
+    if (name === "ticket-close" || name === "ticket-reply" || name === "ticket-survey") {
+      const ticket = data.tickets.find(t => t.id === payload.id);
+      if (!ticket || (name === "ticket-reply" && ticket.status === "closed")) throw Error("Ticket unavailable or closed");
+      const updated: PanelTicket = { ...ticket };
+      if (name === "ticket-close") updated.status = "closed";
+      else if (name === "ticket-survey") {
+        updated.survey = { rating: Number(payload.rating), comment: String(payload.comment), at: new Date().toISOString() };
+      } else {
+        await stagePreviewFiles();
+        updated.status = "open";
+        updated.messages = [...ticket.messages, {
+          body: String(payload.body), at: new Date().toISOString(), sender: "customer", attachments,
+        }];
+      }
+      savePreviewTicket(updated);
+      setData(d => ({ ...d, tickets: d.tickets.map(t => t.id === updated.id ? updated : t) }));
+      return { id: updated.id, preview: true };
     }
     if (name === "notifications-read") {
       setData((d) => ({
         ...d,
         notifications: d.notifications?.map((n) =>
           (payload.ids as string[]).includes(n.id) ? { ...n, read: true } : n,
-        ),
-      }));
-      return { preview: true };
-    }
-    if (name === "ticket-survey") {
-      setData((d) => ({
-        ...d,
-        tickets: d.tickets.map((t) =>
-          t.id === payload.id
-            ? {
-                ...t,
-                survey: {
-                  rating: Number(payload.rating),
-                  comment: String(payload.comment),
-                  at: new Date().toISOString(),
-                },
-              }
-            : t,
         ),
       }));
       return { preview: true };
@@ -505,7 +477,7 @@ export function PanelDataProvider({
           const link = document.createElement("a"); link.href = url; link.download = file.name; link.click();
           window.setTimeout(() => URL.revokeObjectURL(url),30_000);
         },
-        saveProfile: (profile) => action("profile", { profile }),
+        saveProfile: (profile,lang) => action("profile", { profile,lang }),
         savePreferences: (preferences) =>
           action("preferences", { preferences }),
       }}

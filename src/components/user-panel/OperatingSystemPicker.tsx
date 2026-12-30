@@ -1,14 +1,38 @@
+import { BrandMark, brandAsset } from "./ServiceMark";
 import {
   osCatalog,
   osEditions,
-  emptyOs,
+  emptyOs, osLabel,
   validOs,
-  osLabel,
+
   panelsFor,
   type OsSelection,
 } from "@/data/operatingSystems";
 import { usePanelCopy } from "./PanelPrimitives";
 import { Monitor } from "lucide-react";
+export function DedicatedSelection({os,panel}:{os:OsSelection;panel:string}){
+  const {s,n,fa}=usePanelCopy();
+  if(!validOs(os))return null;
+  const product=osCatalog.find(item=>item.id===os.product);
+  const control=panelsFor(os).find(item=>item.id===panel);
+  return <div dir={fa?"rtl":"ltr"} className="flex flex-wrap items-center gap-2 text-sm" data-dedicated-choice>
+    <span>{s("سیستم‌عامل انتخابی","Selected OS")}</span>
+    {product&&<BrandMark name={product.id}/>}<bdi>{n(osLabel(os))}</bdi>
+    {control&&<><BrandMark name={control.id}/><bdi>{control.name}</bdi></>}
+  </div>
+}
+export function PanelEstimate({os,panel}:{os:OsSelection;panel:string}) {
+  const {s,money,fa}=usePanelCopy();
+  const option=panelsFor(os).find(row=>row.id===panel&&row.license!=="commercial");
+  if(!option)return null;
+  return <div data-panel-estimate={option.id} className="grid gap-1 text-start text-sm rounded-lg bg-muted/50 p-3">
+    <strong dir={fa?"rtl":"ltr"} className="inline-flex gap-2 items-center"><BrandMark name={option.id}/>{option.name}</strong>
+    <span>{s("نسخهٔ پایه رایگان","Free base edition")}</span>
+    {option.price>0&&<span>{option.period==="once"?s("برآورد نصب یک‌باره","Estimated one-time setup"):s("برآورد ماهانه","Monthly estimate")} · <bdi>{money(option.price)}</bdi></span>}
+    {option.price>0&&<span className="text-muted-foreground">{s("جدا از جمع منابع، نیازمند تأیید در استعلام","Excluded from resource totals, subject to quote confirmation")}</span>}
+  </div>
+}
+
 export default function OperatingSystemPicker({
   value,
   onChange,
@@ -24,7 +48,7 @@ export default function OperatingSystemPicker({
   panel?: string;
   onPanelChange?: (id: string) => void;
 }) {
-  const { s, n, money } = usePanelCopy();
+  const { s, n, money, fa } = usePanelCopy();
   const product = osCatalog.find((p) => p.id === value.product);
   const editions = product ? osEditions(product, value.version) : [];
   const change = (v: OsSelection) => {
@@ -37,23 +61,31 @@ export default function OperatingSystemPicker({
     rows: { id: string; label: string }[],
     cb: (v: string) => void,
     disabled = false,
+    fixed = false,
+    distribution = false,
   ) => (
     <label className="block space-y-2 text-sm">
-      {label}
+      <span>{label}</span>
+      {fixed ? <span data-fixed-family className="flex items-center gap-2 rounded-xl border bg-background px-3">
+        <BrandMark name={current}/>{rows.find(row=>row.id===current)?.label}
+      </span> : <span dir={fa?"rtl":"ltr"} className="block relative">
       <select
         aria-label={label}
         value={current}
         disabled={disabled}
-        className="block w-full border p-3 rounded-xl bg-background disabled:opacity-50"
+        className="nv-os-options block min-w-0 w-full border p-3 rounded-xl bg-background disabled:opacity-50"
+        style={distribution?{textAlign:"start",paddingInlineStart:brandAsset(current)?36:undefined}:brandAsset(current)?{paddingInlineStart:36}:undefined}
         onChange={(e) => cb(e.target.value)}
       >
         <option value="">{s("انتخاب کنید", "Select")}</option>
         {rows.map((r) => (
-          <option key={r.id} value={r.id}>
+          <option key={r.id} value={r.id} style={brandAsset(r.id)?{backgroundImage:"url(/service-icons/"+brandAsset(r.id)+")"}:undefined}>
             {n(r.label)}
           </option>
         ))}
       </select>
+      {brandAsset(current) && <span aria-hidden className={"absolute pointer-events-none inset-y-0 flex items-center "+(distribution&&!fa?"left-3":"start-3")}><BrandMark name={current}/></span>}
+      </span>}
     </label>
   );
   return (
@@ -77,6 +109,7 @@ export default function OperatingSystemPicker({
           ].filter(row => (!lockedFamily || row.id === lockedFamily) && (allowHypervisor || row.id !== "hypervisor")),
           (family) => change({ ...emptyOs, family }),
           Boolean(lockedFamily),
+          Boolean(lockedFamily),
         )}
         {select(
           s("توزیع یا محصول", "Distribution or product"),
@@ -92,6 +125,7 @@ export default function OperatingSystemPicker({
             })),
           (product) => change({ ...value, product, version: "", edition: "" }),
           !value.family,
+          false, true,
         )}
         {select(
           s("نسخه سیستم‌عامل", "OS version"),
@@ -117,7 +151,7 @@ export default function OperatingSystemPicker({
         {onPanelChange &&
           select(
             s("کنترل‌پنل اختیاری", "Optional control panel"),
-            panel,
+            panel || (validOs(value) ? "none" : ""),
             [
               { id: "none", label: s("بدون کنترل‌پنل", "No control panel") },
               ...panelsFor(value).filter(p=>p.license!=="commercial").map((p) => ({
@@ -140,7 +174,7 @@ export default function OperatingSystemPicker({
               })),
             ],
             (v) => onPanelChange(v === "none" ? "" : v),
-            !validOs(value),
+            !validOs(value), false, Boolean(brandAsset(panel)),
           )}
       </div>
       <p className="text-xs leading-6 text-muted-foreground">
@@ -158,11 +192,6 @@ export default function OperatingSystemPicker({
         >
           {s("مرجع رسمی نسخه‌ها", "Official release reference")}
         </a>
-      )}
-      {validOs(value) && (
-        <p className="rounded-xl bg-blue-500/5 p-3 text-sm" dir="ltr">
-          {osLabel(value)}
-        </p>
       )}
     </section>
   );

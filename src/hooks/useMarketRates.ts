@@ -1,9 +1,10 @@
+import {referenceUsdRate} from "@/lib/display-currency";
 import { useEffect, useState } from "react";
 import type { MarketSnapshot } from "../../supabase/functions/_shared/market-data";
 let cache: MarketSnapshot | null = null;
 let pending: Promise<MarketSnapshot> | null = null;
 export async function getMarketRates(force = false) {
-  if (!force && cache && Date.now() - Date.parse(cache.receivedAt) < 60000) return cache;
+  if (!force && cache && referenceUsdRate(cache) && Date.now() - Date.parse(cache.receivedAt) < 60000) return cache;
   if (pending) return pending;
   pending = (async () => {
     const r = await fetch(

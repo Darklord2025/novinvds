@@ -1,8 +1,11 @@
+import { CircleDollarSign, Euro } from "lucide-react";
+import { panelStamp } from "@/lib/panel-date";
+import { BrandMark } from "./ServiceMark";
 import { useMarketRates } from "@/hooks/useMarketRates";
 import { usePanelCopy } from "./PanelPrimitives";
-export default function MarketRates() {
+export default function MarketRates({finance=false}:{finance?:boolean}) {
   const { rates, error, stale } = useMarketRates();
-  const { s, original, n, fa } = usePanelCopy();
+  const { s, original, n, fa, displayUSD } = usePanelCopy();
   return (
     <section className="rounded-2xl border bg-card p-5 space-y-4">
       <header className="flex flex-wrap justify-between gap-2">
@@ -27,10 +30,10 @@ export default function MarketRates() {
                 : s("در انتظار منبع نرخ", "Waiting for rate source")}
         </span>
       </header>
-      <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
         {[
           ["USD", rates?.usdToman],
-          ["EUR", rates?.eurToman],
+          ["EUR", rates?.eurToman, rates?.eurToman && rates.usdToman ? rates.eurToman/rates.usdToman : undefined],
           ...(
             rates?.crypto ||
             ["USDT", "BTC", "ETH"].map((symbol) => ({
@@ -39,21 +42,24 @@ export default function MarketRates() {
               usd: undefined,
             }))
           ).map((c) => [c.symbol, c.toman, c.usd]),
-        ].map(([symbol, toman, usd]) => (
-          <div key={String(symbol)} className="rounded-xl bg-blue-500/5 p-4">
-            <strong dir="ltr">{String(symbol)}</strong>
-            <p className="text-sm mt-2">
-              {typeof toman === "number"
-                ? original(toman)
-                : s("نرخ در دسترس نیست", "Rate unavailable")}
-            </p>
-            {typeof usd === "number" && (
-              <p className="text-xs text-muted-foreground mt-2">
-                ${n(usd.toLocaleString("en-US", { maximumFractionDigits: 4 }))}
-              </p>
-            )}
+        ].map(([symbol,toman,usd])=>{
+          const name=String(symbol);
+          const unavailable=finance?(error?s("دریافت نرخ از منبع ناموفق بود","Rate source failed"):!rates?s("در انتظار پاسخ منبع","Waiting for rates"):s("نرخ معتبر در پاسخ منبع موجود نیست","No valid quote in the response")):s("نرخ در دسترس نیست","Rate unavailable");
+          const dollar=typeof usd==="number" && Number.isFinite(usd) && usd>0
+            ? n(usd.toLocaleString("en-US",{maximumSignificantDigits:7})) : null;
+          return <div key={name} className="rounded-xl bg-blue-500/5 px-3 py-2 text-sm [overflow-wrap:anywhere]">
+            <strong dir="ltr" className="flex justify-start items-center gap-2 [&_img]:size-5">
+              {name==="USD"?<CircleDollarSign className="text-emerald-500" size={22}/>:
+               name==="EUR"?<Euro className="text-blue-500" size={22}/>:
+               <BrandMark name={({BTC:"bitcoin",ETH:"ethereum",USDT:"tether"} as Record<string,string>)[name]}/>}
+              {name}
+            </strong>
+            {displayUSD ? <p>{name==="USD"?s("ارز پایه","Base currency"):dollar?(fa?dollar+" دلار":"$"+dollar):unavailable}</p> :
+              <p>{typeof toman==="number"&&Number.isFinite(toman)&&toman>0 ?
+                (fa?"":"1 "+name+" ≈ ")+original(toman>=1?Math.round(toman):toman):unavailable}</p>}
+
           </div>
-        ))}
+        })}
       </div>
       <p className="text-xs leading-6 text-muted-foreground">
         {s(
@@ -64,12 +70,12 @@ export default function MarketRates() {
       {rates && (
         <p className="text-xs text-muted-foreground">
           {s("زمان دریافت: ", "Retrieved: ")}
-          {new Date(rates.receivedAt).toLocaleString(fa ? "fa-IR" : "en-GB")}
+          {panelStamp(new Date(rates.receivedAt),fa ? "fa-IR" : "en-GB")}
           {rates.fxAsOf && (
             <>
               {" "}
               · {s("زمان منبع ارز: ", "FX source time: ")}
-              {new Date(rates.fxAsOf).toLocaleString(fa ? "fa-IR" : "en-GB")}
+              {panelStamp(new Date(rates.fxAsOf),fa ? "fa-IR" : "en-GB")}
             </>
           )}
         </p>

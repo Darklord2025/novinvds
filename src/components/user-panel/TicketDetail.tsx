@@ -1,9 +1,12 @@
+import TicketDecision from "./TicketDecision";
+import {displayText,textEdit} from "@/lib/panel-display-text";
+import { panelStamp } from "@/lib/panel-date";
 import {
   supportDepartments,
   technicalTeam,
   baseDepartment,
 } from "../../../supabase/functions/_shared/support-routing";
-import BackButton from "./BackButton";
+import {BackControl} from "./BackButton";
 import TicketSurvey from "./TicketSurvey";
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowLeft, Lock, Send, Receipt } from "lucide-react";
@@ -31,6 +34,7 @@ export default function TicketDetail({
 }) {
   const { data, reply, closeTicket, action } = usePanelData();
   const { fa, s, n } = usePanelCopy();
+  const [closing,setClosing]=useState<string|null>(null);
   const [body, setBody] = useState(""),
     [files,setFiles] = useState<File[]>([]),
     [message, setMessage] = useState(""),
@@ -58,9 +62,9 @@ export default function TicketDetail({
   if (!ticket)
     return (
       <div>
-        <BackButton onClick={onBack}>
+        <BackControl onClick={onBack}>
           {s("بازگشت به تیکت‌ها", "Back to tickets")}
-        </BackButton>
+        </BackControl>
         <p role="status">{loadingTicket ? s("در حال دریافت تیکت…","Opening ticket…")
           : s("تیکت در دسترس نیست.", "Ticket unavailable.")}</p>
       </div>
@@ -83,45 +87,46 @@ export default function TicketDetail({
   return (
     <div className="space-y-5" dir={fa ? "rtl" : "ltr"}>
       <header className="flex justify-between flex-wrap gap-3">
-        <BackButton variant="outline" onClick={onBack} className="rounded-xl">
-          {fa ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}{" "}
+        <BackControl variant="outline" onClick={onBack} className="rounded-xl">
           {s("بازگشت به تیکت‌ها", "Back to tickets")}
-        </BackButton>
+        </BackControl>
         {!ticket.staffReadOnly && ticket.status !== "closed" && (
-          <Button
-            variant="outline"
-            className="text-rose-500 rounded-xl"
-            onClick={async () => {
+          <> <TicketDecision open={closing===ticketId} onOpenChange={()=>setClosing(null)} onConfirm={async () => {
               try {
+
                 await closeTicket(ticketId);
+                setMessage(s("تیکت بسته شد.","Ticket closed."));
               } catch (e) {
                 setMessage((e as Error).message);
               }
-            }}
+            }} /><Button
+            variant="outline"
+            className="ms-auto text-rose-500 rounded-xl"
+            onClick={()=>setClosing(ticketId)}
           >
             <Lock size={16} />
             {s("بستن تیکت", "Close ticket")}
-          </Button>
+          </Button></>
         )}
       </header>
-      <div className="rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 p-6 text-white">
-        <p className="text-xs opacity-80">
+      <div className="rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 px-4 py-3 text-white">
+        <p className="text-sm font-semibold opacity-90">
           {s("تیکت شماره", "Ticket number")} {n(ticket.number)}
         </p>
-        <h1 className="text-xl font-bold mt-2">{ticket.subject}</h1>
-        <p className="text-sm mt-3">
+        <h1 className="text-lg font-semibold">{ticket.subject}</h1>
+        <p className="text-sm mt-1">
           {(baseDepartment(ticket.department) === "technical"
             ? technicalTeam(ticket.context?.resourceKind || ticket.context?.serviceCategory)
             : supportDepartments.find((v) => v.id === ticket.department)
                 ?.title)?.[fa ? 0 : 1] || ticket.department}
           {ticket.context?.resourceName
-            ? " · " + ticket.context.resourceName
+            ? " · " + n(ticket.context.resourceName)
             : ""}
         </p>
-        <p className="text-sm mt-3 opacity-80">
+        <p className="text-sm mt-1 rounded-full bg-white/15 w-fit px-3">
           {ticket.status === "closed"
             ? s("بسته شده", "Closed")
-            : s("گفتگو با پشتیبانی", "Support conversation")}
+            : ticket.status==="answered"?s("پاسخ داده شده","Answered"):s("باز","Open")}
         </p>
       </div>
       {ticket.reference && (
@@ -167,10 +172,10 @@ export default function TicketDetail({
                   ? s("تیم پشتیبانی", "Support team")
                   : s("شما", "You")}
               </strong>
-              <span>{new Date(m.at).toLocaleString(s("fa-IR", "en-US"))}</span>
+              <span className="text-sm" dir={s("rtl","ltr")}>{n(panelStamp(new Date(m.at),s("fa-IR", "en-US")))}</span>
             </div>
             <p className="text-sm leading-7 whitespace-pre-wrap break-words">
-              {m.body}
+              {displayText(m.body,fa)}
             </p>
             {!!m.attachments?.length && <TicketMessageFiles ticketId={ticketId} files={m.attachments} />}
           </article>
@@ -183,8 +188,8 @@ export default function TicketDetail({
         >
           <h2 className="font-bold">{s("ارسال پاسخ", "Send a reply")}</h2>
           <Textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
+            value={displayText(body,fa)}
+            onChange={(e) => setBody(textEdit(body,fa,e.currentTarget))}
             required
             maxLength={10000}
             rows={5}

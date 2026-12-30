@@ -1,3 +1,4 @@
+import { panelStamp } from "@/lib/panel-date";
 import { useState } from "react";
 import { usePanelData } from "@/contexts/PanelDataContext";
 import { useDisplayCurrency } from "@/contexts/DisplayCurrencyContext";
@@ -30,7 +31,7 @@ export default function DevelopmentVersion(){
         <p dir="ltr">{build.branch}</p>
         <p dir="ltr" className="select-all font-mono">{build.sha}</p>
         {build.dirty && <p className="text-amber-700 dark:text-amber-300">{s("تغییرات محلی ثبت‌نشده","Uncommitted local changes")}</p>}
-        <p>{s("شروع نسخه توسعه","Dev build started")} · {new Date(build.builtAt).toLocaleString(fa?"fa-IR":"en")}</p>
+        <p>{s("شروع نسخه توسعه","Dev build started")} · {panelStamp(new Date(build.builtAt),fa?"fa-IR":"en")}</p>
       </> : build===null?s("اطلاعات نسخه در دسترس نیست","Build details unavailable"):"…"}
       <p>{s("ارتباط با سرور","Backend")} · {backend}</p>
       <p>{s("نرخ ارز","FX rate")} · {loading?"…":rate?s("معتبر","Valid"):s("در دسترس نیست","Unavailable")}</p>

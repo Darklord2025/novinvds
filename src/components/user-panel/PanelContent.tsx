@@ -192,7 +192,7 @@ const PanelContent: React.FC<PanelContentProps> = ({
                   : "register"
             }
             initialView={activeTab.includes("pricing") ? "pricing" : "search"}
-            onBack={() => navigationHandlers.handleSidebarClick("dashboard")}
+            onBack={() => navigationHandlers.handleSidebarClick("order-domain")}
           />
         }
       </LegacyLocale>
@@ -354,7 +354,7 @@ const PanelContent: React.FC<PanelContentProps> = ({
           {
             <ServiceOrderPage
               category={activeTab}
-              onBack={() => navigationHandlers.handleSidebarClick("dashboard")}
+              onBack={() => navigationHandlers.handleSidebarClick("order-services")}
             />
           }
         </LegacyLocale>
@@ -631,11 +631,7 @@ const PanelContent: React.FC<PanelContentProps> = ({
       return (
         <LegacyLocale>
           {
-            <DownloadsPage
-              onKnowledge={() =>
-                navigationHandlers.handleSidebarClick("knowledge-base")
-              }
-            />
+            <DownloadsPage />
           }
         </LegacyLocale>
       );

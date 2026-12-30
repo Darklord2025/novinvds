@@ -1,3 +1,4 @@
+import {parseVpsIdentity} from "../../supabase/functions/_shared/vps-identity";
 import {validCartLines} from "../../supabase/functions/_shared/cart-lines";
 import {Toaster as Sonner} from "@/components/ui/sonner";
 import {usePanelCopy} from "@/components/user-panel/PanelPrimitives";
@@ -24,6 +25,21 @@ export type CartItem = {
   specs?: string[];
   meta?: Record<string, any>;
 };
+
+export function cartGroup(row: CartItem) {
+  return row.meta?.serverIdentity ? row.id.replace(/~copy-\d+$/, "") : row.id;
+}
+
+export function cartRows(items: CartItem[]) {
+  const groups = new Map<string,CartItem>();
+  for (const row of items) {
+    const key = cartGroup(row);
+    const group = groups.get(key);
+    if (group && row.meta?.serverIdentity) group.quantity++;
+    else groups.set(key,{...row});
+  }
+  return Array.from(groups.values());
+}
 
 type CartInput = Omit<CartItem,"quantity"> & {quantity?:number};
 const cartStorage = () => location.pathname.startsWith("/__review/") ? "novin.review.cart.v1" : "novin.cart.v1";
@@ -55,7 +71,7 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
   const { language } = useLanguage();
-  const {money,n}=usePanelCopy();
+  const {orderMoney:money,orderNote,n}=usePanelCopy();
   const [added,setAdded]=useState<CartInput[]>([]);
   const [addedName, setAddedName] = useState("");
   const pending = React.useRef(false);
@@ -85,7 +101,8 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
         if (typeof hostname === "string") {
           const id = item.id + "-host-" + hostname;
           return [
-            ...prev.filter((row) => row.meta?.serverIdentity?.hostname !== hostname),
+            ...prev.filter(row=>row.meta?.serverIdentity?.hostname!==hostname).map(row=>
+              cartGroup(row)===id ? {...row,id:item.id+"-host-"+row.meta?.serverIdentity.hostname} : row),
             { ...item, id, quantity: 1 },
           ];
         }
@@ -115,12 +132,36 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
   const addItem=useCallback((item:CartInput)=>addItems([item]),[addItems]);
 
   const removeItem = useCallback((id: string) => {
-    setItems((prev) => prev.filter((p) => p.id !== id));
+    setItems(prev=>{
+      const target=prev.find(row=>row.id===id);
+      return target ? prev.filter(row=>cartGroup(row)!==cartGroup(target)) : prev;
+    });
     notice("cart-removed","info",language==="fa",language==="fa"?"کالا از سبد حذف شد":"Item removed");
   }, [language]);
 
   const updateQuantity = useCallback((id: string, delta: number) => {
-    const next = items.map(row => row.id === id && !row.meta?.serverIdentity
+    const base = items.find(row=>row.id===id);
+    if (!base) return;
+    let next: CartItem[];
+    if (base.meta?.serverIdentity) {
+      const group = items.filter(row=>cartGroup(row)===cartGroup(base));
+      if (delta===-1 && group.length>1) next=items.filter(row=>row!==group[group.length-1]);
+      else if (delta===1) {
+        const original=base.meta.serverIdentity;
+        const [label,...rest]=original.hostname.split(".");
+        let serial=2, hostname:string;
+        do {
+          const suffix="-"+serial++;
+          hostname=[label.slice(0,63-suffix.length).replace(/-+$/,"")+suffix,...rest].join(".");
+        } while(items.some(row=>row.meta?.serverIdentity?.hostname?.toLowerCase()===hostname ||
+          row.id===cartGroup(base)+"~copy-"+(serial-1)));
+        try {
+          const serverIdentity=parseVpsIdentity({...original,hostname,
+            displayName:original.displayName.slice(0,74)+" "+(serial-1)});
+          next=[...items,{...base,id:cartGroup(base)+"~copy-"+(serial-1),meta:{...base.meta,serverIdentity}}];
+        } catch { next=[]; }
+      } else return;
+    } else next = items.map(row => row.id === id
       ? {...row, quantity: row.quantity + delta} : row);
     if (!validCartLines(next,true)) {
       notice("cart-quantity","warning",language==="fa",language==="fa"?"تعداد انتخابی معتبر نیست.":"Invalid quantity.");
@@ -187,6 +228,7 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
           {added.map((line,i)=><div key={i} className="text-sm break-words">
             <bdi>{line.specs?.join(" · ")}</bdi>
             <p>{line.period} · {n(line.quantity??1)} × {money(line.price)}</p>
+            {orderNote && <small>{orderNote}</small>}
           </div>)}
           <div className="flex flex-wrap gap-2">
             <Button asChild>

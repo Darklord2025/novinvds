@@ -1,3 +1,4 @@
+import { panelStamp } from "@/lib/panel-date";
 import {normalizeDigits} from "@/lib/localized-number";
 import {useState} from "react";
 import {usePanelData} from "@/contexts/PanelDataContext";
@@ -20,7 +21,7 @@ export function SettlementSummary({order}:{order:number}){
 export function DebtOverview({credit:c,staff=false}:{credit:Credit;staff?:boolean}){
  const {action}=usePanelData(),{s,rawMoney:money,fa}=usePanelCopy();
  const [busy,setBusy]=useState(false),[message,setMessage]=useState("");
- const date=(v:string)=>new Date(v).toLocaleString(fa?"fa-IR":"en-GB");
+ const date=(v:string)=>panelStamp(new Date(v),fa?"fa-IR":"en-GB");
  async function pay(d:Debt){
    const amount=Math.min(c.available,d.outstanding);
    if(!amount||busy||!window.confirm(s("پرداخت از اعتبار کیف پول","Pay from wallet")+" · "+money(amount)))return;
@@ -144,7 +145,7 @@ export function DebtQueue(){
     <button className="block text-start break-all font-semibold underline" disabled={busy} onClick={()=>void open(applied,r.user_id)}>
      <bdi>{r.user_id}</bdi> · <bdi>{r.service_id}</bdi> · {rawMoney(r.outstanding)}
     </button>
-    <p className="break-all"><bdi>{r.kind} · {r.resource_id}</bdi> · {s("سررسید","Due")} {new Date(r.due_at).toLocaleDateString(fa?"fa-IR":"en-GB")} · {n(r.late_days)} {s("روز تأخیر","days late")}</p>
+    <p className="break-all"><bdi>{r.kind} · {r.resource_id}</bdi> · {s("سررسید","Due")} {panelStamp(new Date(r.due_at),fa?"fa-IR":"en-GB", "date")} · {n(r.late_days)} {s("روز تأخیر","days late")}</p>
     <p>{creditLabel(r.account_status,s)} · {r.service_status==="suspended"?s("سرویس معلق","Service suspended"):s("تعلیق تأیید نشده","No confirmed suspension")} · {r.warning==="final"?s("اخطار نهایی","Final notice"):r.warning==="sent"?s("اخطار ثبت شده","Warning recorded"):s("فاقد مدرک اخطار","No warning evidence")}</p>
     {r.daily_rate!=null&&<p>{s("نرخ روزانه دوره","Period daily rate")} · {rawMoney(r.daily_rate)}</p>}
    </article>)}

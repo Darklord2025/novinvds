@@ -1,6 +1,12 @@
+import {exportWorkbook,reportDay} from "@/lib/panel-workbook";
+import {Popover,PopoverContent,PopoverTrigger} from "@/components/ui/popover";
+import {MoreHorizontal,Printer} from "lucide-react";
+import "./financial-panel.css";
+import {useDisplayCurrency} from "@/contexts/DisplayCurrencyContext";
+import {SectionSearch,searchTerm} from "./SectionSearch";
 import { panelDate } from "@/lib/panel-date";
 import { searchText } from "@/lib/localized-number";
-import MoneyAmount from "./MoneyAmount";
+
 import BackButton from "./BackButton";
 import React, { useState } from "react";
 import {
@@ -26,7 +32,7 @@ import {
   renewalQuoteExpired,
 } from "@/lib/billing";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+
 import {
   Dialog,
   DialogContent,
@@ -55,7 +61,8 @@ export default function InvoicesPage({
   initialMode?: "view" | "pay";
 }) {
   const { data, preview, action } = usePanelData();
-  const { fa, s, n, money, displayUnit } = usePanelCopy();
+  const { fa, s, n, money } = usePanelCopy();
+  const {currency}=useDisplayCurrency();
   const [selectedId, setSelectedId] = useState<string | null>(
       initialInvoiceId ?? null,
     ),
@@ -65,6 +72,8 @@ export default function InvoicesPage({
     [formal, setFormal] = useState<string | null>(null),
     [method, setMethod] = useState<InvoicePaymentMethod>("card"),
     [message, setMessage] = useState("");
+  const [printId,setPrintId]=useState("");
+  const printable=data.invoices.find(i=>i.id===printId);
   const [configured,setConfigured]=useState(false);
   const [cryptoEnabled,setCryptoEnabled]=useState(false);
   const [paying, setPaying] = useState(false);
@@ -86,7 +95,7 @@ export default function InvoicesPage({
   const rows = invoices.filter(
     (i) =>
       (filter === "all" || i.status === filter) &&
-      searchText(i.id + " " + invoiceServiceNames(i)).includes(searchText(query)),
+      searchText([i.id,invoiceServiceNames(i),i.issueDate,panelDate(i.issueDate,fa),i.dueDate,i.dueDate?panelDate(i.dueDate,fa):""].join(" ")).includes(searchTerm(query)),
   );
   const amount = (status: string) =>
     invoices
@@ -159,7 +168,61 @@ export default function InvoicesPage({
                 {s("بازگشت", "Back")}
               </BackButton>
             )}
-            <Button
+
+          </div>
+        }
+      />
+      <div className="nv-bill-stats grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <ColorStat
+          title={s("همه فاکتورها", "All invoices")}
+          value={n(invoices.length)}
+          icon={Receipt}
+        />
+        <ColorStat
+          title={s("پرداخت شده", "Paid")}
+          value={money(amount("Paid"))}
+          icon={CheckCircle}
+          color="green"
+        />
+        <ColorStat
+          title={s("در انتظار پرداخت", "Unpaid")}
+          value={money(amount("Unpaid"))}
+          icon={Clock}
+          color="purple"
+        />
+        <ColorStat
+          title={s("سررسید گذشته", "Overdue")}
+          value={money(amount("Overdue"))}
+          icon={AlertTriangle}
+          color="amber"
+        />
+      </div>
+      <div className="rounded-2xl border bg-card overflow-hidden">
+        <div className="p-4 flex flex-wrap gap-3 border-b">
+          <SectionSearch choices={rows.slice(0,5).map(i=>({value:i.id,label:i.id+" · "+invoiceServiceNames(i)}))}
+            className="flex-1 min-w-40"
+            aria-label={s("جستجوی فاکتور", "Search invoices")}
+            placeholder={s(
+              "جستجوی شماره یا شرح فاکتور…",
+              "Search invoice number or service…",
+            )}
+            value={query}
+            change={setQuery}
+          />
+          <select
+            className="rounded-lg border bg-card p-2"
+            aria-label={s("وضعیت فاکتور", "Invoice status")}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            <option value="all">{s("همه وضعیت‌ها", "All statuses")}</option>
+            {Object.entries(statusLabels).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v[fa ? 0 : 1]}
+              </option>
+            ))}
+          </select>
+            <div className="flex flex-wrap gap-2 items-center"><Button type="button" variant="outline" disabled={false} onClick={()=>exportWorkbook({fa,kind:"invoices",title:s("فاکتورها","Invoices"),headers:fa?["شناسه","سرویس","صدور","سررسید","وضعیت","تومان"]:["ID","Service","Issued","Due","Status","Toman"],filters:[filter,query],amount:5,status:4,rows:rows.map(i=>[i.id,invoiceServiceNames(i),reportDay(i.issueDate),reportDay(i.dueDate||""),statusLabels[i.status][fa?0:1],invoiceTotals(i).total/(i.currency==="IRR"?10:1)])})}>XLSX</Button><Button
               variant="outline"
               onClick={() =>
                 downloadCsv(
@@ -167,7 +230,7 @@ export default function InvoicesPage({
                   [s("شناسه", "ID"), s("سرویس", "Service"), s("تاریخ صدور", "Issued"),
                    s("سررسید", "Due"), s("وضعیت", "Status"), s("تومان", "Toman")],
                   rows.map((i) => [
-                    n(i.id),
+                    i.id,
                     n(invoiceServiceNames(i)),
                     panelDate(i.issueDate, fa),
                     panelDate(i.dueDate, fa),
@@ -183,108 +246,23 @@ export default function InvoicesPage({
             >
               <Download size={16} />
               {s("دانلود گزارش", "Download report")}
-            </Button>
-          </div>
-        }
-      />
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-        <ColorStat
-          title={s("همه فاکتورها", "All invoices")}
-          value={n(invoices.length)}
-          icon={Receipt}
-        />
-        <ColorStat
-          title={s("پرداخت شده", "Paid")}
-          value={<MoneyAmount value={amount("Paid")} stacked />}
-          icon={CheckCircle}
-          color="green"
-        />
-        <ColorStat
-          title={s("در انتظار پرداخت", "Unpaid")}
-          value={<MoneyAmount value={amount("Unpaid")} stacked />}
-          icon={Clock}
-          color="purple"
-        />
-        <ColorStat
-          title={s("سررسید گذشته", "Overdue")}
-          value={<MoneyAmount value={amount("Overdue")} stacked />}
-          icon={AlertTriangle}
-          color="amber"
-        />
-      </div>
-      <div className="rounded-2xl border bg-card overflow-hidden">
-        <div className="p-4 flex flex-wrap gap-3 border-b">
-          <Input
-            className="flex-1 min-w-40"
-            aria-label={s("جستجوی فاکتور", "Search invoices")}
-            placeholder={s(
-              "جستجوی شماره یا شرح فاکتور…",
-              "Search invoice number or service…",
-            )}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <select
-            className="rounded-lg border bg-card p-2"
-            aria-label={s("وضعیت فاکتور", "Invoice status")}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          >
-            <option value="all">{s("همه وضعیت‌ها", "All statuses")}</option>
-            {Object.entries(statusLabels).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v[fa ? 0 : 1]}
-              </option>
-            ))}
-          </select>
+             CSV</Button></div>
         </div>
-        <div className="divide-y">
-          {rows.map((i) => (
-            <article
-              key={i.id}
-              className="invoice-list-row grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_12rem_21rem] items-center gap-4 p-4"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span
-                  className={
-                    "p-3 rounded-xl " +
-                    (i.status === "Paid"
-                      ? "bg-emerald-500/10 text-emerald-600"
-                      : i.status === "Overdue"
-                        ? "bg-rose-500/10 text-rose-500"
-                        : "bg-blue-500/10 text-blue-600")
-                  }
-                >
-                  <Receipt size={20} />
-                </span>
-                <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <strong className="text-sm"><bdi>{n(invoiceServiceNames(i))}</bdi></strong>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    <bdi dir="ltr">{n(i.id)}</bdi>
-                  </p>
-                  <span className="text-xs text-muted-foreground flex flex-wrap gap-x-3">
-                    <span>{s("صدور", "Issued")} <bdi>{panelDate(i.issueDate, fa)}</bdi></span>
-                    <span>{s("سررسید", "Due")} <bdi>{panelDate(i.dueDate, fa)}</bdi></span>
-                  </span>
+        <Dialog open={!!printable} onOpenChange={open=>{if(!open)setPrintId("")}}><DialogContent className="max-w-4xl max-h-[90vh] overflow-auto" dir={fa?"rtl":"ltr"}><DialogTitle>{s("پیش‌نمایش چاپ","Print preview")}</DialogTitle>{printable&&<InvoiceDocument invoice={printable} language={fa?"fa":"en"}/>}</DialogContent></Dialog>
+        <div className="nv-bill-scroll" tabIndex={0} role="region" aria-label={s("فاکتورها","Invoices")}>
+          <table className="nv-bills">
+            <thead><tr>{[s("ردیف","No."),s("شناسه فاکتور","Invoice ID"),s("سرویس یا سرور","Service or server"),s("تاریخ صدور","Issue date"),s("تاریخ سررسید","Due date"),s("هزینه","Cost"),s("وضعیت","Status"),s("عملیات","Actions")].map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
+            <tbody>{rows.map((i,index)=><tr key={i.id} data-status={i.status}>
+              <td>{n(index+1)}</td><td><bdi dir="ltr">{n(i.id)}</bdi></td>
+              <td><strong>{n(invoiceServiceNames(i))}</strong></td>
+              <td><bdi dir="ltr">{panelDate(i.issueDate,fa)}</bdi>{/[T ]\d{2}:\d{2}/.test(i.issueDate)&&Number.isFinite(Date.parse(i.issueDate))&&<bdi dir="ltr" className="block text-xs text-muted-foreground">{new Date(i.issueDate).toLocaleTimeString(fa?"fa-IR":"en-GB",{timeZone:"Asia/Tehran",hour:"2-digit",minute:"2-digit",hour12:false})}</bdi>}</td>
+              <td><bdi dir="ltr">{i.dueDate?panelDate(i.dueDate,fa):"—"}</bdi></td>
+              <td>
+                <div className="nv-bill-value">
+                  <strong><bdi>{money(inToman(invoiceTotals(i).total,i.currency))}</bdi></strong>
+                  </div></td><td><div className="nv-bill-value"><span className="rounded-md bg-muted px-2 py-1">{statusLabels[i.status][fa?0:1]}</span>
                 </div>
-              </div>
-              <div className="invoice-list-amount text-end tabular-nums whitespace-nowrap">
-                <strong className="text-sm sm:text-base">
-                  {
-                    <MoneyAmount
-                      value={invoiceTotals(i).total}
-                      currency={i.currency}
-                    />
-                  }
-                </strong>
-                <p className={"text-xs mt-2 " + (i.status === "Paid" ? "text-emerald-700 dark:text-emerald-300"
-                  : i.status === "Cancelled" ? "text-muted-foreground"
-                  : i.status === "Overdue" ? "text-rose-700 dark:text-rose-300"
-                  : "text-amber-800 dark:text-amber-300")}>
-                  {statusLabels[i.status][fa ? 0 : 1]}
-                </p>
-              </div>
-              <div className="col-span-2 xl:col-span-1 flex flex-wrap gap-2 xl:justify-end">
+                </td><td><div className="nv-bill-buttons">
                 <Button
                   size="sm"
                   variant="outline"
@@ -295,10 +273,10 @@ export default function InvoicesPage({
                     setMessage("");
                   }}
                 >
-                  <Eye size={15} />
+                  <Eye size={20} />
                   {s("نمایش", "View")}
                 </Button>
-                <InvoiceActions invoice={i} compact />
+
                 {canPayInvoice(i.status) && !renewalQuoteExpired(i) && (
                   <Button
                     size="sm"
@@ -311,18 +289,24 @@ export default function InvoicesPage({
                     {s("پرداخت", "Pay")}
                   </Button>
                 )}
-                <Button
+                <Popover>
+                  <PopoverTrigger asChild><Button variant="outline" size="icon" data-bill-menu aria-label={s("عملیات فاکتور ","Invoice actions ")+i.id}><MoreHorizontal size={19}/></Button></PopoverTrigger>
+                  <PopoverContent align="end" dir={fa?"rtl":"ltr"} className="w-60 p-2 grid gap-1" data-bill-tools>
+                    <InvoiceActions invoice={i}/>
+                    <Button variant="ghost" size="sm" data-print-preview onClick={()=>{setPrintId(i.id)}}><Printer size={16}/>{s("پیش‌نمایش چاپ","Print preview")}</Button>
+                    <Button
                   size="sm"
                   variant="ghost"
                   onClick={() => setFormal(i.id)}
                 >
                   <FileBadge size={15} />
                   {i.officialStatus === "issued" ? s("فاکتور رسمی", "Official invoice")
-                    : i.officialStatus === "draft" ? s("پیش‌نویس رسمی", "Official draft") : s("رسمی", "Official")}
+                    : i.officialStatus === "draft" ? s("پیش‌نویس رسمی", "Official draft") : s("فاکتور رسمی", "Official invoice")}
                 </Button>
-              </div>
-            </article>
-          ))}
+                  </PopoverContent>
+                </Popover>
+              </div></td></tr>)}</tbody>
+          </table>
         </div>
         {!rows.length && (
           <div className="p-12 text-center text-muted-foreground">
@@ -361,8 +345,8 @@ export default function InvoicesPage({
                   <bdi dir="ltr">{n(selected.renewal.serviceId)}</bdi>
                 </p>
               )}
-              {displayUnit==="USD" && <p className="text-sm text-muted-foreground print:hidden">{s("معادل نمایشی","Display equivalent")} · {money(inToman(invoiceTotals(selected).total,selected.currency))}</p>}
-              <InvoiceDocument invoice={selected} />
+
+              <InvoiceDocument invoice={selected} displayMoney={money} displayCurrency={currency} />
               {canPayInvoice(selected.status) && renewalQuoteExpired(selected) && (
                 <p className="text-sm text-muted-foreground">
                   {s("اعتبار مبلغ تمدید تمام شده است. از صفحهٔ سرویس دوباره درخواست تمدید بدهید.",

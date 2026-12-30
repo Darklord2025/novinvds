@@ -1,3 +1,4 @@
+import { BrandMark } from "./ServiceMark";
 import { useServiceCatalog } from "@/contexts/PanelDataContext";
 import type { ServiceKind } from "@/data/userServices";
 import React, { useState } from "react";
@@ -37,7 +38,6 @@ export default function AddonCatalogPage() {
             "vps",
             "dedicated",
             "hosting",
-            "cloud",
             "hourly",
             "multilocation",
           ] as ServiceKind[]
@@ -98,7 +98,7 @@ export default function AddonCatalogPage() {
                     onChange={() => setSelected((p) => toggleAddon(p, a.id))}
                     className="me-2"
                   />
-                  <strong className="text-sm">{a.name}</strong>
+                  <strong dir="ltr" className="flex w-full gap-2 items-center text-left text-sm [&_img]:size-5 [&_img]:object-contain"><BrandMark name={a.name}/>{a.name}</strong>
                   <p className="text-sm text-muted-foreground mt-2">
                     {money(a.price)} /{" "}
                     {a.period === "یکبار"

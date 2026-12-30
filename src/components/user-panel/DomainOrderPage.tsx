@@ -1,4 +1,4 @@
-import BackButton from "./BackButton";
+import BackButton, {BackControl} from "./BackButton";
 import DomainPricing from "@/components/DomainPricing";
 import React, { useState } from "react";
 import {
@@ -89,7 +89,7 @@ export default function DomainOrderPage({
             "Domain registration, transfer and renewal pricing",
           )}
           action={
-            onBack && <BackButton onClick={onBack}>{s("بازگشت", "Back")}</BackButton>
+            onBack && <BackControl onClick={()=>initialView==="pricing"?onBack():setView("search")}>{s("بازگشت", "Back")}</BackControl>
           }
         />
         <DomainPricing

@@ -1,3 +1,8 @@
+import {Dialog, DialogContent, DialogTitle, DialogDescription} from "@/components/ui/dialog";
+import {displayText,textEdit} from "@/lib/panel-display-text";
+import CampaignExpiry from "./CampaignExpiry";
+import PaymentMark from "./PaymentMark";
+import { panelStamp } from "@/lib/panel-date";
 import { useEffect, useId, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowDownLeft, Banknote, Building2 } from "lucide-react";
@@ -68,22 +73,45 @@ function useFundingLabels() {
 export function WalletFundingHistory() {
   const {data,preview}=usePanelData();
   const [params]=useSearchParams();
-  const {s,fa,rawMoney}=usePanelCopy();
+  const {s,fa,money}=usePanelCopy();
   const labels=useFundingLabels();
   const requests=data.requests.filter(row=>row.kind==="bank-deposit" || row.kind==="wallet-gateway" || row.kind==="tron-payment" || row.kind==="faucetpay");
-  if (!requests.length) return null;
+  const {n}=usePanelCopy();
+  const [filter,setFilter]=useState("");
+  const [page,setPage]=useState(1);
+  const matching=requests.filter(r=>!filter||r.status===filter);
+  const pages=Math.ceil(matching.length/5);
+  const current=Math.min(page,pages||1);
+  const start=(current-1)*5;
+  const shown=matching.slice(start,start+5);
   const date=new Intl.DateTimeFormat(fa?"fa-IR":"en-GB",{dateStyle:"medium"});
   return <section className={sectionClass} aria-label={s("تاریخچهٔ افزایش موجودی","Wallet funding history")}>
     <h2 className="font-semibold">{s("تاریخچهٔ افزایش موجودی","Wallet funding history")}</h2>
-    <ul className="divide-y">{requests.map(row=><li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-      <div><p>{rawMoney(row.amountToman ?? 0)} · {labels.status(row.status)}</p>
-        <p className="text-muted-foreground">{date.format(new Date(row.createdAt))} · <bdi className="break-all">{row.fundingCode ?? row.id}</bdi></p>
-      </div>
-      {fundingRequestId.test(row.id) && <Button asChild variant="outline" size="sm">
+    <div className="flex flex-wrap items-center gap-3 text-sm">
+      <span>{s("موجودی فعلی","Current balance")} {money(data.credit?.available??accountWallet(data).balance)}</span>
+      <span>{s("در انتظار پرداخت","Awaiting payment")} {n(requests.filter(r=>r.status==="awaiting_payment").length)}</span>
+      <select className="ms-auto border bg-background rounded-lg p-2" aria-label={s("وضعیت","Status")} value={filter} onChange={e=>{setFilter(e.target.value);setPage(1)}}>
+        <option value="">{s("همه وضعیت‌ها","All statuses")}</option>
+        {Array.from(new Set(requests.map(r=>r.status))).map(v=><option key={v} value={v}>{labels.status(v)}</option>)}
+      </select>
+    </div>
+    <div className="nv-ledger overflow-x-auto"><table className="w-full text-sm">
+      <thead><tr>{[s("ردیف","Row"),s("شناسه","Reference"),s("تاریخ","Date"),s("مبلغ","Amount"),s("وضعیت","Status"),s("عملیات","Actions")].map(h=><th className="p-2" key={h}>{h}</th>)}</tr></thead>
+      <tbody>{shown.map((row,i)=><tr key={row.id} className="border-t text-center">
+       {[[s("ردیف","Row"),n(start+i+1)],[s("شناسه","Reference"),walletNumberText(row.fundingCode||row.id,fa)],[s("تاریخ","Date"),fa?date.format(new Date(row.createdAt)):panelStamp(new Date(row.createdAt),"en-GB","date")],[s("مبلغ","Amount"),row.amountToman==null?"—":money(row.amountToman)],[s("وضعیت","Status"),labels.status(row.status)]].map(([label,value])=><td className="p-2 [overflow-wrap:anywhere]" key={label}><span className="nv-ledger-label">{label}</span><bdi>{value}</bdi></td>)}
+       <td className="p-2"><span className="nv-ledger-label">{s("عملیات","Actions")}</span>{fundingRequestId.test(row.id) && <Button asChild variant="outline" size="sm">
         <a href={(preview?location.pathname:"/user-panel")+"?"+fundingQuery(params,row.id,preview)}>
           {s("پیگیری درخواست","Track request")}
         </a></Button>}
-    </li>)}</ul>
+    </td></tr>)}</tbody></table></div>
+    <div className="flex flex-wrap gap-2 items-center text-sm">
+      <span className="me-auto" aria-live="polite">{matching.length?s("نمایش ","Showing ")+n(start+1)+s(" تا "," to ")+n(start+shown.length)+s(" از "," of ")+n(matching.length):s("درخواستی یافت نشد.","No requests found.")}</span>
+      {pages>1&&<>
+        <Button size="sm" variant="outline" disabled={current===1} onClick={()=>setPage(current-1)}>{s("قبلی","Previous")}</Button>
+        {Array.from({length:pages},(_,i)=>i+1).filter(i=>Math.abs(i-current)<3).map(i=><Button key={i} size="sm" aria-current={i===current?"page":undefined} variant={i===current?"default":"outline"} onClick={()=>setPage(i)}>{n(i)}</Button>)}
+        <Button size="sm" variant="outline" disabled={current===pages} onClick={()=>setPage(current+1)}>{s("بعدی","Next")}</Button>
+      </>}
+    </div>
   </section>;
 }
 
@@ -111,6 +139,8 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
   const [request,setRequest]=useState<FundingRequestDetail>();
   const [receipt,setReceipt]=useState(emptyReceipt);
   const [file,setFile]=useState<File>();
+  const [review,setReview]=useState(false);
+  const [completed,setCompleted]=useState<string>();
   const attachmentId=useId();
   const fileInput=useRef<HTMLInputElement>(null);
   const [error,setError]=useState("");
@@ -201,7 +231,7 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
     return ()=>clearInterval(timer);
   },[trackingId,request?.status,request?.method,!!request?.crypto]);
   const errorText=error.includes(" / ") ? error.split(" / ")[fa?0:1] : error;
-  const stamp=(value?:string)=>value && Number.isFinite(Date.parse(value)) ? date.format(new Date(value)) : "—";
+  const stamp=(value?:string)=>value && Number.isFinite(Date.parse(value)) ? panelStamp(new Date(value),fa?"fa-IR":"en-GB","short") : "—";
   async function run(task:()=>Promise<void>) {
     if (sending.current) return;
     sending.current=true;
@@ -237,6 +267,12 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
     });
     setStep("amount");
   }
+  const [switchId,setSwitchId]=useState<string>();
+  const switchPayment=request?.status==="awaiting_payment" && (
+    <Button type="button" variant="outline" disabled={busy} onClick={()=>{setError("");setSwitchId(request.id)}}>
+      {s("تغییر روش پرداخت","Change payment method")}
+    </Button>
+  );
   function openReceipt() {
     if (!request) return;
     if (receiptFor.current!==request.id) {
@@ -270,7 +306,7 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
   const accountField=["account",s("شماره حساب","Account number")] as const;
   const ibanField=["iban",s("شماره شبا","IBAN")] as const;
   const bankFields=paymentMethod==="card2card"?[cardField]:
-    paymentMethod==="transfer"?[ibanField,accountField]:[accountField,ibanField];
+    paymentMethod==="transfer"?[ibanField]:[accountField];
   const rejectionLabels:Record<string,string>={
     amount_mismatch:s("مبلغ رسید با درخواست هم‌خوانی ندارد.","Receipt amount does not match the request."),
     account_mismatch:s("مالکیت حساب مبدأ تأیید نشد.","Sender account ownership could not be verified."),
@@ -282,6 +318,27 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
   progress.push(s("پیگیری","Track request"));
 
   return <div className="mx-auto max-w-4xl space-y-5">
+    {request && switchId===request.id && <Dialog open onOpenChange={v=>{if(!v&&!busy)setSwitchId(undefined)}}>
+      <DialogContent dir={fa?"rtl":"ltr"}>
+        <DialogTitle className="px-6">{s("آیا پرداخت کرده‌اید؟","Have you already paid?")}</DialogTitle>
+        <DialogDescription>{s("اگر پرداخت کرده‌اید یا رسید دارید، درخواست را نگه دارید و دوباره پرداخت نکنید. برای رسید دیرهنگام، شناسه قبلی را به امور مالی بدهید.","Keep this request if you paid or have evidence. Do not pay again. For late evidence contact finance with the old ID.")}</DialogDescription>
+        <bdi dir="ltr">{request.id}</bdi>
+        <Button disabled={busy} onClick={()=>{
+          setSwitchId(undefined);setError("");
+          if(request.destination && request.status==="awaiting_payment" && !request.reference){changeMethod(request.method);openReceipt()}
+          else track(request.id)
+        }}>{s("پرداخت کرده‌ام، حفظ و پیگیری","Already paid — keep and resume")}</Button>
+        {preview && request.destination && !request.reference && request.status==="awaiting_payment" ?
+          <Button variant="outline" disabled={busy} onClick={()=>void run(async()=>{
+            const result=await action("wallet-funding-cancel-v1",{requestId:request.id});
+            if(result?.preview!==true || result.id!==request.id || result.status!=="cancelled") throw Error(s("لغو تأیید نشد","Cancellation not confirmed"));
+            setSwitchId(undefined);startsNew();setAmount(String(request.amountToman));void refresh();
+          })}>{s("پرداخت نکرده‌ام، لغو و تغییر روش","Not paid — cancel and change method")}</Button>
+          :<p>{s("تغییر روش نیازمند بررسی امور مالی است.","Changing method requires financial review.")}</p>}
+        {error && <p role="alert">{error}</p>}
+        <Button variant="ghost" disabled={busy} onClick={()=>setSwitchId(undefined)}>{s("انصراف","Dismiss")}</Button>
+      </DialogContent>
+    </Dialog>}
     <PanelHeading title={step==="status"?s("وضعیت درخواست افزایش موجودی","Funding request status"):s("افزایش موجودی کیف پول","Add funds to your wallet")}
       action={onBack && <BackButton variant="outline" onClick={()=>{
         if (busy) return;
@@ -359,28 +416,30 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
         <legend className="mb-2 text-sm font-medium">{s("روش پرداخت","Payment method")}</legend>
         {displayedMethods.map(({id,fa:persian,en,icon:Icon})=>{
           const enabled=available(id);
+          const selectable=enabled || id==="crypto";
           const label=attachmentId+"-method-"+id;
-          return <div key={id} className={enabled && method===id
-            ?"flex items-start gap-2 rounded-lg border border-primary bg-primary/10 p-3 text-sm"
-            :"flex items-start gap-2 rounded-lg border p-3 text-sm"}>
+          return <div key={id} onClick={event=>{
+            if (!(event.target as Element).closest("a,input,label,button,details")) event.currentTarget.querySelector("input")?.click();
+          }} className={selectable && method===id
+            ?"flex self-start items-start gap-2 rounded-lg border border-primary bg-primary/10 p-3 text-sm"
+            :"flex self-start items-start gap-2 rounded-lg border p-3 text-sm"}>
             <input id={label} type="radio" name="funding-method" className="mt-1"
-              disabled={!enabled || busy} checked={enabled && method===id} onChange={()=>changeMethod(id)}
+              disabled={!selectable || busy} checked={selectable && method===id} onChange={()=>changeMethod(id)}
               aria-describedby={enabled?undefined:label+"-status"} />
-            <Icon size={16} className="mt-0.5 shrink-0" aria-hidden/>
+            {id==="gateway"||id==="faucetpay"?<Icon size={16} aria-hidden/>:<PaymentMark method={id}/>}
             <div className="min-w-0">
               <label htmlFor={label}>{s(persian,en)}</label>
               {!enabled && <p id={label+"-status"} className="mt-0.5 text-xs text-muted-foreground">
                 {s("فعلاً در دسترس نیست","Currently unavailable")}
               </p>}
-              {preview && id==="crypto" && !enabled && <a className="mt-1 inline-block text-sm text-primary underline" href={"?"+new URLSearchParams({...Object.fromEntries(params),lab:"tron"}).toString()}>
-                {s("مشاهده نمونه پرداخت تتر","Try the sample USDT payment")}
-              </a>}
             </div>
           </div>;
         })}
       </fieldset>}
-      {method==="crypto" && <label className="grid max-w-sm gap-2 text-sm">{s("ارز و شبکه","Asset and network")}
-        <select className="rounded-md border bg-background p-2"><option>USDT · TRON (TRC20)</option></select></label>}
+      {method==="crypto" && <div className="grid max-w-lg gap-3 sm:grid-cols-2">
+        <label className="grid gap-1">{s("ارز","Asset")}<select className="rounded-md border bg-background p-2"><option>USDT</option></select></label>
+        <label className="grid gap-1">{s("شبکه","Network")}<select className="rounded-md border bg-background p-2"><option>TRON (TRC20)</option>{["Ethereum (ERC20)","BNB Smart Chain","Polygon"].map(network=><option disabled key={network}>{network} · {s("غیرفعال","Unavailable")}</option>)}</select></label>
+      </div>}
       {method==="gateway" && !!options?.gateways.length && <label className="grid max-w-sm gap-2 text-sm">
         {s("درگاه پرداخت","Payment gateway")}
         <select value={gatewayId} onChange={event=>setGateway(event.target.value)} className="rounded-md border bg-background p-2">
@@ -396,7 +455,7 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
       </p>}
       {options && !options.verified && (options.destinations.length>0 || options.gateways.length>0) &&
         <p className="text-sm text-muted-foreground">{s("برای دسترسی به روش‌های بانکی، مالکیت حساب فرستنده را در تنظیمات بانکی تأیید کنید.","Verify the sending account in bank settings to use bank payment methods.")}</p>}
-      {amount && activeMethodCount>0 && !amountValid && <p className="text-sm text-destructive">{s("برای این روش، مبلغی در بازهٔ مجاز وارد کنید.","Enter an amount within the allowed limits for this method.")}</p>}
+      {amount && available(method) && activeMethodCount>0 && !amountValid && <p className="text-sm text-destructive">{s("برای این روش، مبلغی در بازهٔ مجاز وارد کنید.","Enter an amount within the allowed limits for this method.")}</p>}
       {available(method) && <dl className="grid gap-2 rounded-xl border bg-muted/40 p-3 text-sm sm:grid-cols-2">
         {[
           [s("اعتبار فعلی","Available credit"),money(balance)],
@@ -416,7 +475,7 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
     </form>}
     {step==="payment" && <section className={sectionClass}>
       <h2 className="font-semibold">{s("اطلاعات پرداخت","Payment details")}</h2>
-      <p className="text-sm">{labels.method(request?.method ?? method)} · {request?rawMoney(request.amountToman):bank?rawMoney(valueToman+(gateway?.fee_toman??0)):rawMoney(valueToman)}</p>
+      <p className="text-base font-semibold">{labels.method(request?.method ?? method)} · {request?rawMoney(request.amountToman):bank?rawMoney(valueToman+(gateway?.fee_toman??0)):rawMoney(valueToman)}</p>
       {guide && <p className="text-sm text-muted-foreground">{s(guide[0],guide[1])}</p>}
       {manual && !request && <>
         <Accordion type="single" collapsible value={destinationId} onValueChange={setDestination}>
@@ -429,9 +488,9 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
           {s("نمایش اطلاعات مقصد","Show destination details")}
         </Button>
       </>}
-      {request?.destination && <div className={request.destination.card?"max-w-xl space-y-3 rounded-2xl bg-gradient-to-br from-blue-800 to-indigo-900 p-5 text-white":"space-y-3 rounded-xl border bg-muted/40 p-4"}>
-        <div className="flex items-center gap-2"><BrandLogo compact className="rounded-lg bg-white p-1"/>
-          <span className="text-sm font-semibold">NOVIN VDS</span></div>
+      {request?.destination && <div className="max-w-xl space-y-2 rounded-xl border border-primary/25 bg-primary/5 p-3 text-sm">
+        <div className="flex flex-wrap justify-between items-center gap-2"><BrandLogo className="!max-w-32 object-contain"/>
+          <strong className="text-lg">{original(request.amountToman)}</strong></div>
         <p className="font-medium">{destinationName(request.destination.name)} · {request.destination.beneficiary}</p>
         {bankFields.map(([key,label])=>{
           const item=request.destination?.[key];
@@ -440,8 +499,8 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
             <Button size="sm" variant="secondary" onClick={()=>void copy(item)} aria-label={s("کپی","Copy")+" "+label}>{s("کپی","Copy")}</Button>
           </div>;
         })}
-        <p className="text-sm">{s("شناسه پرداخت","Payment identifier")} · <bdi className="break-all">{request.paymentCode}</bdi></p>
-        <p className="text-sm">{s("شناسه درخواست","Request ID")} · <bdi className="break-all">{request.id}</bdi></p>
+        <p className="text-sm">{s("شناسه پرداخت","Payment identifier")} · <bdi dir="ltr" className="break-all">{walletNumberText(request.paymentCode||"—",fa)}</bdi></p>
+        <details><summary className="cursor-pointer">{s("شناسه درخواست","Request ID")}</summary><bdi dir="ltr" className="break-all">{walletNumberText(request.id,fa)}</bdi></details>
         {request.destination.instructions?.[fa?"fa":"en"] && <p className="whitespace-pre-line text-sm">{request.destination.instructions[fa?"fa":"en"]}</p>}
         <p className="text-sm">{s("مهلت ثبت رسید","Receipt deadline")} · {stamp(request.expiresAt)} · <bdi>{timeZone}</bdi></p>
       </div>}
@@ -458,6 +517,7 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
         {!request && <Button variant="outline" disabled={busy} onClick={()=>{setError("");setStep("amount");}}>
           {s("تغییر مبلغ یا روش","Change amount or method")}
         </Button>}
+        {switchPayment}
         {request && <Button variant="outline" onClick={()=>track(request.id)}>{s("پیگیری بعداً","Track later")}</Button>}
       </div>
     </section>}
@@ -469,29 +529,45 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
         setError(s("تاریخ، شماره پیگیری و چهار رقم مبدأ را بررسی کنید.","Check the payment time, reference and sender ending."));
         return;
       }
-      void run(async()=>{
-        await action("wallet-funding-receipt-v1",{requestId:request.id,reference:receipt.reference,paidAt:time.toISOString(),
-          amountToman:request.amountToman,lastFour:receipt.lastFour,notes:receipt.notes},file?[file]:[]);
-        setRequest(undefined);track(request.id);
-      });
+      setReview(true);
     }}>
+      <Dialog open={review} onOpenChange={v=>{if(!busy)setReview(v)}}>
+        <DialogContent dir={fa?"rtl":"ltr"} className="max-w-[min(94vw,28rem)] max-h-[88dvh] overflow-y-auto">
+          <DialogTitle className="px-6">{s("مرور رسید افزایش موجودی","Review top-up receipt")}</DialogTitle>
+          <DialogDescription>{s("افزایش موجودی پس از تأیید مالی انجام می‌شود.","Funds are credited only after finance approval.")}</DialogDescription>
+          <dl className="grid grid-cols-2 gap-3 text-sm">{[
+            [s("مبلغ","Amount"),rawMoney(request.amountToman)],[s("روش","Method"),labels.method(request.method)],
+            [s("تاریخ","Date"),stamp(receipt.date)],[s("پیگیری","Reference"),walletNumberText(receipt.reference,fa)],
+            [s("مبدأ","Source"),"•••• "+walletNumberText(receipt.lastFour,fa)],[s("درخواست","Request"),request.id],
+            [s("پیوست","Attachment"),file?.name||"—"]
+          ].map(([label,v])=><div key={label} className="contents"><dt>{label}</dt><dd className="break-all"><bdi>{v}</bdi></dd></div>)}</dl>
+          {error&&<p role="alert">{error}</p>}
+          <Button type="button" disabled={busy} onClick={()=>setReview(false)} variant="outline">{s("بازگشت","Back")}</Button>
+          <Button type="button" disabled={busy} onClick={()=>void run(async()=>{
+        const time=new Date(receipt.date);
+        const saved=await action("wallet-funding-receipt-v1",{requestId:request.id,reference:receipt.reference,paidAt:time.toISOString(),
+          amountToman:request.amountToman,lastFour:receipt.lastFour,notes:receipt.notes},file?[file]:[]);
+        if(!fundingRequestId.test(saved?.id))throw Error(s("ثبت رسید تأیید نشد.","Receipt not confirmed."));
+        setReview(false);setCompleted(saved.id);setRequest(undefined);track(saved.id);
+      })}>{s("تأیید و ثبت","Confirm and submit")}</Button>
+        </DialogContent>
+      </Dialog>
       <h2 className="font-semibold">{s("ثبت رسید بانکی","Submit bank receipt")}</h2>
       <div className="space-y-1 rounded-xl bg-muted/40 p-3 text-sm">
         <p>{labels.method(request.method)} · {destinationName(request.destination?.name)}</p>
         <p className="text-xs text-muted-foreground">{s("شناسه پرداخت","Payment identifier")}{" "}
-          <bdi dir="ltr" className="inline-block max-w-full [overflow-wrap:anywhere]">{request.paymentCode}</bdi></p>
+          <bdi dir="ltr" className="inline-block max-w-full [overflow-wrap:anywhere]">{walletNumberText(request.paymentCode||"—",fa)}</bdi></p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid items-start gap-3 sm:grid-cols-2 [&_input:not([type=file])]:h-11">
         <label className="grid gap-1 text-sm">{request.method==="transfer"
           ?s("شماره پیگیری حواله","Bank transfer reference")
           :s("شماره پیگیری تراکنش","Transaction reference")}
-          <Input required dir="ltr" minLength={4} maxLength={64} value={receipt.reference}
+          <Input required dir="ltr" minLength={4} maxLength={64} value={walletNumberText(receipt.reference,fa)}
             onChange={event=>setReceipt({...receipt,reference:normalizeDigits(event.target.value).trim().toUpperCase()})}/>
         </label>
         <div className="grid gap-1 text-sm">
           <label htmlFor="funding-time">{s("تاریخ و ساعت پرداخت","Payment date and time")}</label>
-          <Input required id="funding-time" type="datetime-local" dir="ltr" value={receipt.date} aria-describedby="funding-zone"
-            onChange={event=>setReceipt({...receipt,date:event.target.value})}/>
+          <CampaignExpiry required id="funding-time" label={s("تاریخ و ساعت پرداخت","Payment date and time")} value={receipt.date} change={date=>setReceipt({...receipt,date})}/>
           <p id="funding-zone" className="text-xs text-muted-foreground">{s("منطقهٔ زمانی دستگاه","Device time zone")} · <bdi>{timeZone}</bdi></p>
         </div>
         <div className="grid gap-1 text-sm">
@@ -524,8 +600,8 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
         </div>
         <div className="grid gap-1 text-sm">
           <label htmlFor="funding-receipt-notes">{s("توضیحات (اختیاری)","Notes (optional)")}</label>
-          <textarea id="funding-receipt-notes" className="rounded-md border bg-background p-2" value={receipt.notes} maxLength={1000}
-            onChange={event=>setReceipt({...receipt,notes:event.target.value})}/>
+          <textarea id="funding-receipt-notes" className="rounded-md border bg-background p-2" value={displayText(receipt.notes,fa)} maxLength={1000}
+            onChange={event=>setReceipt({...receipt,notes:textEdit(receipt.notes,fa,event.currentTarget)})}/>
         </div>
       </div>
       <div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy}>{s("ثبت رسید","Submit receipt")}</Button>
@@ -536,20 +612,32 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
     {step==="status" && <section className={sectionClass}>
       {request?.id!==trackingId && !error && <p role="status">{s("در حال دریافت وضعیت…","Loading request status…")}</p>}
       {request && request.id===trackingId && <>
-        <p role="status" className="rounded-xl border bg-primary/10 p-3 font-medium">{labels.status(request.crypto?.observation ?? request.status)}</p>
+        {completed===request.id&&request.reference&&request.status==="pending"&&<Dialog open onOpenChange={()=>setCompleted(undefined)}><DialogContent dir={fa?"rtl":"ltr"}>
+          <DialogTitle className="px-6">{preview?s("رسید آزمایشی","Preview receipt"):s("رسید ثبت شد","Receipt submitted")}</DialogTitle>
+          <DialogDescription>{s("در انتظار بررسی","Awaiting review")}</DialogDescription>
+          <strong>{rawMoney(request.amountToman)} · {labels.method(request.method)}</strong>
+          <bdi>{walletNumberText(request.reference,fa)}</bdi><bdi>{stamp(receipt.date)}</bdi><bdi className="break-all">{request.id}</bdi>
+          {file&&<bdi>{file.name}</bdi>}
+          <Button onClick={()=>setCompleted(undefined)}>{s("مشاهدهٔ وضعیت درخواست","View request status")}</Button>
+        </DialogContent></Dialog>}
+        {request.reference && request.status==="pending" && <div role="status" data-receipt-confirmed className="rounded-xl border border-primary/30 p-3 break-words">
+          {s("رسید ثبت شد و در انتظار بررسی امور مالی است","Receipt submitted and awaiting finance review")}
+          <a className="block text-primary underline" href={"?"+fundingQuery(params,request.id,preview)}>{s("پیگیری رسید","Track receipt")}</a>
+        </div>}
+        <p role="status" className="rounded-xl border bg-primary/10 p-3 font-medium flex flex-wrap justify-between gap-2">{labels.status(request.crypto?.observation ?? request.status)}<strong>{isManualFunding(request.method) && request.reference ? money(request.amountToman) : rawMoney(request.amountToman)}</strong></p>
         {["pending","approved"].includes(request.status) && <p className="text-sm text-muted-foreground">
           {s("اعتبار این درخواست پس از تسویهٔ تأییدشده به کیف پول اضافه می‌شود.","This deposit will be added to your wallet after verified settlement.")}
         </p>}
         {request.crypto && <CryptoFundingDetails request={request} onCopy={copy}/>}
-        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        <details className="rounded-xl border p-3"><summary className="cursor-pointer font-medium">{s("جزئیات و شناسه درخواست","Details and request ID")}</summary><dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
           {[[s("شناسه درخواست","Request ID"),request.id],[s("شناسه پرداخت","Payment identifier"),request.paymentCode],
-            [s("مبلغ","Amount"),rawMoney(request.amountToman)],[s("روش","Method"),labels.method(request.method)],
-            [s("مقصد","Destination"),[destinationName(request.destinationName),request.beneficiary].filter(Boolean).join(" · ")],
-            [s("شماره پیگیری","Tracking reference"),request.reference],[s("تاریخ ثبت","Created"),stamp(request.createdAt)],
-            [s("آخرین تغییر","Last updated"),stamp(request.updatedAt)]].map(([label,val])=><div key={label} className="min-w-0">
-            <dt className="text-muted-foreground">{label}</dt><dd><bdi className="break-all">{val || "—"}</bdi></dd>
+            [s("روش","Method"),labels.method(request.method)],
+            [s("مقصد","Destination"),[destinationName(request.destinationName),request.beneficiary].filter(Boolean).join("  ")],
+            [s("شماره پیگیری","Tracking reference"),request.reference],[s("تاریخ ثبت","Created"),stamp(request.receiptSubmittedAt || request.createdAt)],
+            [s("آخرین تغییر","Last updated"),stamp(request.updatedAt)]].map(([label,val],index)=><div key={label} className="min-w-0">
+            <dt className="text-muted-foreground">{label}</dt><dd><bdi dir={index<2||index===4?"ltr":"auto"} className="break-all">{val?walletNumberText(String(val),fa):"—"}</bdi>{(index<2||index===4)&&val&&<Button type="button" size="sm" variant="ghost" aria-label={s("کپی ","Copy ")+label} onClick={()=>void copy(String(val))}>{s("کپی","Copy")}</Button>}</dd>
           </div>)}
-        </dl>
+        </dl></details>
         {request.rejectionReason && rejectionLabels[request.rejectionReason] && <p className="text-sm">{rejectionLabels[request.rejectionReason]}</p>}
         {request.status==="awaiting_payment" && request.destination && <div className="flex flex-wrap gap-2">
           <Button onClick={()=>{changeMethod(request.method);setStep("payment");}}>{s("ادامهٔ پرداخت دستی","Resume manual payment")}</Button>
@@ -560,7 +648,8 @@ export default function WalletTopUpPage({onBack}:{onBack?:()=>void}) {
       </>}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={()=>setReload(current=>current+1)}>{s("به‌روزرسانی وضعیت","Refresh status")}</Button>
-        <Button variant="outline" onClick={startsNew}>{s("افزایش موجودی جدید","New deposit")}</Button>
+        {switchPayment}
+        <Button variant="outline" onClick={()=>request?.status==="awaiting_payment"?setSwitchId(request.id):startsNew()}>{s("افزایش موجودی جدید","New deposit")}</Button>
       </div>
     </section>}
     {error && <p role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">{errorText}</p>}

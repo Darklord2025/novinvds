@@ -1,3 +1,4 @@
+import { panelStamp } from "@/lib/panel-date";
 import CountryFlag from "@/components/public/CountryFlag";
 import {accountApi} from "@/lib/account-api";
 import { useRef } from "react";
@@ -125,10 +126,7 @@ export default function HeaderMenus({
   }
   function date(at: string) {
     return Number.isFinite(Date.parse(at))
-      ? new Date(at).toLocaleString(fa ? "fa-IR" : "en-US", {
-          dateStyle: "medium",
-          timeStyle: "short",
-        })
+      ? panelStamp(new Date(at),fa ? "fa-IR" : "en-US", "short")
       : "—";
   }
   async function markRead(ids: string[]) {

@@ -1,3 +1,4 @@
+import {searchEdit} from "@/lib/panel-display-text";
 import { panelGuides } from "@/data/panelGuides";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -221,8 +222,8 @@ export default function KnowledgeLibrary({
             "دنبال چه موضوعی هستید؟",
             "What would you like to learn?",
           )}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          value={n(query)}
+          onChange={(e) => setQuery(searchEdit(e.currentTarget,n))}
         />
       </header>
       {panel && (

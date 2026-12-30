@@ -1,3 +1,5 @@
+import {validBankOwner,validCompanyName,formEdit} from "../../../supabase/functions/_shared/bank-owner-name";
+import {searchEdit,textEdit} from "@/lib/panel-display-text";
 import { useState } from "react";
 import { Building2, UserRoundCheck } from "lucide-react";
 import { usePanelData } from "@/contexts/PanelDataContext";
@@ -6,10 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { officialDetailsValid } from "@/lib/panel-model";
-import { normalizeDigits } from "@/lib/localized-number";
 export default function AccountConversion() {
   const { data, action } = usePanelData(),
-    { s, n } = usePanelCopy();
+    { s, n, fa } = usePanelCopy();
   const company = data.profile.kind === "company";
   const [form, setForm] = useState({
       ...data.profile,
@@ -31,6 +32,8 @@ export default function AccountConversion() {
         if (!accepted) return;
         setBusy(true);
         try {
+          if(!validBankOwner(form.name,fa?"fa":"en"))throw Error(s("نام نماینده باید با حروف فارسی یا لاتین باشد.","Enter the representative’s name in Persian or Latin letters."));
+          if(!company&&!validCompanyName(form.company,fa?"fa":"en"))throw Error(s("نام ثبتی شرکت معتبر نیست.","Invalid registered company name."));
           if (!company && !officialDetailsValid(form))
             throw Error(
               s(
@@ -41,8 +44,8 @@ export default function AccountConversion() {
           const result = await action(
             company ? "representative-change" : "account-conversion",
             company
-              ? { name: form.name, nationalId: form.nationalId, reason }
-              : { profile: form },
+              ? { lang:fa?"fa":"en",name: form.name, nationalId: form.nationalId, reason }
+              : { profile: form,lang:fa?"fa":"en" },
           );
           setMessage(
             result.preview
@@ -124,7 +127,7 @@ export default function AccountConversion() {
                 {s(f, en)}
                 <Input
                   className="mt-2"
-                  value={String(form[key as keyof typeof form])}
+                  value={n(String(form[key as keyof typeof form] ?? ""))}
                   onChange={(e) =>
                     setForm({
                       ...form,
@@ -134,8 +137,8 @@ export default function AccountConversion() {
                         "economicCode",
                         "registrationNumber",
                       ].includes(key)
-                        ? normalizeDigits(e.target.value)
-                        : e.target.value,
+                        ? searchEdit(e.currentTarget,n)
+                        : ["company","address","name"].includes(key)?formEdit(e.target.value,fa,key):textEdit(String(form[key as keyof typeof form]??""),fa,e.currentTarget),
                     })
                   }
                   required

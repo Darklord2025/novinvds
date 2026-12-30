@@ -1,3 +1,4 @@
+import {searchEdit} from "@/lib/panel-display-text";
 import { useMarketRates } from "@/hooks/useMarketRates";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -51,7 +52,7 @@ export default function DomainPricing({
         transfer: live.transfer,
         live,
       });
-  const { s, money } = usePanelCopy();
+  const { s, money,n } = usePanelCopy();
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<{ ext: string; mode: string } | null>(
     null,
@@ -80,8 +81,8 @@ export default function DomainPricing({
           "پسوند مورد نظر؛ مانند com",
           "Find an extension, e.g. com",
         )}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        value={n(query)}
+        onChange={(e) => setQuery(searchEdit(e.currentTarget,n))}
       />
       <div className="overflow-x-auto rounded-2xl border bg-card">
         <table className="w-full text-sm text-start min-w-[560px]">
@@ -93,8 +94,8 @@ export default function DomainPricing({
                 "تمدید|Renewal",
                 "انتقال|Transfer",
                 "عملیات|Actions",
-              ].map((t) => (
-                <th key={t} className="text-start p-4">
+              ].map((t,index) => (
+                <th key={t} className={index!==1?"text-center p-4":"text-start p-4"}>
                   {s(...(t.split("|") as [string, string]))}
                 </th>
               ))}
@@ -107,7 +108,7 @@ export default function DomainPricing({
               )
               .map((p) => (
                 <tr key={p.ext} className="border-t">
-                  <td className="p-4 font-bold text-blue-600" dir="ltr">
+                  <td className="p-4 text-center font-bold text-blue-600" dir="ltr">
                     .{p.ext}
                   </td>
                   <td className="p-4">
@@ -132,14 +133,14 @@ export default function DomainPricing({
                       )}
                     </p>
                   </td>
-                  <td className="p-4">{money(p.renew)}</td>
-                  <td className="p-4">
+                  <td className="p-4 text-center">{money(p.renew)}</td>
+                  <td className="p-4 text-center">
                     {p.transfer === null
                       ? s("نیازمند بررسی", "Review required")
                       : money(p.transfer)}
                   </td>
                   <td className="p-4">
-                    <div className="flex gap-2">
+                    <div className="flex justify-center gap-2">
                       <Button size="sm" onClick={() => pick(p.ext, "register")}>
                         {s("ثبت", "Register")}
                       </Button>
@@ -151,11 +152,11 @@ export default function DomainPricing({
                         {s("انتقال", "Transfer")}
                       </Button>
                       {onRenew ? (
-                        <Button size="sm" variant="ghost" onClick={onRenew}>
+                        <Button size="sm" variant="outline" onClick={onRenew}>
                           {s("تمدید دامنه من", "Renew owned domain")}
                         </Button>
                       ) : (
-                        <Button asChild size="sm" variant="ghost">
+                        <Button asChild size="sm" variant="outline">
                           <Link to="/user-panel?tab=domains">
                             {s("تمدید", "Renew")}
                           </Link>

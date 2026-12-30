@@ -5,6 +5,19 @@ const persianFormatter = new Intl.DateTimeFormat("en-US-u-ca-persian", {
   day: "2-digit",
   timeZone: "UTC",
 });
+// Display only: preserve the caller's day boundary and clock format.
+export function gregorianDay(date:Date,timeZone?:string){
+  if(!Number.isFinite(date.getTime()))return "—";
+  const parts=new Intl.DateTimeFormat("en-GB",{calendar:"gregory",timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
+  return ["year","month","day"].map(key=>parts.find(part=>part.type===key)?.value).join("-");
+}
+export function panelStamp(date:Date,locale:string,mode:"date"|"short"|"full"="full"){
+  const options:Intl.DateTimeFormatOptions|undefined=mode==="short"?{dateStyle:"medium",timeStyle:"short"}:undefined;
+  if(locale.startsWith("fa"))return mode==="date"?date.toLocaleDateString(locale):date.toLocaleString(locale,options);
+  const day=gregorianDay(date);
+  if(mode==="date"||day==="—")return day;
+  return day+" "+date.toLocaleTimeString(locale,mode==="short"?{timeStyle:"short"}:undefined);
+}
 export function panelDate(value: string | number, fa: boolean) {
   const date = new Date(
     typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -12,8 +25,9 @@ export function panelDate(value: string | number, fa: boolean) {
       : value,
   );
   if (!Number.isFinite(date.getTime())) return "—";
+  if (!fa) return gregorianDay(date, "Asia/Tehran");
   return new Intl.DateTimeFormat(
-    fa ? "fa-IR-u-ca-persian" : "en-GB-u-ca-gregory",
+    "fa-IR-u-ca-persian",
     {
       year: "numeric",
       month: "2-digit",

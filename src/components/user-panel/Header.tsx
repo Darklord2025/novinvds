@@ -55,7 +55,7 @@ export default function Header({
       </button>
       <div className="flex flex-wrap justify-end gap-1 items-center ms-auto">
         <span
-          className="flex items-center gap-1 text-xs rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-300 p-2 tabular-nums"
+          className="flex items-center gap-1 text-xs rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-300 p-2 tabular-nums min-w-[4.25rem] justify-center"
           aria-label={s("زمان نشست", "Session time")}
         >
           <Clock size={14} />

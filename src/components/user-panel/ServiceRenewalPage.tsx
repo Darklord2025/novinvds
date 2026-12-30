@@ -1,3 +1,4 @@
+import { panelDate, panelDateInput } from "@/lib/panel-date";
 import { useServicePrice } from "@/hooks/useServicePrice";
 import BackButton from "./BackButton";
 import { useServiceCatalog } from "@/contexts/PanelDataContext";
@@ -24,7 +25,7 @@ export default function ServiceRenewalPage({
   const { getServiceById, getDomainById } = useServiceCatalog();
   const { action } = usePanelData();
   const servicePrice=useServicePrice();
-  const { s, n, money } = usePanelCopy();
+  const { fa, s, n, money } = usePanelCopy();
   const service = getServiceById(serviceId),
     domain = getDomainById(serviceId);
   const [months, setMonths] = useState(domain ? 12 : 1),
@@ -40,6 +41,20 @@ export default function ServiceRenewalPage({
   const hourly = service?.billingCycle === "Hourly",
     daily = service?.billingCycle === "Daily",
     oneTime = service?.billingCycle === "OneTime";
+  const recurring=service && service.kind!=="hosting" && !oneTime && !hourly;
+  const rawExpiry = domain?.expiry || (recurring?service.expiry:"") || "";
+  const expiry = panelDateInput(rawExpiry, true) || panelDateInput(rawExpiry,false);
+  const next = expiry && /^\d{4}-\d{2}-\d{2}$/.test(expiry) ? new Date(expiry+"T00:00:00Z") : null;
+  const canEstimate = next && domain?.status !== "expired" && (recurring || next.getTime() >= Date.now()) && next.toISOString().slice(0,10)===expiry;
+  if (canEstimate && next) {
+    if(daily) next.setUTCDate(next.getUTCDate()+months);
+    else {
+      const day=next.getUTCDate();
+      next.setUTCMonth(next.getUTCMonth()+months,1);
+      const last=new Date(Date.UTC(next.getUTCFullYear(),next.getUTCMonth()+1,0)).getUTCDate();
+      next.setUTCDate(Math.min(last,day));
+    }
+  }
   const totals = domain
     ? withVat(domain.recurringAmount * (months / 12))
     : daily
@@ -52,6 +67,7 @@ export default function ServiceRenewalPage({
             months,
           );
   async function request() {
+    if (busy || (domain && !canEstimate)) return;
     setBusy(true);
     try {
       const r = await action("renewal", {
@@ -78,7 +94,7 @@ export default function ServiceRenewalPage({
   return (
     <div className="space-y-6">
       <PanelHeading
-        title={s("تمدید سرویس", "Renew service")}
+        title={domain?s("تمدید دامنه","Renew domain"):s("تمدید سرویس", "Renew service")}
         subtitle={s(
           "انتخاب دوره، بررسی مبلغ و صدور پیش‌فاکتور",
           "Choose a term, review the cost and create a proforma",
@@ -90,22 +106,33 @@ export default function ServiceRenewalPage({
           </BackButton>
         }
       />
-      <div className="grid lg:grid-cols-[1.5fr_1fr] gap-5">
+      <div className={"grid lg:grid-cols-[1.4fr_1fr] gap-4 "+(service?.kind==="hosting"?"items-start":"items-stretch")}>
         <Card className="rounded-2xl">
-          <CardHeader>
-            <CardTitle className="text-base flex gap-2">
+          <CardHeader className="p-4 pb-2">
+            <CardTitle className="text-base flex gap-2 items-center">
               <RefreshCw className="text-blue-500" />
-              {service?.name || domain?.domain}
+              <bdi>{service?.name || domain?.domain}</bdi>
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-5">
-            <p className="text-sm text-muted-foreground" dir="ltr">
-              {serviceId}
+          <CardContent className="space-y-3 px-4 pb-4">
+            <div className="grid gap-3 border-t pt-3 [&_dd]:font-semibold [&_dt]:text-muted-foreground">
+            <p className="flex justify-between gap-2 text-sm">
+              <span className="text-muted-foreground">{domain?s("وضعیت","Status"):s("شناسه","ID")}</span><bdi className="font-semibold">
+              {domain ? s({active:"فعال",expired:"منقضی",expiring:"نزدیک انقضا"}[domain.status],domain.status) : serviceId}</bdi>
             </p>
-            <p>
-              {s("سررسید فعلی", "Current due date")}:{" "}
-              {n(service?.expiry || domain!.expiry)}
+            <p className="flex justify-between gap-2 text-sm">
+              {s("سررسید فعلی", "Current due date")}
+              <bdi dir="ltr">{domain && expiry ? panelDate(expiry,fa) : n(service?.expiry || domain?.expiry || "—")}</bdi>
             </p>
+            {domain?.status==="expired" && <span className="rounded-full bg-destructive/10 text-destructive w-fit px-3 py-1 text-sm">{s("منقضی شده · نیازمند استعلام","Expired · quote required")}</span>}
+            {recurring && canEstimate && next && <div className="flex justify-between gap-2 text-sm"><span>{s("برآورد از سررسید قبلی، مشروط به تأیید ارائه‌دهنده","Estimate from previous due date, subject to provider approval")}</span><bdi dir="ltr">{panelDate(next.toISOString().slice(0,10),fa)}</bdi></div>}
+            {domain && <dl className="grid w-full grid-cols-2 gap-3 text-sm border-t pt-3">
+              <dt>{s("ثبت‌کننده","Registrar")}</dt><dd className="text-end">{domain.registrar || "—"}</dd>
+              <dt>{s("تمدید خودکار","Auto-renewal")}</dt><dd className="text-end">{domain.autoRenew == null ? "—" : domain.autoRenew ? s("فعال","Enabled") : s("غیرفعال","Disabled")}</dd>
+              <dt>{s("انقضای تخمینی پس از تأیید ثبت‌کننده","Estimated expiry subject to registrar approval")}</dt>
+              <dd className="text-end"><bdi dir="ltr">{canEstimate && next ? panelDate(next.toISOString().slice(0,10),fa) : s("نیازمند استعلام","Confirmation required")}</bdi></dd>
+            </dl>}
+            </div>
             {oneTime ? (
               <p className="rounded-xl bg-amber-500/10 p-4">
                 {s(
@@ -135,7 +162,7 @@ export default function ServiceRenewalPage({
                     <Button
                       key={m}
                       variant={months === m ? "default" : "outline"}
-                      className="h-16 rounded-xl"
+                      className="h-12 rounded-xl"
                       onClick={() => setMonths(m)}
                     >
                       {n(domain ? m / 12 : m)}{" "}
@@ -149,26 +176,27 @@ export default function ServiceRenewalPage({
                 </div>
               </>
             )}
-            <p className="text-xs text-muted-foreground leading-6">
+            {domain && <p className="text-xs text-muted-foreground leading-6">
               {s(
                 "برای دامنه منقضی، امکان تمدید و هزینه بازیابی باید توسط ثبت‌کننده تایید شود. قیمت نمونه جایگزین استعلام نهایی نیست.",
                 "Expired domains require registrar confirmation of renewal and redemption fees. Sample pricing does not replace a final quote.",
               )}
-            </p>
+            </p>}
           </CardContent>
         </Card>
         <Card className="rounded-2xl overflow-hidden">
-          <div className="bg-gradient-to-br from-blue-600 to-indigo-600 p-5 text-white">
+          <div className="border-b p-4 flex items-center gap-2">
             <Receipt />
-            <h2 className="font-bold mt-3">
+            <h2 className="font-bold">
               {s(
-                "برآورد تمدید — پیش از استعلام نهایی",
-                "Renewal estimate — before final quote",
+                "خلاصه مالی تمدید",
+                "Renewal summary",
               )}
             </h2>
           </div>
-          <CardContent className="space-y-4 pt-5">
-            <div className="flex justify-between text-sm">
+          <CardContent className="space-y-3 p-4">
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-sm text-center">{s("برآورد پیش از استعلام نهایی","Estimate before final quote")}</p>
+            <div className="flex justify-between gap-3 text-sm [&>span:last-child]:text-end [&>span:last-child]:font-bold">
               <span>{s("مبلغ پایه", "Subtotal")}</span>
               <span>
                 {oneTime
@@ -176,7 +204,7 @@ export default function ServiceRenewalPage({
                   : servicePrice(totals.subtotal,service?.country)}
               </span>
             </div>
-            <div className="flex justify-between text-sm">
+            <div className="flex justify-between gap-3 text-sm [&>span:last-child]:text-end [&>span:last-child]:font-bold">
               <span>{s("مالیات ارزش افزوده ۱۰٪", "VAT 10%")}</span>
               <span>
                 {oneTime
@@ -185,7 +213,7 @@ export default function ServiceRenewalPage({
               </span>
             </div>
             <div className="flex justify-between border-t pt-4 font-bold">
-              <span>{s("قابل پرداخت", "Total")}</span>
+              <span>{s("جمع برآورد", "Estimated total")}</span>
               <span>
                 {oneTime
                   ? s("پس از استعلام", "After quote")
@@ -194,16 +222,18 @@ export default function ServiceRenewalPage({
             </div>
             <Button
               className="w-full rounded-xl"
-              disabled={busy}
+              disabled={busy || Boolean(domain && !canEstimate)}
               onClick={hourly ? onWallet : request}
             >
               <ShieldCheck size={17} />
-              {hourly
+              {domain&&!canEstimate?s("استعلام هزینه تمدید","Check renewal cost"):hourly
                 ? s("شارژ برای ادامه سرویس", "Top up to continue service")
                 : oneTime
                   ? s("بررسی امکان تمدید / پوشش", "Check renewal / coverage")
                   : s("صدور پیش‌فاکتور تمدید", "Create renewal proforma")}
             </Button>
+            {domain&&!canEstimate&&<p className="text-sm text-muted-foreground">{s("استعلام آنلاین در دسترس نیست. صدور پیش‌فاکتور نیازمند تأیید هزینه است.","Online quotes are unavailable. A confirmed price is required before invoicing.")}</p>}
+            {!domain&&!hourly&&<p className="text-sm text-muted-foreground">{s("سررسید جدید سرویس پس از تأیید تمدید مشخص می‌شود.","The new service expiry will be available after renewal confirmation.")}</p>}
             <p role="status" className="text-sm">
               {message}
             </p>

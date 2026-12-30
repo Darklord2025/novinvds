@@ -5,7 +5,7 @@ import type { PublicVariant, PublicFamily } from "./publicCatalog";
 export const publicRegions = [
   { id: "ir", title: ["ایران", "Iran"] },
   { id: "eu", title: ["اروپا", "Europe"] },
-  { id: "na", title: ["آمریکا", "Americas"] },
+  { id: "na", title: ["قاره آمریکا", "Americas"] },
   { id: "asia", title: ["آسیا", "Asia"] },
   { id: "oceania", title: ["اقیانوسیه", "Oceania"] },
 ] as const;

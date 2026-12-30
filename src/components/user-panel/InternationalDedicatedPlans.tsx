@@ -1,3 +1,6 @@
+import OperatingSystemPicker,{DedicatedSelection,PanelEstimate} from "./OperatingSystemPicker";
+import {emptyOs,osLabel,validOs,type OsSelection} from "@/data/operatingSystems";
+import CountryFlag from "@/components/public/CountryFlag";
 import { useDisplayCurrency } from "@/contexts/DisplayCurrencyContext";
 import { referenceUsdRate } from "@/lib/display-currency";
 import DatacenterPicker from "./DatacenterPicker";
@@ -10,19 +13,23 @@ import { Button } from "@/components/ui/button";
 import { Server, Globe, ShoppingCart } from "lucide-react";
 export default function InternationalDedicatedPlans({
   initialRegion = "eu",
+  calculator = false,
   initialCountry = "de",
   profile = "standard",
   onBack,
   onAddToCart,
 }: {
   initialRegion?: string;
+  calculator?: boolean;
   initialCountry?: string;
   profile?: string;
   onBack?: () => void;
   onAddToCart?: (item: any) => void;
 }) {
-  const { s, n, money } = usePanelCopy();
+  const { s, n, money, fa, original } = usePanelCopy();
   const { rates } = useMarketRates();
+  const [os,setOs]=useState<OsSelection>({...emptyOs,family:""});
+  const [panel,setPanel]=useState("");
   const [datacenter, setDatacenter] = useState("");
   const country =
     countries.find((c) => c.id === initialCountry) ||
@@ -90,7 +97,9 @@ export default function InternationalDedicatedPlans({
             },
           ];
   const fx = referenceUsdRate(rates) ?? undefined;
-  const tomanFirst=useDisplayCurrency().currency==="TOMAN" && !!fx;
+  const {currency,loading}=useDisplayCurrency();
+  const usdLabel=(amount:number)=>fa?n(amount)+" دلار":"$"+n(amount);
+  const tomanFirst=currency==="TOMAN" && !!fx;
   return (
     <div className="space-y-6">
       <PanelHeading
@@ -117,20 +126,25 @@ export default function InternationalDedicatedPlans({
         )}
       </p>
       <p className="font-semibold">
-        {s("کشور انتخابی", "Selected country")}: {s(country.fa, country.en)}
+        {s("کشور انتخابی", "Selected country")}: <CountryFlag code={country.id} size={16}/> {s(country.fa, country.en)}
       </p>
       <DatacenterPicker
         country={country.id}
         value={datacenter}
         onChange={setDatacenter}
       />
-      <div className="grid lg:grid-cols-3 gap-5">
+      <div className="nv-vps-os space-y-3">
+        <OperatingSystemPicker allowHypervisor value={os} onChange={setOs} panel={panel} onPanelChange={setPanel}/>
+        <DedicatedSelection os={os} panel={panel}/>
+        <PanelEstimate os={os} panel={panel}/>
+      </div>
+      <div className="grid auto-rows-fr lg:grid-cols-3 gap-3">
         {plans.map((p) => (
           <article
             key={p.id}
-            className="rounded-2xl border bg-card overflow-hidden"
+            className="rounded-xl border bg-card flex flex-col"
           >
-            <header className="bg-gradient-to-br from-blue-600 to-violet-700 p-6 text-white">
+            <header className="bg-gradient-to-br from-blue-600 to-violet-700 rounded-t-xl p-3 text-white">
               <Server />
               <span className="text-xs block mt-3">
                 {s(
@@ -138,14 +152,14 @@ export default function InternationalDedicatedPlans({
                   "Demo plan; not ready for delivery",
                 )}
               </span>
-              <h2 className="text-xl font-extrabold mt-2">{p.name}</h2>
-              <p className="text-3xl font-bold mt-4" dir="ltr">
-                {tomanFirst ? money(Math.ceil((p.usd + regionExtra) * fx!)) : "$"+n(p.usd + regionExtra)}
+              <h2 className="text-lg font-extrabold mt-1">{p.name}</h2>
+              <p className="text-xl font-bold mt-2" dir="ltr">
+                {calculator && currency==="TOMAN" && !fx ? (loading?s("در انتظار نرخ","Loading rate"):s("نرخ معتبر در دسترس نیست","Rate unavailable")):tomanFirst ? money(Math.ceil((p.usd + regionExtra) * fx!)) : usdLabel(p.usd + regionExtra)}
                 <small className="text-sm"> / {s("ماه", "month")}</small>
               </p>
             </header>
-            <div className="p-5 space-y-4">
-              <dl className="space-y-3 text-sm">
+            <div className="p-3 flex flex-1 flex-col gap-2">
+              <dl className="space-y-2 text-sm">
                 {[
                   ["CPU", n(p.cpu)],
                   ["RAM", n(p.ram) + " GB"],
@@ -163,11 +177,11 @@ export default function InternationalDedicatedPlans({
                   </div>
                 ))}
               </dl>
-              <p className="text-blue-600 font-bold">
-                {tomanFirst ? "$"+n(p.usd + regionExtra) : fx
-                  ? money(Math.ceil((p.usd + regionExtra) * fx))
-                  : s("در انتظار نرخ آنلاین ارز", "Waiting for online FX rate")}
-              </p>
+              {!calculator && <p className="text-blue-600 font-bold">
+                {tomanFirst ? usdLabel(p.usd + regionExtra) : fx
+                  ? original(Math.ceil((p.usd + regionExtra) * fx))
+                  : loading?s("در انتظار نرخ آنلاین ارز","Waiting for online FX rate"):s("نرخ معتبر در دسترس نیست","Rate unavailable")}
+              </p>}
               <p className="text-xs text-muted-foreground">
                 {s(
                   "برآورد با دلار مرجع؛ نرخ نهایی تامین‌کننده و مالیات در استعلام مشخص می‌شود.",
@@ -175,8 +189,8 @@ export default function InternationalDedicatedPlans({
                 )}
               </p>
               <Button
-                className="w-full"
-                disabled={!validDatacenter(country.id, datacenter)}
+                className="w-full mt-auto"
+                disabled={!validDatacenter(country.id, datacenter)||!!os.family&&!validOs(os)}
                 onClick={() => {
                   onAddToCart?.({
                     plan: {
@@ -185,6 +199,7 @@ export default function InternationalDedicatedPlans({
                       ram: p.ram + " GB",
                       disk: p.drives,
                     },
+                    ...(validOs(os)?{os:osLabel(os),osSelection:os,controlPanel:panel}:{}),
                     supplierPlanId: "demo-" + country.id + "-" + p.id,
                     location: region,
                     country: country.id,

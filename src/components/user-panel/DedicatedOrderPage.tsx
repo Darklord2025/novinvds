@@ -30,7 +30,7 @@ import {
   osLabel,
   type OsSelection,
 } from "@/data/operatingSystems";
-import OperatingSystemPicker from "./OperatingSystemPicker";
+import OperatingSystemPicker, {PanelEstimate,DedicatedSelection} from "./OperatingSystemPicker";
 import { Button } from "@/components/ui/button";
 import { usePanelCopy, PanelHeading } from "./PanelPrimitives";
 import { Input } from "@/components/ui/input";
@@ -40,6 +40,7 @@ export default function DedicatedOrderPage({
   initialRegion = "iran",
   reviewOnly = false,
   initialProfile = "standard",
+  calculator = false,
   initialCountry,
   initialDatacenter = "",
 }: {
@@ -48,11 +49,13 @@ export default function DedicatedOrderPage({
   initialRegion?: string;
   reviewOnly?: boolean;
   initialProfile?: string;
+  calculator?: boolean;
   initialCountry?: string;
   initialDatacenter?: string;
 }) {
-  const { s, n, original:money, fa } = usePanelCopy();
+  const { s, n, original, money:displayMoney, fa } = usePanelCopy();
   const [step, setStep] = useState(1);
+  const money=calculator?displayMoney:original;
   const [datacenter, setDatacenter] = useState(initialDatacenter);
   const [c, setC] = useState(newDedicatedConfig());
   const [os, setOs] = useState<OsSelection>({ ...emptyOs });
@@ -139,7 +142,7 @@ export default function DedicatedOrderPage({
   );
   if (region !== "ir" && !reviewOnly)
     return (
-      <InternationalDedicatedPlans
+      <InternationalDedicatedPlans calculator={calculator}
         initialRegion={region}
         initialCountry={
           initialCountry ||
@@ -217,28 +220,31 @@ export default function DedicatedOrderPage({
             {s("مدل", "Model")}
           </h2>
           <div className="grid sm:grid-cols-2 gap-4">
-            <div className="sm:col-span-2 grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            <div className="sm:col-span-2 grid auto-rows-fr sm:grid-cols-2 xl:grid-cols-3 gap-3">
               {dedicatedModels.map((m) => (
                 <button
                   key={m.id}
+                  aria-pressed={m.id===c.modelId}
                   onClick={() => {
                     setC(newDedicatedConfig(m.id));
                     setSubmitted(false);
                   }}
                   className={
-                    "rounded-2xl border p-5 text-start transition-all " +
+                    "flex flex-col items-start gap-1 rounded-xl border px-3 py-2 text-start transition-colors " +
                     (m.id === c.modelId
                       ? "bg-blue-500/10 border-blue-500 ring-1 ring-blue-500"
                       : "bg-card hover:border-blue-400")
                   }
                 >
-                  <Server className="text-blue-500 mb-3" />
-                  <strong className="block leading-7">{n(m.name)}</strong>
-                  <p className="text-xs text-muted-foreground mt-2 leading-6">
-                    {n(m.sockets)} {s("سوکت پردازنده", "CPU sockets")} ·{" "}
+                  <span className="flex w-full justify-between items-center"><strong className="inline-flex items-center gap-2 leading-6"><Server className="text-blue-500 size-4 shrink-0" /><bdi dir="ltr">{m.name.split(" · ")[0]}</bdi></strong>
+                  <span aria-hidden className="text-primary font-bold">{m.id===c.modelId?"✓":" "}</span></span>
+
+                  <span className="text-xs leading-5" dir="ltr">{m.profile.cpuFamily}</span>
+                  <p className="text-xs text-muted-foreground leading-5">
+                    {n(m.sockets)} {s("سوکت پردازنده", "CPU sockets")} {" "}
                     {m.profile.memory}
                   </p>
-                  <p className="text-xs text-amber-600 mt-3">
+                  <p className="text-xs text-amber-700 dark:text-amber-300 mt-auto pt-1">
                     {s(
                       "مدل مرجع؛ موجودی تأیید نشده",
                       "Reference model; stock unverified",
@@ -541,7 +547,7 @@ export default function DedicatedOrderPage({
           </p>
         </section>
       </div>
-      <div hidden={!reviewOnly && step !== 3}>
+      <div className="nv-vps-os" hidden={!reviewOnly && step !== 3}>
         <OperatingSystemPicker allowHypervisor
           value={os}
           onChange={setOs}
@@ -553,6 +559,8 @@ export default function DedicatedOrderPage({
         hidden={!reviewOnly && step !== 4}
         className="rounded-2xl border bg-card p-5 space-y-4"
       >
+        <DedicatedSelection os={os} panel={panel}/>
+        <PanelEstimate os={os} panel={panel}/>
         <dl className="grid sm:grid-cols-2 gap-3 rounded-xl bg-blue-500/5 p-4 text-sm">
           <div>
             <dt className="text-muted-foreground">

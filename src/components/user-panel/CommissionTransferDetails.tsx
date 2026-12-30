@@ -5,12 +5,12 @@ import { commissionDate, commissionReceiptFields } from "@/lib/commission-receip
 import type { CommissionReceipt } from "../../../supabase/functions/_shared/commission-contract";
 import { usePanelCopy } from "./PanelPrimitives";
 
-export function CommissionReceiptDetails({ receipt }: { receipt: CommissionReceipt }) {
+export function CommissionReceiptDetails({ receipt,displayMoney }: { receipt: CommissionReceipt;displayMoney?:(value:number)=>string }) {
   const { fa, s } = usePanelCopy();
   return (
     <div className="space-y-4 text-sm">
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {commissionReceiptFields(receipt,fa).map(([label,value]) => (
+        {commissionReceiptFields(receipt,fa,displayMoney).map(([label,value]) => (
           <div key={label}>
             <dt className="text-muted-foreground">{label}</dt>
             <dd className="break-words font-medium"><bdi>{value}</bdi></dd>

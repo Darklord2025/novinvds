@@ -1,3 +1,4 @@
+import { panelStamp } from "@/lib/panel-date";
 import {DebtQueue} from "./DebtOverview";
 import { useEffect, useRef, useState } from "react";
 import { usePanelData } from "@/contexts/PanelDataContext";
@@ -135,7 +136,7 @@ export default function FinanceBankQueue({onBack,onViewTicket}:{onBack:()=>void;
       {selected.data.receipt && <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
         <p className="font-medium">{s("اطلاعات اعلام‌شده توسط مشتری","Customer-reported details")}</p>
         <p>{s("زمان پرداخت","Payment time")} · <time dateTime={selected.data.receipt.paymentAt}>
-          {new Date(selected.data.receipt.paymentAt).toLocaleString(s("fa-IR","en-GB"))}
+          {panelStamp(new Date(selected.data.receipt.paymentAt),s("fa-IR","en-GB"))}
         </time></p>
         <p>{s("چهار رقم پایانی حساب مبدأ","Sender account ending")} · <bdi>{n(selected.data.receipt.lastFour)}</bdi></p>
         {selected.data.receipt.notes && <p className="whitespace-pre-wrap break-words">{selected.data.receipt.notes}</p>}

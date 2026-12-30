@@ -6,8 +6,8 @@ export function commissionDate(at: string, fa: boolean) {
     dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tehran",
   }).format(new Date(at));
 }
-export function commissionReceiptFields(receipt: CommissionReceipt, fa: boolean): [string,string][] {
-  const money = (amount: number) => formatMoney(amount,"TOMAN",fa);
+export function commissionReceiptFields(receipt: CommissionReceipt, fa: boolean, displayMoney?:(value:number)=>string): [string,string][] {
+  const money = displayMoney ?? ((amount: number) => formatMoney(amount,"TOMAN",fa));
   return [
     [fa ? "شماره پیگیری انتقال" : "Transfer tracking number",localize(receipt.trackingNumber,fa)],
     [fa ? "تاریخ و ساعت انتقال" : "Transfer date and time",commissionDate(receipt.at,fa)],

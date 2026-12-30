@@ -1,4 +1,8 @@
-import {spendingForecast} from "@/lib/spending-forecast";
+import {validBankOwner,formEdit} from "../../../supabase/functions/_shared/bank-owner-name";
+import CustomerFinanceRequests,{isFinanceRequest} from "./CustomerFinanceRequests";
+import SpendingSummary from "./SpendingSummary";
+import RecentFinance from "./RecentFinance";
+
 import {DebtOverview} from "./DebtOverview";
 import { normalizeDigits } from "@/lib/localized-number";
 import React, { useRef, useState } from "react";
@@ -28,7 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   ColorStat,
-  UsageDonut,
+
   PanelHeading,
   usePanelCopy,
 } from "./PanelPrimitives";
@@ -40,10 +44,12 @@ export default function WalletPage({
   onNavigate?: (tab: string) => void;
 }) {
   const { data, action, preview } = usePanelData();
-  const [,setParams]=useSearchParams();
-  const { s, n, money, rawMoney } = usePanelCopy();
+  const [params,setParams]=useSearchParams();
+  const [invalidOwner,setInvalidOwner]=useState(false);
+  const { fa,s, n, money } = usePanelCopy();
+  const [actionSlot,setActionSlot]=useState<HTMLDivElement|null>(null);
+  const queued=data.requests.filter(r=>isFinanceRequest(r)&&r.status==="pending").length;
   const summary = accountWallet(data);
-  const forecast=spendingForecast(data.ledger,summary.balance,data.walletAlerts?.monthlySpendingToman);
   const walletAlerts = data.walletAlerts ?? (preview ? {
     belowThreshold:summary.balance<data.preferences.thresholdToman,
     monthlyBudgetReached:false,
@@ -83,7 +89,7 @@ export default function WalletPage({
       );
       return;
     }
-    if (source === "other" && (!/^IR\d{24}$/.test(iban) || !owner.trim())) {
+    if (source === "other" && (!/^IR\d{24}$/.test(iban) || !validBankOwner(owner,fa?"fa":"en"))) {
       setMessage(
         s(
           "شماره شبا و نام صاحب حساب معتبر وارد کنید.",
@@ -102,7 +108,7 @@ export default function WalletPage({
         walletKind:withdrawal.walletKind,
         source,
         iban: source === "other" ? iban : undefined,
-        owner: source === "other" ? owner : undefined,
+        lang:fa?"fa":"en", owner: source === "other" ? owner : undefined,
       });
       setMessage(
         r.preview
@@ -130,6 +136,12 @@ export default function WalletPage({
       setBusy(false);
     }
   }
+  const showRequests=(open:boolean)=>setParams(prev=>{
+    const next=new URLSearchParams(prev);
+    if(open)next.set("requests","mine");else next.delete("requests");
+    return next;
+  });
+  if(params.get("requests")==="mine")return <CustomerFinanceRequests back={()=>showRequests(false)}/>;
   return (
     <div className="space-y-6">
       <PanelHeading
@@ -138,52 +150,19 @@ export default function WalletPage({
           "واریز، برداشت و ریز مصرف با تسویه به تومان",
           "Deposits, withdrawals and usage · settlement in Toman",
         )}
-        action={
-          <Button
-            onClick={() => {
-              setParams(previous=>{
-                const next=new URLSearchParams(previous);
-                next.set("tab","wallet-topup");
-                next.delete("funding");
-                return next;
-              });
-              onNavigate("wallet-topup");
-            }}
-            className="rounded-xl gap-2"
-          >
-            <Plus size={17} />
-            {s("واریز / افزایش موجودی", "Deposit / top up")}
-          </Button>
-        }
+
       />
       {data.credit&&<DebtOverview credit={data.credit}/>}
-      <details className="rounded-xl border p-4 bg-card text-sm">
-        <summary className="cursor-pointer font-medium">{s("مصرف و پیش‌بینی اعتبار","Spending and credit forecast")}</summary>
-        {forecast ? <>
-          <dl className="grid sm:grid-cols-2 gap-3 py-3">
-            {[[s("امروز","Today"),money(forecast.today)],[s("ماه جاری","This month"),money(forecast.total)],
-              [s("هفت روز اخیر","Last seven days"),data.creditLedgerComplete===true?money(forecast.week):"—"],
-              [s("ماه گذشته","Previous month"),data.creditLedgerComplete===true?money(forecast.previous):"—"],
-              [s("هزینه تخمینی پایان ماه","Estimated month-end spend"),forecast.projected===null?"—":money(forecast.projected)],
-              [s("مانده تخمینی اعتبار (روز)","Estimated credit remaining (days)"),forecast.remaining===null?"—":n(forecast.remaining)]].map(([label,value])=>
-              <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
-          </dl>
-          {!data.creditLedgerComplete&&<p className="text-muted-foreground">{s("جمع دوره‌های قبل به سابقه کامل کیف پول نیاز دارد.","Historical totals require the full credit ledger.")}</p>}
-          <small>{s("مبنای تخمین، میانگین مصرف تأییدشده در روزهای کامل ماه میلادی به وقت تهران است. تا ثبت مصرف در یک روز کامل، تخمین نمایش داده نمی‌شود.","Estimates use average confirmed spending over completed days this calendar month (Tehran time). A completed day with spending is required.")}</small>
-        </> : <p className="pt-2">{s("اطلاعات تأییدشده برای محاسبه کافی نیست.","Insufficient confirmed data for a forecast.")}</p>}
-      </details>
-      {(preview || data.financeReview) && <Button variant="outline" onClick={() => onNavigate("finance-bank")}>
-        {s("صف بررسی امور مالی","Finance review queue")}
-      </Button>}
+
       {walletAlerts && (walletAlerts.belowThreshold || data.preferences.monthlyBudgetToman > 0) && (
         <div className="rounded-xl border bg-card p-4 text-sm space-y-2">
           {walletAlerts.belowThreshold && <p className="font-medium">
             {s("موجودی قابل استفاده کمتر از آستانه است.","Available balance is below your threshold.")}{" "}
-            {rawMoney(data.preferences.thresholdToman)}
+            {money(data.preferences.thresholdToman)}
           </p>}
           {data.preferences.monthlyBudgetToman > 0 && <p>
             {s("هزینهٔ تأییدشدهٔ این ماه","Confirmed spending this month")}{" "}
-            {rawMoney(walletAlerts.monthlySpendingToman)} / {rawMoney(data.preferences.monthlyBudgetToman)}
+            {money(walletAlerts.monthlySpendingToman)} / {money(data.preferences.monthlyBudgetToman)}
             {walletAlerts.monthlyBudgetReached && <> · {s("به سقف بودجه رسیده‌اید.","Budget reached.")}</>}
           </p>}
           <Button variant="link" className="h-auto p-0" onClick={() => onNavigate("profile")}>
@@ -224,7 +203,7 @@ export default function WalletPage({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <UsageDonut ledger={data.ledger} />
+            <SpendingSummary />
             <Button
               variant="outline"
               className="w-full mt-5 rounded-xl"
@@ -240,18 +219,33 @@ export default function WalletPage({
         <Card className="rounded-2xl">
           <CardHeader>
             <CardTitle className="text-base">
-              {s("عملیات کیف پول", "Wallet actions")}
+              {s("عملیات کیف پول", "Wallet actions")} <small className="block mt-2 text-sm text-muted-foreground" data-queued>{s("درخواست‌های من در صف امور مالی","My requests pending finance review")} <bdi>{n(queued)}</bdi></small>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <Button
-              variant="outline"
-              className="w-full rounded-xl justify-between h-14"
-              onClick={() => openWithdrawal("credit",summary.balance)}
-            >
-              {s("درخواست برداشت", "Request withdrawal")}
-              <ArrowUpRight />
-            </Button>
+            <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))] [&_button]:h-auto [&_button]:min-h-10 [&_button]:whitespace-normal">
+              <Button
+            onClick={() => {
+              setParams(previous=>{
+                const next=new URLSearchParams(previous);
+                next.set("tab","wallet-topup");
+                next.delete("funding");
+                return next;
+              });
+              onNavigate("wallet-topup");
+            }}
+            className="rounded-xl gap-2"
+          >
+            <Plus size={17} />
+            {s("واریز / افزایش موجودی", "Deposit / top up")}
+          </Button>
+              <Button data-track-requests variant="outline" onClick={()=>showRequests(true)}>{s("پیگیری درخواست مالی","Track financial request")}</Button>
+              <Button variant="outline" onClick={()=>openWithdrawal("credit",summary.balance)}>{s("برداشت موجودی","Withdraw balance")}</Button>
+      {(preview || data.financeReview) && <Button variant="outline" onClick={() => onNavigate("finance-bank")}>
+        {s("صف بررسی امور مالی","Finance review queue")}
+      </Button>}
+              <div ref={setActionSlot} className="contents" data-wallet-commission-actions/>
+            </div>
             <p className="text-xs leading-6 text-muted-foreground">
               {s(
                 "واریز ارزی فقط با نرخ تبدیل تاییدشده، معادل تومانی می‌گیرد. برداشت پس از بررسی مالکیت حساب و تایید امور مالی انجام می‌شود.",
@@ -261,43 +255,10 @@ export default function WalletPage({
           </CardContent>
         </Card>
       </div>
-      <Card className="rounded-2xl">
-        <CardHeader>
-          <CardTitle className="text-base">
-            {s("تراکنش‌های اخیر", "Recent transactions")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="divide-y">
-          {data.ledger.map((r) => (
-            <div
-              key={r.id}
-              className="flex flex-wrap justify-between gap-2 py-3 text-sm"
-            >
-              <span>
-                {r.description}
-                <small className="block text-muted-foreground mt-1">
-                  {new Date(r.at).toLocaleDateString(s("fa-IR", "en-US"))}
-                </small>
-              </span>
-              <span
-                className={
-                  r.amountToman > 0 ? "text-emerald-600" : "text-rose-500"
-                }
-              >
-                {money(r.amountToman)}
-                <small className="block text-muted-foreground">
-                  {r.status === "confirmed"
-                    ? s("تاییدشده", "Confirmed")
-                    : s("در انتظار", "Pending")}
-                </small>
-              </span>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+      <RecentFinance/>
       <WalletFundingHistory />
-      <CommissionWallet onNavigate={onNavigate} revision={commissionRevision}
-        onWithdraw={balance => openWithdrawal("commission",balance)} />
+      <div id="commission-tools" className="scroll-mt-24"><CommissionWallet actionSlot={actionSlot} walletView onNavigate={onNavigate} revision={commissionRevision}
+        onWithdraw={balance => openWithdrawal("commission",balance)} /></div>
       <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value); }}>
         <DialogContent>
           <DialogHeader>
@@ -318,8 +279,8 @@ export default function WalletPage({
               <Input
                 inputMode="numeric"
                 required
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                value={n(amount)}
+                onChange={(e) => setAmount(normalizeDigits(e.target.value))}
               />
             </Label>
             <div className="grid grid-cols-2 gap-2">
@@ -347,9 +308,10 @@ export default function WalletPage({
                   {s("نام صاحب حساب", "Account holder")}
                   <Input
                     required
-                    value={owner}
-                    onChange={(e) => setOwner(e.target.value)}
+                    value={owner} maxLength={150} aria-invalid={!!owner&&!validBankOwner(owner,fa?"fa":"en")}
+                    onChange={(e) => {const v=formEdit(e.target.value,fa,"name");setInvalidOwner(v!==e.target.value);setOwner(v)}}
                   />
+                  {(invalidOwner||owner&&!validBankOwner(owner,fa?"fa":"en"))&&<span role="alert" className="text-sm text-destructive">{s("نام صاحب حساب را با حروف فارسی و بدون عدد وارد کنید.","Use Latin letters without numbers for the account holder.")}</span>}
                 </Label>
                 <Label>
                   {s("شماره شبا", "IBAN")}
@@ -357,7 +319,7 @@ export default function WalletPage({
                     dir="ltr"
                     placeholder="IR…"
                     required
-                    value={iban}
+                    value={n(iban)}
                     onChange={(e) =>
                       setIban(
                         normalizeDigits(e.target.value)

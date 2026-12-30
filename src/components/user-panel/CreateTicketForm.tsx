@@ -1,3 +1,7 @@
+import {useTicketExit} from "./useTicketExit";
+import TicketDecision from "./TicketDecision";
+import BackButton from "./BackButton";
+import {displayText,textEdit} from "@/lib/panel-display-text";
 import React, { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
@@ -52,7 +56,7 @@ export default function CreateTicketForm({
   commissionTransferId?: string;
   onViewTicket: (id: string) => void;
 }) {
-  const { data, createTicket, action } = usePanelData(),
+  const { data, createTicket, action, preview } = usePanelData(),
     { s, fa, n, rawMoney } = usePanelCopy();
   const seed = data.tickets.find((ticket) => ticket.id === referenceTicketId);
   const requestedDebt=new URLSearchParams(location.search).get("debt");
@@ -67,7 +71,15 @@ export default function CreateTicketForm({
   const initialKind = ownedResource && ("kind" in ownedResource ? ownedResource.kind : "domain");
   const seedDept = seed && supportDepartments.find((v) => v.id === baseDepartment(seed.department))?.id;
   const seededTransfer = commissionTransferId || seed?.commissionTransferId;
-  const [step, setStep] = useState(operation || debt || linkedInvoice || seededTransfer ? 2 : 0),
+  const params = new URLSearchParams(location.search);
+  const accessTopic = !referenceTicketId && !invoiceId && !seededTransfer && !operation && !requestedDebt &&
+    params.get("newTicket")==="1" && params.get("department")==="security" && params.get("issue")==="access"
+    ? issuesFor("security",undefined,"general").find(item=>item.id==="access") : undefined;
+  const bankDemo = preview && params.get("newTicket")==="1" && params.get("department")==="billing"
+    && !referenceTicketId && !invoiceId && !seededTransfer && !operation && !requestedDebt
+    ? /^(edit|remove)(0[1-3])$/.exec(params.get("bankDemo")||"") : null;
+  const bankSubject=bankDemo?.[1]==="edit"?s("درخواست ویرایش حساب بانکی","Bank account edit request"):s("درخواست حذف حساب بانکی","Bank account removal request");
+  const [step, setStep] = useState(bankDemo || accessTopic || operation || debt || linkedInvoice || seededTransfer ? 2 : 0),
     [reference, setReference] = useState<TicketReference | null>(seed ? {id:seed.id,number:seed.number,subject:seed.subject} : null),
     [resourceId, setResourceId] = useState(ownedResource?.id || ""),
     [category, setCategory] = useState(initialKind ? supportCategoryForKind(initialKind) : seed?.context?.serviceCategory || "general"),
@@ -76,6 +88,8 @@ export default function CreateTicketForm({
       return debt || linkedInvoice || seededTransfer ? "billing" : seedDept || supportDepartments.find((v) => v.id === d)?.id || "technical";
     }),
     [issueId, setIssueId] = useState(() => {
+      if(bankDemo) return "billing-wallet";
+      if(accessTopic) return accessTopic.id;
       if(operation) return "other";
       const id = seed?.context?.issueId;
       if (debt) return "debt-review";
@@ -83,9 +97,9 @@ export default function CreateTicketForm({
       if (seededTransfer) return commissionTransferTopic;
       return id && seedDept && (id === "other" || issuesFor(seedDept, initialKind, seed?.context?.serviceCategory).some((v) => v.id === id)) ? id : "";
     }),
-    [subject, setSubject] = useState(operation ? s("پیگیری عملیات سرویس","Service operation follow-up") : debt ? s("اعتراض به هزینه سرویس","Service charge dispute") : linkedInvoice ? s("درخواست بررسی صورتحساب", "Invoice review request")
+    [subject, setSubject] = useState(bankDemo?bankSubject:accessTopic ? accessTopic.title[fa?0:1] : operation ? s("پیگیری عملیات سرویس","Service operation follow-up") : debt ? s("اعتراض به هزینه سرویس","Service charge dispute") : linkedInvoice ? s("درخواست بررسی صورتحساب", "Invoice review request")
       : seededTransfer ? s(...commissionTransferSubject) : ""),
-    [body, setBody] = useState(operation ? s("شماره پیگیری عملیات","Operation reference")+" · "+operation.id+"\n"+s("سرویس","Service")+" · "+operation.serviceId+"\n" : debt ? reviewText+"\n" : linkedInvoice
+    [body, setBody] = useState(bankDemo?bankSubject+" · DEMO ••••"+bankDemo[2]:accessTopic ? ticketTemplate("security","general",accessTopic.id,fa) : operation ? s("شماره پیگیری عملیات","Operation reference")+" · "+operation.id+"\n"+s("سرویس","Service")+" · "+operation.serviceId+"\n" : debt ? reviewText+"\n" : linkedInvoice
       ? s("لطفاً صورتحساب مرتبط با این تیکت را بررسی کنید.\nشرح درخواست: ", "Please review the invoice linked to this ticket.\nRequest details: ")
       : ""),
     [suggestion, setSuggestion] = useState(""),
@@ -141,18 +155,23 @@ export default function CreateTicketForm({
     issues = issuesFor(department, resource?.kind, category),
     issue = issues.find((v) => v.id === issueId);
   const text = (v: readonly string[]) => v[fa ? 0 : 1];
+  const initialDraft=useRef({subject,body});
+  const dirty=files.length>0 || (!!subject.trim() && subject!==initialDraft.current.subject && subject!==autoSubject.current) ||
+    (!!body.trim() && body!==initialDraft.current.body && body!==autoBody.current);
+  const {discard,stay,confirm,guard}=useTicketExit(dirty);
+  function leave(){guard(onCancel)}
   const move = (v: number) => {
     setError("");
     setStep(v);
     requestAnimationFrame(() => {
-      titleRef.current?.focus();
+      titleRef.current?.focus({preventScroll:true});
       titleRef.current?.scrollIntoView({ block: "nearest" });
     });
   };
   if (requestedDebt!==null && (!debt || !!referenceTicketId || !!commissionTransferId || (invoiceId && invoiceId!==debt.invoice_id))) {
     return <section className="space-y-3">
       <p role="alert">{s("بدهی مرتبط با این حساب در دسترس نیست.","The linked charge is unavailable for this account.")}</p>
-      <Button variant="outline" onClick={onCancel}>{s("بازگشت به تیکت‌ها","Back to tickets")}</Button>
+      <BackButton onClick={leave}>{s("بازگشت به تیکت‌ها","Back to tickets")}</BackButton>
     </section>;
   }
   const icons = {technical:Headphones,billing:Wallet,sales:ShoppingBag,security:ShieldCheck,feedback:MessageSquare};
@@ -163,14 +182,15 @@ export default function CreateTicketForm({
         : supportDepartments.find((d) => d.id === id)!.title,
     );
   return (
-    <div className="space-y-5 max-w-4xl">
+    <div className="space-y-5 w-full min-w-0">
       <PanelHeading
         title={s("ثبت تیکت جدید", "Open a support ticket")}
         action={
-          <Button variant="outline" onClick={onCancel}>
+          <><TicketDecision open={discard} onOpenChange={stay} onConfirm={confirm} discard />
+          <BackButton onClick={leave}>
             {fa ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}{" "}
             {s("بازگشت به تیکت‌ها", "Back to tickets")}
-          </Button>
+          </BackButton></>
         }
       />
       <ol
@@ -251,7 +271,7 @@ export default function CreateTicketForm({
                   </option>
                   {categoryResources.map((v) => (
                     <option key={v.id} value={v.id}>
-                      {v.name} · {v.id}
+                      {n(v.name)} · {n(v.id)}
                     </option>
                   ))}
                 </select>
@@ -326,6 +346,7 @@ export default function CreateTicketForm({
               )}
             </p>
             <div className="grid sm:grid-cols-2 gap-3">
+              {!issues.length && <p>{s("راهنمایی برای این بخش موجود نیست.","No help topics are available for this section.")}</p>}
               {issues.map((v) => (
                 <button
                   type="button"
@@ -387,7 +408,7 @@ export default function CreateTicketForm({
                   )}
                 </a>
                 <div>
-                  <Button type="button" variant="outline" onClick={onCancel}>
+                  <Button type="button" variant="outline" onClick={leave}>
                     <CheckCircle2 size={16} />
                     {s(
                       "مشکل حل شد؛ بازگشت به تیکت‌ها",
@@ -433,7 +454,7 @@ export default function CreateTicketForm({
             className="space-y-5"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (busy || !canSubmitTransfer || (!followsTransfer && body.trim() === autoBody.current.trim())) return;
+              if (busy || !canSubmitTransfer || (!followsTransfer && !(accessTopic && department==="security" && issueId===accessTopic.id) && body.trim() === autoBody.current.trim())) return;
               setError("");
               setBusy(true);
               try {
@@ -472,12 +493,12 @@ export default function CreateTicketForm({
                 {deptLabel(department)}
               </p>
               {debt && <div className="space-y-1 break-words">
-                <p>{s("شناسه بدهی","Charge ID")} · <bdi>{debt.id}</bdi></p>
+                <p>{s("شناسه بدهی","Charge ID")} · <bdi>{n(debt.id)}</bdi></p>
                 <p>{s("مبلغ اولیه","Original charge")} · {rawMoney(debt.original)} · {s("مانده","Outstanding")} · {rawMoney(debt.outstanding)}</p>
                 <p>{s("ثبت اعتراض مبلغ یا وضعیت بدهی را تغییر نمی‌دهد.","Submitting a dispute does not change the balance or charge status.")}</p>
               </div>}
               {followsTransfer && <p><strong>{s("نوع درخواست: ","Request type: ")}</strong>{s(...commissionTransferSubject)}</p>}
-              {reference && <p>{s("تیکت مرجع: ", "Reference ticket: ")}{n(reference.number)} · {reference.subject}</p>}
+              {reference && <p>{s("تیکت مرجع: ", "Reference ticket: ")}<bdi dir="ltr" className="me-2">{n(reference.number)}</bdi>{reference.subject}</p>}
               {linkedInvoice && <p>{s("صورتحساب مرتبط: ", "Linked invoice: ")}<bdi dir="ltr">{n(linkedInvoice.id)}</bdi></p>}
             </div>
             {linkedInvoice && <TicketReferencePicker value={reference} onChange={setReference} />}
@@ -498,7 +519,7 @@ export default function CreateTicketForm({
                 {openTransferTicket && transfer?.receipt.id === transferId && (
                   <div className="space-y-3 rounded-xl border bg-muted p-3 text-sm">
                     <p>{s("برای این انتقال تیکت باز دارید. می‌توانید همان درخواست را ادامه دهید.","You have an open ticket for this transfer. You can continue in that ticket.")}</p>
-                    <CommissionTicketLink {...openTransferTicket} onView={onViewTicket} />
+                    <CommissionTicketLink {...openTransferTicket} onView={id=>guard(()=>onViewTicket(id))} />
                     <label className="flex items-center gap-2">
                       <input type="checkbox" disabled={busy} checked={confirmedTicket === openTransferTicket.id}
                         onChange={event => setConfirmedTicket(event.target.checked ? openTransferTicket.id : undefined)} />
@@ -514,8 +535,9 @@ export default function CreateTicketForm({
                 required
                 minLength={3}
                 maxLength={200}
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
+                autoFocus={!!accessTopic || !!bankDemo}
+                value={displayText(subject,fa)}
+                onChange={(e) => setSubject(textEdit(subject,fa,e.currentTarget))}
               />
             </Label>
             <Label className="block space-y-2">
@@ -529,8 +551,8 @@ export default function CreateTicketForm({
                   "شرح مشکل، زمان شروع، متن خطا و کارهایی که امتحان کرده‌اید…",
                   "Describe the issue, when it started, the error and what you tried…",
                 )}
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
+                value={displayText(body,fa)}
+                onChange={(e) => setBody(textEdit(body,fa,e.currentTarget))}
               />
             </Label>
             {suggestion && (!followsTransfer || (!!transfer && !body.includes(suggestion))) && <Button type="button" variant="outline" onClick={() => {
@@ -551,14 +573,14 @@ export default function CreateTicketForm({
                 type="button"
                 disabled={busy}
                 variant="outline"
-                onClick={() => seededTransfer || debt ? onCancel() : move(1)}
+                onClick={() => seededTransfer || debt ? leave() : move(1)}
               >
                 {seededTransfer || debt ? s("انصراف","Cancel") : s("مرحله قبل", "Previous step")}
               </Button>
               <Button
                 disabled={
                   busy || !canSubmitTransfer || subject.trim().length < 3 || body.trim().length < 5 ||
-                  (!followsTransfer && body.trim() === autoBody.current.trim())
+                  (!followsTransfer && !(accessTopic && department==="security" && issueId===accessTopic.id) && body.trim() === autoBody.current.trim())
                 }
               >
                 {busy

@@ -1,4 +1,15 @@
+import { Globe, ServerCog, SlidersHorizontal } from "lucide-react";
+import CountryFlag from "@/components/public/CountryFlag";
+import { datacenters } from "@/data/datacenters";
+import { BrandMark, SiteMark } from "./ServiceMark";
 import type { ComponentType } from "react";
+// Small regional silhouettes for menu groups. Individual countries use their own flag.
+const regionArt:Record<string,string>={
+  na:"M1 4 5 2 9 4 14 2 19 5 15 8 19 9 15 12 13 17 10 15 11 19 15 22 10 21 6 15 5 9 3 7 1 8Z M18 1 23 2 21 6 19 5Z",
+  eu:"M1 14 6 14 8 11 12 10 10 8 14 2 17 1 18 5 14 9 21 6 23 14 17 15 17 19 14 16 12 15 14 21 10 17 9 14 6 16 5 20 1 20Z M3 8 5 6 6 11 3 12Z",
+  asia:"M1 7 5 5 8 2 14 3 20 2 23 5 20 7 18 6 20 10 16 14 14 13 16 19 12 16 11 13 8 18 6 13 3 15 1 11 4 10Z M14 20 17 18 21 20 22 22 16 22Z",
+  oceania:"M1 12 6 9 8 5 12 7 14 4 17 12 14 18 9 16 6 14 2 16Z M10 19 13 19 12 22Z M18 20 22 15 23 17 20 21Z M16 2 22 4 20 6Z"
+};
 export default function ServiceMenuIcon({
   id,
   icon: Icon,
@@ -8,6 +19,14 @@ export default function ServiceMenuIcon({
   icon: ComponentType<any>;
   size?: number;
 }) {
+  const site=datacenters.find(dc=>id==="order-dedicated-dc-"+dc.id);
+  const country=id.match(/-country-([a-z]{2})$/)?.[1] ||
+    (id.endsWith("-ir") || id.endsWith("-iran-group")?"ir":undefined) ||
+    datacenters.find(dc=>id==="order-dedicated-dc-"+dc.id)?.country;
+  const custom=id==="hosting-custom-group";
+  const brand=id.split("-").find(part=>["windows","linux","wordpress","woocommerce","ubuntu","mikrotik"].includes(part));
+  const map=regionArt[id.replace(/^dedicated-region-/,"")];
+  const region=id.startsWith("dedicated-region-") || id.includes("international") || id.endsWith("multilocation");
   const colors = [
     "text-blue-500 bg-blue-500/10",
     "text-emerald-500 bg-emerald-500/10",
@@ -28,48 +47,8 @@ export default function ServiceMenuIcon({
         tint
       }
     >
-      {id.includes("windows") ? (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="#00A4EF">
-          <path d="M2 4 10 3v8H2zm9-1 11-1v9H11zM2 12h8v8l-8-1zm9 0h11v10l-11-1z" />
-        </svg>
-      ) : id.includes("linux") ? (
-        <svg width={size} height={size} viewBox="0 0 24 24">
-          <ellipse cx="12" cy="12" rx="7" ry="10" fill="#172554" />
-          <ellipse cx="12" cy="15" rx="5" ry="6" fill="#fff" />
-          <ellipse cx="9.8" cy="7" rx="1.3" ry="2" fill="#fff" />
-          <ellipse cx="14.2" cy="7" rx="1.3" ry="2" fill="#fff" />
-          <circle cx="10" cy="7" r=".6" />
-          <circle cx="14" cy="7" r=".6" />
-          <path
-            d="m9 10 3-2 3 2-3 2zM5 20l5-1 1 4-8-1zm14 0-5-1-1 4 8-1z"
-            fill="#FBBF24"
-          />
-        </svg>
-      ) : id.includes("wordpress") ? (
-        <span
-          style={{ fontSize: size - 2 }}
-          className="rounded-full bg-sky-600 text-white w-5 h-5 text-center leading-5 font-serif font-bold"
-        >
-          W
-        </span>
-      ) : id.includes("ubuntu") ? (
-        <svg width={size} height={size} viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="12" fill="#E95420" />
-          <circle
-            cx="12"
-            cy="12"
-            r="5"
-            fill="none"
-            stroke="white"
-            strokeWidth="2"
-          />
-          <circle cx="5" cy="12" r="2" fill="white" />
-          <circle cx="16" cy="5.5" r="2" fill="white" />
-          <circle cx="16" cy="18.5" r="2" fill="white" />
-        </svg>
-      ) : (
-        <Icon size={size} />
-      )}
+      {id==="order-hosting-custom-country-ir" ? <ServerCog size={size}/> : site ? <SiteMark id={site.id}/> : map ? <svg data-region-map={id} viewBox="0 0 24 24" width={size} height={size} fill="currentColor"><path d={map}/></svg> : region ? <Globe size={size}/> : custom ? <SlidersHorizontal size={size}/> : brand ? <BrandMark name={brand}/> : country ? <CountryFlag code={country} size={16}/> : <Icon size={size} />}
+
     </span>
   );
 }

@@ -1,3 +1,4 @@
+import { panelStamp } from "@/lib/panel-date";
 import AuthActivity from "./AuthActivity";
 import { useEffect, useState } from "react";
 import { getPanelIdleSettings, savePanelIdleSettings, previewIdleWarning } from "@/hooks/usePanelSession";
@@ -122,7 +123,7 @@ export default function SecurityCenterPage() {
   }
   function date(value?: string | number) {
     return value
-      ? new Date(value).toLocaleString(fa ? "fa-IR" : "en-GB")
+      ? panelStamp(new Date(value),fa ? "fa-IR" : "en-GB")
       : s("اطلاعات تاییدشده موجود نیست", "No verified data available");
   }
   return (
@@ -215,7 +216,7 @@ export default function SecurityCenterPage() {
           <TabsTrigger value="ssh-keys">{s("کلیدهای SSH", "SSH keys")}</TabsTrigger>
         </TabsList>
         <TabsContent value="settings" className="space-y-5">
-          <section className="rounded-2xl border bg-card p-5 space-y-4">
+          <section className="rounded-2xl border bg-card p-4 space-y-3">
             <div className="flex gap-3 items-start">
               <Lock className="text-blue-500 shrink-0" />
               <div>
@@ -276,7 +277,7 @@ export default function SecurityCenterPage() {
             </Button>
           </section>
           <AccountSecuritySettings />
-          <section className="rounded-2xl border bg-card p-5 space-y-5">
+          <section className="rounded-2xl border bg-card p-4 space-y-3">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 items-center">
               <div className="flex gap-3">
                 <Bell className="text-amber-500 shrink-0" />
@@ -321,7 +322,7 @@ export default function SecurityCenterPage() {
               )}
             </p>
           </section>
-          <section className="rounded-2xl border bg-card p-5 flex flex-wrap justify-between gap-4 items-center">
+          <section className="rounded-2xl border bg-card p-4 flex flex-wrap justify-between gap-4 items-center">
             <div className="flex gap-3">
               <KeyRound className="text-violet-500 shrink-0" />
               <div>
@@ -341,7 +342,7 @@ export default function SecurityCenterPage() {
         </TabsContent>
         <TabsContent value="activity" className="space-y-4">
           <AuthActivity/>
-          <section className="rounded-2xl border bg-card p-5 space-y-4">
+          <section className="rounded-2xl border bg-card p-4 space-y-3">
             <h3 className="font-bold flex gap-2">
               <Clock className="text-amber-500" />
               {s("آخرین ورود حساب", "Latest account sign-in")}
@@ -354,7 +355,7 @@ export default function SecurityCenterPage() {
               )}
             </p>
           </section>
-          <section className="space-y-3 rounded-2xl border bg-card p-5">
+          <section className="space-y-3 rounded-2xl border bg-card p-4">
             <h3 className="font-bold">{s("سوابق درخواست‌های حساب","Account request history")}</h3>
             {requestEvents.length ? <ul className="divide-y text-sm">{requestEvents.map(request=><li key={request.id} className="flex flex-wrap gap-2 py-2">
               <span>{events[request.kind]}</span><span className="text-muted-foreground">{date(request.createdAt)}</span>
@@ -365,7 +366,7 @@ export default function SecurityCenterPage() {
         <TabsContent value="sessions" className="space-y-4">
           <AuthActivity sessions/>
           <AccountActivityPolicy/>
-          <section className="rounded-2xl border bg-card p-5 space-y-4">
+          <section className="rounded-2xl border bg-card p-4 space-y-3">
             <h3 className="font-bold flex gap-2">
               <Monitor className="text-violet-500" />
               {s("مدیریت نشست‌های فعال", "Manage active sessions")}

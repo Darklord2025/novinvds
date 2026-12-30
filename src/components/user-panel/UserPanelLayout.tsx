@@ -1,3 +1,4 @@
+import {TicketExitContext, type TicketExitGuard} from "./useTicketExit";
 import {useCart} from "@/contexts/CartContext";
 import { canPayInvoice } from "@/lib/billing";
 import {PanelBackHost} from "./BackButton";
@@ -41,6 +42,7 @@ export const UserPanelLayout: React.FC<UserPanelLayoutProps> = ({ onReverify }) 
   }, [navigate,clear]);
   const expire = React.useCallback(async () => { if (!preview) await signOut("local"); }, [signOut, preview]);
   const session = usePanelSession(expire, preview, onReverify);
+  const ticketExit = React.useRef<TicketExitGuard | null>(null);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const {
@@ -59,7 +61,7 @@ export const UserPanelLayout: React.FC<UserPanelLayoutProps> = ({ onReverify }) 
     isNewTicket,
     setIsNewTicket,
     handleSidebarItemClick,
-  } = usePanelState();
+  } = usePanelState(preview,ticketExit);
 
   React.useEffect(() => {
     void preloadPanelViews();
@@ -68,7 +70,7 @@ export const UserPanelLayout: React.FC<UserPanelLayoutProps> = ({ onReverify }) 
     document
       .getElementById("panel-main")
       ?.scrollTo({ top: 0, behavior: "instant" });
-  }, [activeTab]);
+  }, [activeTab,isNewTicket]);
   const navigationHandlers = createNavigationHandlers(
     setActiveTab,
     setSelectedService,
@@ -84,8 +86,13 @@ export const UserPanelLayout: React.FC<UserPanelLayoutProps> = ({ onReverify }) 
   const menu=data.financeReview ? sidebarItems.map(item=>item.id==="financial" && item.submenu
     ? {...item,submenu:[...item.submenu,{id:"finance-bank",label:"بررسی پرداخت‌ها",en:"Payment review",icon:"credit-card"}]} : item) : sidebarItems;
 
+  function selectTab(id: string) {
+    if (ticketExit.current) ticketExit.current(() => handleSidebarItemClick(id));
+    else handleSidebarItemClick(id);
+  }
+
   const handleMobileSidebarClick = (itemId: string) => {
-    handleSidebarItemClick(itemId);
+    selectTab(itemId);
     setIsMobileSidebarOpen(false);
   };
 
@@ -101,14 +108,24 @@ export const UserPanelLayout: React.FC<UserPanelLayoutProps> = ({ onReverify }) 
   </main> : null;
 
   return (
+    <TicketExitContext.Provider value={ticketExit}>
     <TooltipProvider>
-      <div className="panel-shell flex h-dvh overflow-hidden bg-background w-full">
+      <div className="panel-shell flex h-dvh overflow-hidden bg-background w-full"
+        onKeyDownCapture={e=>{delete e.currentTarget.dataset.pointerSelect}}
+        onPointerDownCapture={e=>{
+          // A picker can retain :focus-visible after the previous keyboard interaction.
+          if(e.target instanceof HTMLSelectElement) e.currentTarget.dataset.pointerSelect="";
+          else delete e.currentTarget.dataset.pointerSelect;
+          const target=e.target;
+          if(target instanceof HTMLSelectElement && !target.disabled && target.getBoundingClientRect().bottom>window.innerHeight-260)
+            target.scrollIntoView({block:"center",behavior:"instant"});
+        }}>
         {/* Desktop Sidebar */}
         <Sidebar
           unpaidCount={unpaidCount}
           items={menu}
           activeTab={activeTab}
-          onItemClick={handleSidebarItemClick}
+          onItemClick={selectTab}
           className="hidden md:flex"
           isMobile={false}
         />
@@ -130,13 +147,13 @@ export const UserPanelLayout: React.FC<UserPanelLayoutProps> = ({ onReverify }) 
             onSearch={()=>setSearchOpen(true)}
             sessionTimeLeft={session.time}
             activeTab={activeTab}
-            onNavigate={handleSidebarItemClick}
+            onNavigate={selectTab}
             onToggleMobileSidebar={toggleMobileSidebar}
           />
 
           <main
             id="panel-main"
-            className="bg-background p-3 md:p-4 lg:p-6 min-w-0 min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            className="bg-background p-3 md:p-4 lg:p-6 min-w-0 min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
           >
             <div className="container mx-auto max-w-full px-2 md:px-0">
               {error && (
@@ -147,11 +164,11 @@ export const UserPanelLayout: React.FC<UserPanelLayoutProps> = ({ onReverify }) 
                   {error}
                 </p>
               )}
-              <PanelBackHost enabled={activeTab!=="dashboard"} onFallback={()=>navigationHandlers.handleSidebarClick("dashboard")}>
-              <React.Suspense
+              <PanelBackHost enabled={isNewTicket||!["order-domain-pricing","order-licenses","order-modules","order-panels","order-support","order-domain","order-domain-existing","order-domain-transfer","ticket-details","dashboard","servers","dedicated","hosting","domains","cart","order-services","financial","financial-overview","transactions","invoices","wallet","wallet-usage","service-calculator","tickets","affiliate","profile","knowledge-base","downloads","notifications","important-announcements","announcements","loyalty"].includes(activeTab)} onFallback={()=>navigationHandlers.handleSidebarClick(activeTab.includes("ticket")?"tickets":activeTab.startsWith("order-")?"order-services":activeTab.includes("domain")?"domains":activeTab.includes("wallet")?"wallet":"servers")}>
+              <React.Suspense key={/ticket|support|chat/.test(activeTab)?activeTab:"regular"}
                 fallback={<div className="min-h-64" aria-busy="true" />}
               >
-                <div key={activeTab} className="panel-content-motion">
+                <div key={activeTab} className={/ticket|support|chat/.test(activeTab)?"panel-support-static":"panel-content-motion"}>
                 <PanelContent
                   activeTab={activeTab}
                   selectedService={selectedService}
@@ -167,7 +184,7 @@ export const UserPanelLayout: React.FC<UserPanelLayoutProps> = ({ onReverify }) 
             </div>
           </main>
 
-          <PanelFooter />
+          <PanelFooter onNavigate={selectTab} />
           <Dialog open={session.prompt}>
             <DialogContent
               onPointerDownOutside={(e) => e.preventDefault()}
@@ -202,6 +219,7 @@ export const UserPanelLayout: React.FC<UserPanelLayoutProps> = ({ onReverify }) 
         </div>
       </div>
     </TooltipProvider>
+    </TicketExitContext.Provider>
   );
 };
 

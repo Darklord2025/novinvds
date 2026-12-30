@@ -1,3 +1,4 @@
+import { panelStamp } from "@/lib/panel-date";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePanelData } from "@/contexts/PanelDataContext";
 import { Button } from "@/components/ui/button";
@@ -124,9 +125,9 @@ export function InfrastructureStatus({serviceId,kind,label,renderExtra,productKi
     <h3 className="font-semibold text-sm">{s("وضعیت درخواست‌ها","Request status")}</h3>
     <ul className="space-y-1 text-sm">{requests.slice(0,limit).map((row) =>
       <li key={row.id} className="flex flex-wrap items-center gap-2"><bdi className="break-all">{row.id}</bdi>
-        <span>{s("ثبت","Submitted")}</span><time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(fa?"fa-IR":"en-US")}</time>
+        <span>{s("ثبت","Submitted")}</span><time dateTime={row.createdAt}>{panelStamp(new Date(row.createdAt),fa?"fa-IR":"en-US")}</time>
         {["completed","failed","cancelled"].includes(row.status) && row.deviceHistory?.filter(event=>event.status===row.status && Date.parse(event.at)>=Date.parse(row.createdAt)).slice(-1).map(event=>
-          <time key={event.at} dateTime={event.at}>{s("پایان","Ended")} · {new Date(event.at).toLocaleString(fa?"fa-IR":"en-US")} · {s("مدت","Duration")} {Math.round((Date.parse(event.at)-Date.parse(row.createdAt))/1000).toLocaleString(fa?"fa-IR":"en-US")} {s("ثانیه","seconds")}</time>)}
+          <time key={event.at} dateTime={event.at}>{s("پایان","Ended")} · {panelStamp(new Date(event.at),fa?"fa-IR":"en-US")} · {s("مدت","Duration")} {Math.round((Date.parse(event.at)-Date.parse(row.createdAt))/1000).toLocaleString(fa?"fa-IR":"en-US")} {s("ثانیه","seconds")}</time>)}
         {kind==="recovery-operation" && <>
           <span>{recoveryLabel(row.operation)}</span>
           {row.amountToman!=null && ["pending","processing","provider-pending","review-required","completed"].includes(row.status) &&
@@ -142,7 +143,7 @@ export function InfrastructureStatus({serviceId,kind,label,renderExtra,productKi
         {kind!=="device-operation" && !!row.deviceHistory?.length && <details className="w-full text-xs">
           <summary className="cursor-pointer">{s("تاریخچه عملیات","Operation history")}</summary>
           <ol className="space-y-1 py-2">{row.deviceHistory.map(({at,status},index)=>
-            <li key={index}>{labels[status]??status} · <time dateTime={at}>{new Date(at).toLocaleString(fa?"fa-IR":"en-US")}</time></li>
+            <li key={index}>{labels[status]??status} · <time dateTime={at}>{panelStamp(new Date(at),fa?"fa-IR":"en-US")}</time></li>
           )}</ol>
         </details>}
         {renderExtra?.(row.id,row.status)}
@@ -260,7 +261,7 @@ export function IpReview({ serviceId }: { serviceId: string }) {
           "provider-approval": s("منوط به تأیید ارائه‌دهنده","Requires provider approval"),
           "within-window": s("فقط در بازهٔ اعلام‌شده توسط ارائه‌دهنده","Limited to the provider's rollback window"),
         }[review.rollback]}</dd></div>
-        <div><dt>{s("اعتبار استعلام","Quote expires")}</dt><dd>{new Date(review.expiresAt).toLocaleString(fa ? "fa-IR" : "en-US")}</dd></div>
+        <div><dt>{s("اعتبار استعلام","Quote expires")}</dt><dd>{panelStamp(new Date(review.expiresAt),fa ? "fa-IR" : "en-US")}</dd></div>
       </dl>
       {funding && <FundingContinuation funding={funding} authorize={() => void confirm(true)} busy={busy} />}
       {review.quoteId ? <Button disabled={busy || !resourceId} onClick={() => void confirm()}>
@@ -287,7 +288,7 @@ export function RecoveryReview({ serviceId,productKind,createFrom }: { serviceId
   const [funding,setFunding]=useState<FundingShortfall>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const time = (date: string) => new Date(date).toLocaleString(fa ? "fa-IR" : "en-US");
+  const time = (date: string) => panelStamp(new Date(date),fa ? "fa-IR" : "en-US");
   const [expired,setExpired]=useState(false);
   useEffect(()=>{
     setExpired(false);

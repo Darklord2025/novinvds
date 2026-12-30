@@ -1,3 +1,4 @@
+import {copyReferral} from "./copyReferral";
 import { useEffect, useState } from "react";
 import { zipFiles } from "@/lib/zip-store";
 import { Download, Copy, Palette } from "lucide-react";
@@ -12,9 +13,9 @@ import { escapeMarkup } from "@/lib/affiliate";
 import { downloadText } from "@/lib/report-export";
 import { usePanelCopy } from "./PanelPrimitives";
 import { Button } from "@/components/ui/button";
-export default function MarketingBanners({ url }: { url: string }) {
+export default function MarketingBanners({ url, path, onPath }: { url: string; path?:string; onPath?:(path:string)=>void }) {
   const { fa, s, n } = usePanelCopy();
-  const [campaign, setCampaign] = useState<BannerCampaign>("cloud"),
+  const [localCampaign, setLocalCampaign] = useState<BannerCampaign>("cloud"),
     [variant, setVariant] = useState("blue"),
     [animated, setAnimated] = useState(false),
     [reducedMotion, setReducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches),
@@ -22,6 +23,12 @@ export default function MarketingBanners({ url }: { url: string }) {
     [size, setSize] = useState("728x90"),
     [logo, setLogo] = useState(""),
     [message, setMessage] = useState("");
+  const campaign:BannerCampaign = path === "/hosting" ? "hosting" : path === "/dedicated" ? "dedicated" : path === "/domain" ? "domain" : path ? "cloud" : localCampaign;
+  function setCampaign(next:BannerCampaign) {
+    setMessage("");
+    setLocalCampaign(next);
+    onPath?.(next==="cloud"?"/vps":"/"+next);
+  }
   useEffect(() => {
     void brandLogoData()
       .then(setLogo)
@@ -70,8 +77,9 @@ export default function MarketingBanners({ url }: { url: string }) {
           onChange={(e) => setCampaign(e.target.value as BannerCampaign)}
         >
           {[
-            ["cloud", "سرور و خدمات ابری", "VPS & cloud"],
+            ["cloud", "سرور مجازی", "Virtual servers"],
             ["dedicated", "سرور اختصاصی", "Dedicated servers"],
+            ["hosting","میزبانی وب","Web hosting"],
             ["domain", "دامنه و برند", "Domains & branding"],
           ].map(([id, f, en]) => (
             <option key={id} value={id}>
@@ -86,7 +94,7 @@ export default function MarketingBanners({ url }: { url: string }) {
           onChange={(e) => setVariant(e.target.value)}
         >
           {[
-            ["blue", "آبی و بنفش", "Blue & violet"],
+            ["blue", "سرمه‌ای و فیروزه‌ای", "Navy & turquoise"],
             ["dark", "تیره و نئونی", "Dark & neon"],
             ["light", "روشن", "Light"],
           ].map(([id, f, en]) => (
@@ -201,14 +209,12 @@ export default function MarketingBanners({ url }: { url: string }) {
           variant="outline"
           disabled={!url || !logo}
           onClick={async () => {
-            await navigator.clipboard.writeText(
+            await copyReferral(
               '<a href="' +
                 escapeMarkup(url) +
                 '" rel="sponsored noopener" target="_blank"><img src="data:image/svg+xml;charset=utf-8,' +
                 encodeURIComponent(selected) +
-                '" alt="NovinVDS"/></a>',
-            );
-            setMessage(s("کد بنر کپی شد.", "Banner embed code copied."));
+                '" alt="NovinVDS"/></a>', s("کد بنر کپی شد","Banner code copied"),fa);
           }}
         >
           <Copy size={16} />
@@ -216,7 +222,7 @@ export default function MarketingBanners({ url }: { url: string }) {
         </Button>
       </div>
       <div className="grid sm:grid-cols-3 gap-4">
-        {(["cloud", "dedicated", "domain"] as BannerCampaign[]).map((c) => (
+        {(["cloud", "dedicated", "hosting", "domain"] as BannerCampaign[]).map((c) => (
           <button
             key={c}
             onClick={() => setCampaign(c)}
@@ -236,12 +242,7 @@ export default function MarketingBanners({ url }: { url: string }) {
           </button>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">
-        {s(
-          "شانزده اندازه استاندارد، سه کمپین، سه پوسته و حالت ثابت/متحرک؛ متن متناسب با زبان پنل است. بنرها ادعای موجودی یا تخفیف تاییدنشده ندارند.",
-          "Sixteen standard sizes, three campaigns, three themes and static/animated modes, in the panel language. Banners do not claim unverified stock or discounts.",
-        )}
-      </p>
+
       <p role="status" className="text-sm">
         {message}
       </p>

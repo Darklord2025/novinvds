@@ -9,13 +9,13 @@ export function previewSnapshot(): PanelSnapshot {
   s.domains = userDomains;
   s.profile = {
     ...s.profile,
-    name: "کاربر نمونه",
+    name: "علی رضایی",
     email: "preview@example.com",
     phone: "+12025550101",
-    username: "preview",
+    username: "ali.rezaei",
     nationalId: "0000000000",
     postalCode: "0000000000",
-    address: "نشانی نمایشی نوین‌وی‌دی‌اس / NovinVDS sample address",
+    address: "",
   };
   s.loyalty = {balance:0,level:{id:"base",rank:0,threshold:0,title:{fa:"پایه",en:"Base"}}};
   s.updates = [{
@@ -83,10 +83,12 @@ export function previewSnapshot(): PanelSnapshot {
       messages: [],
     },
   ];
+  // Keep synthetic debit activity inside the interactive review periods.
+  const reviewDay=(ago:number)=>new Date(Date.now()-ago*86400000).toISOString();
   s.ledger = [
     {
-      id: "1",
-      at: "2026-10-01T09:00:00Z",
+      id: "DEMO-TX-1001",
+      at: reviewDay(12),
       category: "deposit",
       description: "واریز نمونه",
       amountToman: 2500000,
@@ -96,24 +98,24 @@ export function previewSnapshot(): PanelSnapshot {
       rateToman: 1,
     },
     {
-      id: "2",
-      at: "2026-10-10T09:00:00Z",
+      id: "DEMO-TX-1002",
+      at: reviewDay(6),
       category: "vps",
       description: "تمدید سرور مجازی",
       amountToman: -450000,
       status: "confirmed",
     },
     {
-      id: "3",
-      at: "2026-10-12T09:00:00Z",
+      id: "DEMO-TX-1003",
+      at: reviewDay(2),
       category: "hosting",
       description: "میزبانی وب",
       amountToman: -180000,
       status: "confirmed",
     },
     {
-      id: "4",
-      at: "2026-10-14T09:00:00Z",
+      id: "DEMO-TX-1004",
+      at: reviewDay(0),
       category: "domain",
       description: "دامنه",
       amountToman: -320000,

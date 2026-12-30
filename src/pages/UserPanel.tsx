@@ -1,3 +1,4 @@
+import {AccountScope} from "@/components/user-panel/account-scope";
 import AccountChallenge from "@/components/AccountChallenge";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
@@ -60,7 +61,7 @@ export default function UserPanel() {
             : "User panel | NovinVDS"}
         </title>
       </Helmet>
-      <UserPanelLayout key={account} onReverify={reverify} />
+      <AccountScope.Provider value={account}><UserPanelLayout key={account} onReverify={reverify} /></AccountScope.Provider>
     </div>
   );
 }

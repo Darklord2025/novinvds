@@ -1,3 +1,4 @@
+import RecentFinance from "./RecentFinance";
 import MarketRates from "./MarketRates";
 import {
   Wallet,
@@ -73,64 +74,10 @@ export default function BillingOverviewPage({
           color="amber"
         />
       </div>
-      <MarketRates />
-      <div className="grid lg:grid-cols-2 gap-5">
-        <section className="rounded-2xl border bg-card p-5 space-y-4">
-          <header className="flex justify-between gap-3">
-            <h2 className="font-bold">
-              {s("تراکنش‌های اخیر", "Recent transactions")}
-            </h2>
-          </header>
-          {data.ledger.slice(0, 5).map((r) => (
-            <div
-              key={r.id}
-              className="rounded-xl border p-4 flex justify-between gap-3"
-            >
-              <div>
-                <p className="font-medium text-sm">
-                  {r.description || categoryLabel(r.category, fa)}
-                </p>
-                <p className="text-xs text-muted-foreground mt-2">
-                  {panelDate(r.at, fa)} · {categoryLabel(r.category, fa)}
-                </p>
-              </div>
-              <strong
-                className={
-                  r.amountToman > 0 ? "text-emerald-600" : "text-rose-500"
-                }
-              >
-                {money(r.amountToman)}
-              </strong>
-            </div>
-          ))}
-          {!data.ledger.length && (
-            <p className="text-muted-foreground">
-              {s("تراکنشی ثبت نشده است.", "No transactions recorded.")}
-            </p>
-          )}
-        </section>
-        <section className="rounded-2xl border bg-card p-5 space-y-4">
-          <header className="flex justify-between gap-3">
-            <h2 className="font-bold">
-              {s("فاکتورهای اخیر", "Recent invoices")}
-            </h2>
-          </header>
-          {data.invoices.slice(0, 5).map((i) => (
-            <button
-              key={i.id}
-              className="block text-start w-full rounded-xl border p-4 hover:border-blue-500"
-              onClick={() => go("/invoices/" + i.id)}
-            >
-              <strong>{n(i.id)}</strong>
-              <p className="text-xs text-muted-foreground mt-2">
-                {panelDate(i.issueDate, fa)} ·{" "}
-                {i.status === "Paid"
-                  ? s("پرداخت‌شده", "Paid")
-                  : s("بررسی صورت‌حساب", "Review invoice")}
-              </p>
-            </button>
-          ))}
-        </section>
+      <MarketRates finance/>
+      <div className="grid lg:grid-cols-2 gap-5 items-stretch lg:[&>section:first-child_td]:py-1 lg:[&>section:first-child_th]:py-1.5 lg:[&>section:first-child_h2]:py-2">
+        <RecentFinance limit={5} viewAll={onNavigateToTransactions??(()=>go("/transactions"))}/>
+        <RecentFinance limit={5} viewAll={onNavigateToInvoices??(()=>go("/invoices"))} openInvoice={id=>go("/invoices/"+id)}/>
       </div>
     </div>
   );

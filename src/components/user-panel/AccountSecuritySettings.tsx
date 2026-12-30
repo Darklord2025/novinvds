@@ -6,10 +6,10 @@ import { usePanelCopy } from "./PanelPrimitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ShieldCheck, Smartphone, Mail, Copy, CheckCircle } from "lucide-react";
-import { Link } from "react-router-dom";
+
 import { usePanelData } from "@/contexts/PanelDataContext";
 export default function AccountSecuritySettings() {
-  const { s } = usePanelCopy();
+  const { s,fa } = usePanelCopy();
   const { preview } = usePanelData();
   const [loaded, setLoaded] = useState(false);
   const [factors, setFactors] = useState<{ id: string }[]>([]),
@@ -109,7 +109,7 @@ export default function AccountSecuritySettings() {
     });
   }
   return (
-    <section className="rounded-2xl border bg-card p-5 space-y-5">
+    <section className="rounded-2xl border bg-card p-4 space-y-3">
       <h2 className="font-bold flex gap-2">
         <ShieldCheck className="text-violet-500" />
         {s("احراز هویت دو مرحله‌ای", "Two-step authentication")}
@@ -120,12 +120,12 @@ export default function AccountSecuritySettings() {
         </Button>
       )}
       <div className="grid lg:grid-cols-2 gap-4">
-        <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-5 space-y-4">
+        <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4 space-y-3">
           <Smartphone className="text-blue-500" />
           <h3 className="font-bold">
             {s("نرم‌افزار رمزساز", "Authenticator app")}
           </h3>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {!loaded
               ? s(
                   "وضعیت: نیازمند دریافت از حساب واقعی",
@@ -222,7 +222,7 @@ export default function AccountSecuritySettings() {
             </>
           )}
         </div>
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-5 space-y-4">
+        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 space-y-3">
           <Mail className="text-emerald-500" />
           <h3 className="font-bold">
             {s("تایید با ایمیل", "Email verification")}
@@ -303,12 +303,13 @@ export default function AccountSecuritySettings() {
       <p role="status" className="text-sm">
         {message}
       </p>
-      <Link to="/recover?kind=mfa" className="text-primary text-sm">
-        {s(
-          "بازیابی کد دو مرحله‌ای از طریق بررسی هویت پشتیبانی",
-          "Recover two-step access through support identity review",
-        )}
-      </Link>
+      <a className="block text-primary text-sm" href={
+        (preview ? "/__review/index.html?mode=panel&lang="+(fa?"fa":"en")+"&" : "/user-panel?")+
+        "tab=tickets&newTicket=1&department=security&issue=access"
+      }>
+        {s("برای مشکل ورود یا احراز هویت دومرحله‌ای، درخواست بررسی هویت ثبت کنید.",
+          "For sign-in or two-step authentication issues, request an identity review.")}
+      </a>
     </section>
   );
 }

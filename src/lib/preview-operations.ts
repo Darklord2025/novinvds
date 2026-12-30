@@ -11,10 +11,10 @@ type RecoveryKind = keyof Recovery;
 type PublicRequest = PanelSnapshot["requests"][number];
 type DemoBankRequest = PublicRequest & { reference?: string; receiptTicketNumber?: number; receiptTicketId?:string;
   iban?: string; requestKey: string;
-  updatedAt?:string; rejectionReason?:string; receipt?:{paymentAt:string;lastFour:string;notes?:string} };
+  receiptSubmittedAt?:string; updatedAt?:string; rejectionReason?:string; receipt?:{paymentAt:string;lastFour:string;notes?:string} };
 type FundingDraft = {id:string;destinationId:string;method:string;requestKey:string;status:string;amountToman:number;paymentCode:string;expiresAt:string;
   destination:{name:string;beneficiary:string;card?:string;iban?:string;account?:string}};
-type CampaignDraft = {id:string;code:string;label:string;enabled:boolean;expiresAt?:string;signups:number;conversions:number;commissionToman:number};
+type CampaignDraft = {createdAt?:string;id:string;code:string;label:string;enabled:boolean;expiresAt?:string;signups:number;conversions:number;commissionToman:number};
 type Key = Awaited<ReturnType<typeof parsePanelPublicKey>> & { id: string; label: string; description?: string };
 export const previewBankReceiptNumber = 1099;
 export const previewBankIban = "IR" + "0".repeat(20) + "1001";
@@ -145,13 +145,24 @@ export function createPreviewOperations() {
       if (!row || !draft) throw Error("Funding request unavailable");
       const status=row.status==="awaiting_payment" && Date.parse(draft.expiresAt)<=Date.now() ? "expired" : row.status;
       return {id:row.id,method:draft.method,amountToman:draft.amountToman,paymentCode:draft.paymentCode,
-        status,createdAt:row.createdAt,updatedAt:row.updatedAt ?? row.createdAt,reference:row.reference,
+        status,createdAt:row.createdAt,updatedAt:row.updatedAt ?? row.createdAt,reference:row.reference,receiptSubmittedAt:row.receiptSubmittedAt,
         rejectionReason:row.rejectionReason,expiresAt:draft.expiresAt,destinationName:draft.destination.name,
         beneficiary:draft.destination.beneficiary,destination:status==="awaiting_payment"?draft.destination:undefined};
     }
     if (["wallet-funding-resume-v1","wallet-funding-cancel-v1","wallet-funding-receipt-v1"].includes(name)) {
       const draft=funding.drafts.find(row=>row.id===body.requestId);
       const row=stored.requests.find(row=>row.id===body.requestId);
+      if (name==="wallet-funding-cancel-v1" && (row?.receipt || row?.reference || row?.status!=="awaiting_payment"))
+        throw Error("نیازمند بررسی مالی / Financial review required");
+      if (draft && row && name==="wallet-funding-receipt-v1") {
+        const prior=stored.requests.find(item=>item.receipt && item.reference===body.reference &&
+          funding.drafts.some(d=>d.id===item.id && d.method===draft.method && d.destinationId===draft.destinationId));
+        if (prior) {
+          if (prior.amountToman!==body.amountToman || draft.amountToman!==body.amountToman || prior.receipt?.lastFour!==body.lastFour)
+            throw Error("اطلاعات رسید مغایرت دارد / Conflicting receipt details");
+          return {id:prior.id,status:prior.status,replayed:true,preview:true};
+        }
+      }
       if (!draft || !row || draft.status!=="awaiting_payment" || Date.parse(draft.expiresAt)<=Date.now())
         throw Error("درخواست قابل ادامه نیست / Funding request is unavailable");
       if (name==="wallet-funding-resume-v1") return draft;
@@ -162,9 +173,9 @@ export function createPreviewOperations() {
             Number(body.amountToman)!==draft.amountToman || !Number.isFinite(paidAt) ||
             paidAt<Date.parse(row.createdAt)-300000 || paidAt>Date.now()+300000)
           throw Error("اطلاعات رسید را بررسی کنید / Check receipt details");
-        if (stored.requests.some(item=>item.id!==row.id && item.reference===reference))
+        if (stored.requests.some(item=>item.id!==row.id && item.reference===reference && funding.drafts.some(d=>d.id===item.id && d.destinationId===draft.destinationId)))
           throw Error("شماره پیگیری تکراری است / Duplicate reference");
-        row.reference=reference;
+        row.reference=reference;row.receiptSubmittedAt=at;
         row.receipt={paymentAt:new Date(paidAt).toISOString(),lastFour:String(body.lastFour),notes:String(body.notes??"").slice(0,1000)};
       }
       draft.status=name==="wallet-funding-cancel-v1"?"cancelled":"pending";
@@ -181,7 +192,7 @@ export function createPreviewOperations() {
       let row=funding.campaigns.find(item=>item.id===body.id);
       if (body.id && !row) throw Error("Campaign unavailable");
       if (!row) {
-        row={id:crypto.randomUUID(),code:"SAMPLE-"+crypto.randomUUID().slice(0,8).toUpperCase(),label,enabled:true,
+        row={createdAt:at,id:crypto.randomUUID(),code:"SAMPLE-"+crypto.randomUUID().slice(0,8).toUpperCase(),label,enabled:true,
           signups:0,conversions:0,commissionToman:0};
         funding.campaigns.push(row);
       }

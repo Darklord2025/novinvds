@@ -27,15 +27,15 @@ export function foreignCart(items:CartItem[]) {
 
 // Presentation only. Accounting and settlement continue to use original amounts.
 export function useServicePrice() {
-  const {currency,rate}=useDisplayCurrency();
+  const {currency,rate,loading}=useDisplayCurrency();
   const fa=useLanguage().language==="fa";
   return (toman:number,country:string|undefined,hasRateDetail=false)=>{
     const price=formatMoney(toman,"TOMAN",fa);
     const code=knownCountry(country);
     if((code==="ir" && currency==="TOMAN") || !Number.isFinite(toman))return price;
     if(!code && currency==="TOMAN")return price;
-    if(!rate)return currency==="USD" && !hasRateDetail
-      ? price+(fa?" · نرخ دلار در دسترس نیست":" · USD rate unavailable"):price;
+    if(!rate && currency==="USD")return loading?(fa?"در حال دریافت نرخ…":"Fetching rate…"):(fa?"معادل دلاری فعلاً در دسترس نیست":"USD equivalent currently unavailable");
+    if(!rate)return price;
     const usd=formatDisplayAmount(toman,"USD",rate,fa);
     if(currency==="USD")return usd+" · "+price;
     return hasRateDetail?price:price+" · "+usd;

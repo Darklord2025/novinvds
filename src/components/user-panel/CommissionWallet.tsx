@@ -1,3 +1,4 @@
+import {createPortal} from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,14 +13,17 @@ import { CommissionReceiptDetails, CommissionTicketLink } from "./CommissionTran
 import CommissionTransferSearch from "./CommissionTransferSearch";
 import { usePanelCopy } from "./PanelPrimitives";
 
-export default function CommissionWallet({ onNavigate, onWithdraw, onCreditWallet, revision = 0 }: {
+export default function CommissionWallet({ actionSlot,walletView=false,onNavigate, onWithdraw, onCreditWallet, revision = 0 }: {
+  actionSlot?:HTMLDivElement|null;
+  walletView?:boolean;
   onNavigate: (path: string) => void;
   onWithdraw?: (balance: number) => void;
   onCreditWallet?: () => void;
   revision?: number;
 }) {
   const { action, preview } = usePanelData();
-  const { s, n, rawMoney } = usePanelCopy();
+  const { s, n, fa, rawMoney, money } = usePanelCopy();
+  const balanceMoney=walletView?money:rawMoney;
   const [balances,setBalances] = useState<CommissionBalances>();
   const [balanceError,setBalanceError] = useState(false);
   const [transferOpen,setTransferOpen] = useState(false);
@@ -79,10 +83,10 @@ export default function CommissionWallet({ onNavigate, onWithdraw, onCreditWalle
   }
 
   return (
-    <Card className="rounded-2xl">
+    <Card data-commission-wallet={walletView||undefined} className="rounded-2xl">
       <CardHeader>
         <CardTitle className="text-base">{s("کیف پول پورسانت","Commission wallet")}</CardTitle>
-        {preview && <p className="text-sm text-muted-foreground">{s("پیش‌نمایش با رسید نمونه","Preview with a sample receipt")}</p>}
+        {preview && !walletView && <p className="text-sm text-muted-foreground">{s("پیش‌نمایش با رسید نمونه","Preview with a sample receipt")}</p>}
       </CardHeader>
       <CardContent className="space-y-5">
         {balanceError ? (
@@ -105,23 +109,25 @@ export default function CommissionWallet({ onNavigate, onWithdraw, onCreditWalle
               ] as const).map(([label,value]) => (
                 <div key={label} className="rounded-xl border bg-muted/30 p-3 text-sm">
                   <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="mt-1 font-bold">{rawMoney(value)}</dd>
+                  <dd className="mt-1 font-bold">{balanceMoney(value)}</dd>
                 </div>
               ))}
             </dl>
             <div className="flex flex-wrap gap-2">
+              {actionSlot && createPortal(<>
               <Button onClick={() => setTransferOpen(true)} disabled={preview || maximum < 1}>
                 <ArrowRightLeft size={16} />{transferTitle}
               </Button>
               {onWithdraw && <Button variant="outline" disabled={preview || balances.availableToman < 1}
                 onClick={() => onWithdraw(balances.availableToman)}>{s("درخواست برداشت پورسانت","Request commission withdrawal")}</Button>}
+              </>,actionSlot)}
               {onCreditWallet && <Button variant="outline" onClick={onCreditWallet}>{s("مدیریت کیف پول اعتبار","Manage credit wallet")}</Button>}
             </div>
           </>
         ) : <p className="text-sm text-muted-foreground" role="status">{s("دریافت موجودی…","Loading balances…")}</p>}
         <div className="space-y-3 border-t pt-4">
           <h3 className="text-sm font-semibold">{s("تاریخچه انتقال‌ها","Transfer history")}</h3>
-          <CommissionTransferSearch onSelect={setDetailId} onFollowUp={followUp} revision={historyRevision} />
+          <CommissionTransferSearch walletView={walletView} onSelect={setDetailId} onFollowUp={followUp} revision={historyRevision} />
         </div>
       </CardContent>
       <Dialog open={transferOpen} onOpenChange={value => { if (!busy) setTransferOpen(value); }}>
@@ -129,18 +135,18 @@ export default function CommissionWallet({ onNavigate, onWithdraw, onCreditWalle
           <DialogHeader>
             <DialogTitle>{transferTitle}</DialogTitle>
             <DialogDescription>
-              {s("موجودی قابل‌انتقال","Available commission")} · {rawMoney(balances?.availableToman ?? 0)}
+              {s("موجودی قابل‌انتقال","Available commission")} · {balanceMoney(balances?.availableToman ?? 0)}
             </DialogDescription>
           </DialogHeader>
           {confirmation ? (
             <div className="space-y-4">
               <dl className="grid grid-cols-2 gap-3 text-sm">
-                <dt>{s("مبلغ انتقال","Transfer amount")}</dt><dd>{rawMoney(confirmation.amount)}</dd>
-                <dt>{s("کارمزد","Fee")}</dt><dd>{rawMoney(0)}</dd>
-                <dt>{s("اعتبار دریافتی","Credit received")}</dt><dd>{rawMoney(confirmation.amount)}</dd>
-                <dt>{s("اعتبار فعلی","Current available credit")}</dt><dd>{rawMoney(confirmation.credit)}</dd>
+                <dt>{s("مبلغ انتقال","Transfer amount")}</dt><dd>{balanceMoney(confirmation.amount)}</dd>
+                <dt>{s("کارمزد","Fee")}</dt><dd>{balanceMoney(0)}</dd>
+                <dt>{s("اعتبار دریافتی","Credit received")}</dt><dd>{balanceMoney(confirmation.amount)}</dd>
+                <dt>{s("اعتبار فعلی","Current available credit")}</dt><dd>{balanceMoney(confirmation.credit)}</dd>
                 <dt>{s("اعتبار تخمینی پس از انتقال","Estimated available credit after transfer")}</dt>
-                <dd>{rawMoney(confirmation.credit+confirmation.amount)}</dd>
+                <dd>{balanceMoney(confirmation.credit+confirmation.amount)}</dd>
               </dl>
               {transferError && <p role="alert" className="text-sm text-destructive">{transferError}</p>}
               <div className="flex flex-wrap gap-2">
@@ -163,7 +169,7 @@ export default function CommissionWallet({ onNavigate, onWithdraw, onCreditWalle
                 <Input autoComplete="off" value={entered} onChange={event => setEntered(event.target.value)}
                   inputMode="numeric" maxLength={18} required />
               </Label>
-              <p className="text-sm text-muted-foreground">{s("حداکثر انتقال","Maximum transfer")} · {rawMoney(maximum)}</p>
+              <p className="text-sm text-muted-foreground">{s("حداکثر انتقال","Maximum transfer")} · {balanceMoney(maximum)}</p>
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" disabled={amount < 1 || amount > maximum || balanceError}>{s("بررسی انتقال","Review transfer")}</Button>
                 <Button type="button" variant="outline" onClick={() => setEntered(n(maximum))}>{s("تمام موجودی قابل‌انتقال","Use maximum amount")}</Button>
@@ -174,14 +180,14 @@ export default function CommissionWallet({ onNavigate, onWithdraw, onCreditWalle
       </Dialog>
       <Dialog open={!!detailId} onOpenChange={value => { if (!value) setDetailId(""); }}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{s("رسید انتقال پورسانت","Commission transfer receipt")}</DialogTitle>
-            <DialogDescription>{preview ? s("رسید نمونه","Sample receipt") : s("انتقال از پورسانت به اعتبار حساب","Transfer from commission to account credit")}</DialogDescription>
+          <DialogHeader className={walletView&&fa?"pt-6":undefined}>
+            <DialogTitle className={walletView&&fa?"text-right":undefined}>{s("رسید انتقال پورسانت","Commission transfer receipt")}</DialogTitle>
+            <DialogDescription>{preview ? walletView ? <span className="inline-block rounded bg-amber-500/10 px-2 py-1 text-xs">{s("آزمایشی · فاقد اعتبار مالی","Demo · Not valid for settlement")}</span> : s("رسید نمونه","Sample receipt") : s("انتقال از پورسانت به اعتبار حساب","Transfer from commission to account credit")}</DialogDescription>
           </DialogHeader>
           {detailError ? <p role="alert">{s("رسید در دسترس نیست.","The transfer receipt is unavailable.")}</p>
             : !detail ? <p role="status">{s("دریافت رسید…","Opening receipt…")}</p> : (
               <>
-                <CommissionReceiptDetails receipt={detail.receipt} />
+                <CommissionReceiptDetails receipt={detail.receipt} displayMoney={walletView?money:undefined} />
                 <div className="space-y-3 border-t pt-4">
                   {detail.tickets.length > 0 && (
                     <div className="flex flex-wrap gap-2">

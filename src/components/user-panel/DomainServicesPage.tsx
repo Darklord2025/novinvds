@@ -1,3 +1,6 @@
+import {searchEdit} from "@/lib/panel-display-text";
+import {calendarDay} from "@/lib/panel-calendar";
+import {panelDate} from "@/lib/panel-date";
 import BackButton from "./BackButton";
 import { useState } from "react";
 import { useServiceCatalog } from "@/contexts/PanelDataContext";
@@ -25,6 +28,23 @@ export default function DomainServicesPage({
   const { fa, s, n } = usePanelCopy();
   const [query, setQuery] = useState(""),
     [status, setStatus] = useState("all");
+  const [table,setTable]=useState(false),[size,setSize]=useState(10),[page,setPage]=useState(0);
+  const [suffix,setSuffix]=useState(""),[renew,setRenew]=useState(""),[soon,setSoon]=useState(false),[sort,setSort]=useState(false);
+  const today=calendarDay(new Date().toISOString(),"Asia/Tehran");
+  const remaining=(expiry:string)=>Number.isFinite(Date.parse(expiry))?
+    Math.round((Date.parse(calendarDay(expiry,"Asia/Tehran"))-Date.parse(today))/86400000):null;
+  const tld=(domain:string)=>domain.toLowerCase().split(".").pop()||"";
+  const matches=userDomains.filter(d=>{
+    const days=remaining(d.expiry);
+    return (status==="all"||d.status===status)&&(!suffix||tld(d.domain)===suffix)&&
+      (!renew||String(d.autoRenew)===renew)&&(!soon||(days!==null&&days>=0&&days<=30))&&
+      d.domain.toLowerCase().includes(query.trim().toLowerCase());
+  });
+  if(sort)matches.sort((a,b)=>(remaining(a.expiry)??Infinity)-(remaining(b.expiry)??Infinity));
+  const last=Math.max(0,Math.ceil(matches.length/size)-1), current=Math.min(last,page);
+  const visible=matches.slice(current*size,(current+1)*size);
+  const auto=(enabled?:boolean)=>enabled===true?s("فعال","On"):enabled===false?s("غیرفعال","Off"):"—";
+  const control="h-10 rounded-xl border bg-card px-2 text-sm max-w-full";
   const states: Record<string, string> = {
     active: s("فعال", "Active"),
     expiring: s("در حال انقضا", "Expiring"),
@@ -72,18 +92,18 @@ export default function DomainServicesPage({
           color="rose"
         />
       </div>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-2" onChange={()=>setPage(0)}>
         <Input
-          className="flex-1 min-w-40"
+          className="h-10 max-w-64 flex-1 min-w-40"
           placeholder={s("جستجوی دامنه…", "Search domains…")}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          value={n(query)}
+          onChange={(e) => setQuery(searchEdit(e.currentTarget,n))}
         />
         <select
           aria-label={s("وضعیت دامنه", "Domain status")}
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="border rounded-xl bg-card p-3"
+          className={control}
         >
           <option value="all">{s("همه وضعیت‌ها", "All statuses")}</option>
           {Object.entries(states).map(([id, label]) => (
@@ -92,15 +112,25 @@ export default function DomainServicesPage({
             </option>
           ))}
         </select>
+        <select aria-label={s("پسوند","TLD")} className={control} value={suffix} onChange={e=>setSuffix(e.target.value)}>
+          <option value="">{s("همه پسوندها","All TLDs")}</option>
+          {Array.from(new Set(userDomains.map(d=>tld(d.domain)))).map(key=><option dir="ltr" key={key} value={key}>.{key}</option>)}
+        </select>
+        <select className={control} aria-label={s("تمدید خودکار","Auto-renew")} value={renew} onChange={e=>setRenew(e.target.value)}>
+          <option value="">{s("تمدید خودکار","Auto-renew")}</option><option value="true">{auto(true)}</option><option value="false">{auto(false)}</option>
+        </select>
+        <Button variant={soon?"default":"outline"} aria-pressed={soon} onClick={()=>{setSoon(!soon);setPage(0)}}>{s("انقضا تا ۳۰ روز","Expires within 30 days")}</Button>
+        <Button variant={sort?"default":"outline"} aria-pressed={sort} onClick={()=>{setSort(!sort);setPage(0)}}>{s("نزدیک‌ترین انقضا","Soonest expiry")}</Button>
+        <Button data-domain-toggle variant="outline" onClick={()=>setTable(!table)}>{table?s("کارت‌ها","Cards"):s("جدول","Table")}</Button>
+        <select className={control} aria-label={s("تعداد در صفحه","Page size")} value={size} onChange={e=>setSize(Number(e.target.value))}>{[10,25,50].map(x=><option value={x} key={x}>{n(x)}</option>)}</select>
       </div>
-      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        {userDomains
-          .filter(
-            (d) =>
-              (status === "all" || d.status === status) &&
-              d.domain.toLowerCase().includes(query.toLowerCase()),
-          )
-          .map((d) => (
+      {table?<div className="overflow-x-auto rounded-xl border bg-card nv-ledger"><table className="w-full text-center text-sm">
+        <thead><tr>{[s("دامنه","Domain"),s("انقضا","Expiry"),s("روز باقیمانده","Days left"),s("تمدید خودکار","Auto-renew"),s("وضعیت","Status"),s("عملیات","Actions")].map(label=><th className="p-3" key={label}>{label}</th>)}</tr></thead>
+        <tbody>{visible.map(d=><tr key={d.id} className="border-t">
+          {[[s("دامنه","Domain"),d.domain],[s("انقضا","Expiry"),panelDate(d.expiry,fa)],[s("روز باقیمانده","Days left"),remaining(d.expiry)==null?"—":n(Math.max(0,remaining(d.expiry)!))],[s("تمدید خودکار","Auto-renew"),auto(d.autoRenew)],[s("وضعیت","Status"),states[d.status]||"—"]].map(([label,value])=><td className="p-2" key={label}><span className="nv-ledger-label">{label}</span><bdi dir={value===d.domain?"ltr":"auto"} className="break-normal [overflow-wrap:anywhere]">{value}</bdi></td>)}
+          <td className="p-2"><div className="flex justify-center gap-2"><Button size="sm" onClick={()=>onManageDomain(d.id,"domain")}>{s("مدیریت","Manage")}</Button><Button size="sm" variant="outline" onClick={()=>onRenewDomain(d.id,"domain")}>{s("تمدید","Renew")}</Button></div></td>
+        </tr>)}</tbody></table></div>:<div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        {visible.map((d) => (
             <article
               key={d.id}
               className={
@@ -134,10 +164,10 @@ export default function DomainServicesPage({
                   {s("ثبت‌کننده", "Registrar")}: {d.registrar}
                 </p>
                 <p>
-                  {s("تاریخ ثبت", "Registered")}: {n(d.registrationDate)}
+                  {s("تاریخ ثبت", "Registered")}: <bdi dir="ltr">{panelDate(d.registrationDate,fa)}</bdi>
                 </p>
                 <p>
-                  {s("تاریخ انقضا", "Expiry")}: {n(d.expiry)}
+                  {s("تاریخ انقضا", "Expiry")}: <bdi dir="ltr">{panelDate(d.expiry,fa)}</bdi>
                 </p>
                 {preview && (
                   <p>
@@ -166,7 +196,15 @@ export default function DomainServicesPage({
               </div>
             </article>
           ))}
-      </div>
+      </div>}
+      {last>0&&<nav className="flex flex-wrap gap-2 justify-center items-center">
+        <Button disabled={!current} onClick={()=>setPage(0)}>{s("اول","First")}</Button>
+        <Button disabled={!current} onClick={()=>setPage(current-1)}>{s("قبلی","Previous")}</Button>
+        <bdi dir="ltr">{n(current+1)} / {n(last+1)}</bdi>
+        <Button disabled={current===last} onClick={()=>setPage(current+1)}>{s("بعدی","Next")}</Button>
+        <Button disabled={current===last} onClick={()=>setPage(last)}>{s("آخر","Last")}</Button>
+      </nav>}
+      {!!userDomains.length&&!matches.length&&<p>{s("دامنه‌ای با این فیلترها پیدا نشد.","No domains match these filters.")}</p>}
       {!userDomains.length && (
         <p className="rounded-2xl border p-8 text-muted-foreground text-sm">
           {s(

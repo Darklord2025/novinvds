@@ -12,7 +12,7 @@ export const countries: Country[] = [
   { id: "fr", fa: "فرانسه", en: "France", region: "eu", flag: "🇫🇷" },
   { id: "gb", fa: "انگلستان", en: "United Kingdom", region: "eu", flag: "🇬🇧" },
   { id: "pl", fa: "لهستان", en: "Poland", region: "eu", flag: "🇵🇱" },
-  { id: "us", fa: "آمریکا", en: "United States", region: "na", flag: "🇺🇸" },
+  { id: "us", fa: "ایالات متحده", en: "United States", region: "na", flag: "🇺🇸" },
   { id: "ca", fa: "کانادا", en: "Canada", region: "na", flag: "🇨🇦" },
   { id: "sg", fa: "سنگاپور", en: "Singapore", region: "asia", flag: "🇸🇬" },
   { id: "au", fa: "استرالیا", en: "Australia", region: "oceania", flag: "🇦🇺" },

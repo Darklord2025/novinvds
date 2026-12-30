@@ -19,7 +19,7 @@ type Entry = {
 const BackContext = createContext<{
   register: (entry: Entry) => () => void;
 } | null>(null);
-function BackControl({ children, className = "", ...props }: ButtonProps) {
+export function BackControl({ children, className = "", ...props }: ButtonProps) {
   const { fa, s } = usePanelCopy();
   return (
     <Button
@@ -82,12 +82,12 @@ export function PanelBackHost({
       update((v) => v + 1);
     };
   }, []);
-  const { s } = usePanelCopy();
+  const { s,fa } = usePanelCopy();
   const active = Array.from(entries.current.values()).at(-1);
   return (
     <BackContext.Provider value={{ register }}>
       {enabled && (
-        <div className="panel-back-toolbar mb-5 flex items-center">
+        <div dir={fa?"rtl":"ltr"} className="panel-back-toolbar mb-5 flex items-center">
           <BackControl
             onClick={(event) => (active ? active.run(event) : onFallback())}
           >

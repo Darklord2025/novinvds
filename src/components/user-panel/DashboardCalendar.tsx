@@ -1,3 +1,5 @@
+import {useLocalSetting} from "./useLocalSetting";
+import { gregorianDay } from "@/lib/panel-date";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { usePanelData } from "@/contexts/PanelDataContext";
@@ -9,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { calendarDay, calendarLocale,calendarMonth,calendarSources,type CalendarSystem,type PersonalCalendarEvent } from "@/lib/panel-calendar";
 import { usePanelCopy } from "./PanelPrimitives";
 
-const timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+const browserZone=Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 const dateAtNoon=(day:string)=>new Date(day+"T12:00:00.000Z");
 const offsetDay=(day:string,days:number)=>new Date(dateAtNoon(day).getTime()+days*86400000).toISOString().slice(0,10);
 const control="rounded-lg border bg-background px-2 py-1.5 text-sm";
@@ -17,13 +19,17 @@ const control="rounded-lg border bg-background px-2 py-1.5 text-sm";
 export default function DashboardCalendar({onNavigate}:{onNavigate:(path:string)=>void}) {
   const {data,action,preview}=usePanelData();
   const {fa,s,n}=usePanelCopy();
+  const [zone,setZone]=useLocalSetting("zone","");
+  const [format,setFormat]=useLocalSetting("date-format","default");
+  const zones=useMemo(()=>(Intl as typeof Intl & {supportedValuesOf?:(key:string)=>string[]}).supportedValuesOf?.("timeZone")??[browserZone,"Asia/Tehran","UTC"],[]);
+  const timeZone=zones.includes(zone)?zone:browserZone;
   const [now,setNow]=useState(Date.now);
   const today=calendarDay(new Date(now).toISOString(),timeZone);
   const [selected,setSelected]=useState(today);
-  const [calendar,setCalendar]=useState<CalendarSystem>();
+  const [calendar,setCalendar]=useLocalSetting("calendar","");
   const [hour12,setHour12]=useState(false);
   const [seconds,setSeconds]=useState(false);
-  const system=calendar ?? (fa?"persian":"gregory");
+  const system=calendar==="persian"||calendar==="gregory"?calendar:(fa?"persian":"gregory");
   const locale=calendarLocale(fa,system);
   const days=useMemo(()=>calendarMonth(selected,system),[selected,system]);
   const first=days[0], last=days[days.length-1];
@@ -57,7 +63,10 @@ export default function DashboardCalendar({onNavigate}:{onNavigate:(path:string)
 
   const displayDay=new Intl.DateTimeFormat(locale,{day:"numeric",timeZone:"UTC"});
   const displayMonth=new Intl.DateTimeFormat(locale,{month:"long",year:"numeric",timeZone:"UTC"});
-  const displayDate=new Intl.DateTimeFormat(locale,{dateStyle:"full",timeZone:"UTC"});
+  const displayDate=format==="text"?new Intl.DateTimeFormat(locale,{year:"numeric",month:"long",day:"numeric",timeZone:"UTC"}):format==="numeric"?{format:(value:Date|number)=>{
+    const parts=new Intl.DateTimeFormat(locale,{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"UTC"}).formatToParts(value);
+    return ["year","month","day"].map(k=>parts.find(p=>p.type===k)?.value).join("/");
+  }}:system==="gregory"?{format:(value:Date|number)=>n(gregorianDay(new Date(value),"UTC"))}:new Intl.DateTimeFormat(locale,{dateStyle:"full",timeZone:"UTC"});
   const formatter=new Intl.DateTimeFormat(locale,{hour:"2-digit",minute:"2-digit",
     second:seconds?"2-digit":undefined,hour12,timeZone});
   const sources=useMemo(()=>calendarSources(data),[data]);
@@ -95,16 +104,22 @@ export default function DashboardCalendar({onNavigate}:{onNavigate:(path:string)
             <option value="persian">{s("شمسی","Persian")}</option>
             <option value="gregory">{s("میلادی","Gregorian")}</option>
           </select>
+          <select className={control} aria-label={s("قالب تاریخ","Date format")} value={format} onChange={e=>setFormat(e.target.value)}>
+            <option value="default">{s("پیش‌فرض","Default")}</option><option value="numeric">{s("عددی","Numeric")}</option><option value="text">{s("متنی","Text")}</option>
+          </select>
+          <select className={control+" max-w-full"} aria-label={s("منطقه زمانی","Time zone")} value={zone} onChange={e=>setZone(e.target.value)}>
+            <option value="">{s("خودکار","Automatic")} · {browserZone}</option>{zones.map(z=><option key={z}>{z}</option>)}
+          </select>
           <Button size="sm" variant="outline" onClick={()=>setSelected(today)}>{s("امروز","Today")}</Button>
         </div>
         <div className="flex items-center justify-between gap-2">
           <Button size="icon" variant="ghost" aria-label={s("ماه قبل","Previous month")}
             onClick={()=>setSelected(calendarMonth(selected,system,-1)[0])}><Prev size={18}/></Button>
-          <h3 className="font-semibold">{displayMonth.format(dateAtNoon(first))}</h3>
+          <h3 className={"font-semibold rounded-full px-3 py-1 "+["bg-emerald-500/15","bg-amber-400/20","bg-orange-500/15","bg-sky-400/15"][Math.floor((Number(new Intl.DateTimeFormat("en-US-u-ca-persian",{month:"numeric",timeZone:"UTC"}).format(dateAtNoon(days[Math.floor(days.length/2)])))-1)/3)]}>{displayMonth.format(dateAtNoon(first))}</h3>
           <Button size="icon" variant="ghost" aria-label={s("ماه بعد","Next month")}
             onClick={()=>setSelected(calendarMonth(selected,system,1)[0])}><Next size={18}/></Button>
         </div>
-        <div className="grid grid-cols-7 gap-1 text-center">
+        <div className="grid grid-cols-7 mx-auto max-w-sm gap-y-0.5 text-center">
           {Array.from({length:7},(_,i)=>{
             const date=new Date(Date.UTC(2026,0,4+(weekStarts+i)%7));
             return <div key={i} className="truncate text-xs text-muted-foreground">{weekday.format(date)}</div>;
@@ -113,10 +128,9 @@ export default function DashboardCalendar({onNavigate}:{onNavigate:(path:string)
           {days.map(day=><button type="button" key={day} aria-pressed={day===selected}
             aria-current={day===today?"date":undefined}
             aria-label={displayDate.format(dateAtNoon(day))+(totals.has(day)?" · "+s("دارای رویداد","Has events"):"")}
-            className={"relative min-h-9 rounded-lg text-sm focus-visible:outline focus-visible:outline-primary "+
-              (day===selected?"bg-primary text-primary-foreground":"hover:bg-muted")}
+            className={"relative min-h-9 rounded-lg text-sm focus-visible:outline focus-visible:outline-primary hover:bg-muted"}
             onClick={()=>setSelected(day)}>
-            {displayDay.format(dateAtNoon(day))}
+            <span className={"inline-grid size-7 place-items-center rounded-full "+(day===selected?"bg-blue-600 text-white ":"")+(day===today?"ring-2 ring-teal-500":"")}>{displayDay.format(dateAtNoon(day))}</span>
             {totals.has(day) && <span aria-hidden className="absolute bottom-1 start-1/2 size-1 rounded-full bg-current" />}
           </button>)}
         </div>
@@ -125,7 +139,7 @@ export default function DashboardCalendar({onNavigate}:{onNavigate:(path:string)
         <div className="flex flex-wrap items-center gap-3 border-b pb-3">
           <div className="me-auto">
             <time dateTime={new Date(now).toISOString()} className="block text-xl font-bold tabular-nums">{formatter.format(now)}</time>
-            <bdi className="text-xs text-muted-foreground">{timeZone}</bdi>
+            <bdi className="text-xs text-muted-foreground">{timeZone==="Asia/Tehran"?s("به وقت تهران","Tehran Time"):timeZone} ({n(new Intl.DateTimeFormat("en",{timeZone,timeZoneName:"longOffset"}).formatToParts(now).find(p=>p.type==="timeZoneName")?.value.replace("GMT","UTC")||"UTC")})</bdi>
           </div>
           <select aria-label={s("قالب ساعت","Clock format")} className={control} value={hour12?"12":"24"}
             onChange={event=>setHour12(event.target.value==="12")}>
@@ -136,7 +150,7 @@ export default function DashboardCalendar({onNavigate}:{onNavigate:(path:string)
             onChange={event=>setSeconds(event.target.checked)} />{s("ثانیه","Seconds")}</label>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold">{displayDate.format(dateAtNoon(selected))}</h3>
+          <h3 className="font-semibold"><bdi dir={format==="numeric"||format==="default"&&system==="gregory"?"ltr":fa?"rtl":"ltr"}>{displayDate.format(dateAtNoon(selected))}</bdi></h3>
           <Button size="sm" variant="outline" onClick={()=>openEvent(selected<=today?offsetDay(today,1):selected)}><Plus size={15}/>{s("رویداد شخصی","Personal event")}</Button>
         </div>
         {loadFailed && <p role="alert" className="text-sm text-destructive">{s("رویدادهای شخصی در دسترس نیستند.","Personal events could not be loaded.")}</p>}
@@ -159,7 +173,7 @@ export default function DashboardCalendar({onNavigate}:{onNavigate:(path:string)
             <div className="min-w-0">
               <p className={"break-words "+(item.completedAt?"line-through":"")}>{item.title}</p>
               <span className="text-xs text-muted-foreground">{formatter.format(new Date(item.at))}
-                {item.remindAt && " · "+s("یادآور","Reminder")+" "+new Intl.DateTimeFormat(locale,{dateStyle:"short",timeStyle:"short",timeZone}).format(new Date(item.remindAt))}
+                {item.remindAt && " · "+s("یادآور","Reminder")+" "+(system==="gregory"?n(gregorianDay(new Date(item.remindAt),timeZone))+" "+new Intl.DateTimeFormat(locale,{timeStyle:"short",timeZone}).format(new Date(item.remindAt)):new Intl.DateTimeFormat(locale,{dateStyle:"short",timeStyle:"short",timeZone}).format(new Date(item.remindAt)))}
               </span>
             </div>
             {item.completedAt?<span className="text-xs">{s("انجام شده","Completed")}</span>:
@@ -176,7 +190,7 @@ export default function DashboardCalendar({onNavigate}:{onNavigate:(path:string)
       <Dialog open={open} onOpenChange={value=>{if(!busy)setOpen(value);}}>
         <DialogContent dir={fa?"rtl":"ltr"}>
           <DialogHeader className="sm:text-start"><DialogTitle>{s("رویداد شخصی","Personal event")}</DialogTitle>
-            <DialogDescription>{preview?s("رویداد پیش‌نمایش","Preview event"):s("منطقهٔ زمانی مرورگر","Browser time zone")} · {timeZone}</DialogDescription>
+            <DialogDescription>{preview?s("رویداد پیش‌نمایش","Preview event"):s("منطقهٔ زمانی مرورگر","Browser time zone")} · {browserZone}</DialogDescription>
           </DialogHeader>
           <form className="space-y-3" onSubmit={async event=>{
             event.preventDefault();

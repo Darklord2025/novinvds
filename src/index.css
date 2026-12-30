@@ -1,6 +1,4 @@
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700;800;900&display=swap');
-@import url('https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css');
 
 @tailwind base;
 @tailwind components;
@@ -326,6 +324,7 @@
 .nv-ledger-label { display: none; }
 @container ledger (width < 40rem) {
   .nv-ledger thead { @apply sr-only; }
+  .nv-ledger .nv-sort-desktop { display:none; }
   .nv-ledger table, .nv-ledger tbody { display: block; }
   .nv-ledger tbody tr { display: grid; gap: .5rem; padding: 1rem; }
   .nv-ledger tbody tr:first-child { border-top: 0; }
@@ -405,6 +404,7 @@
   --panel-icon-size:40px; --panel-section-gap:20px;
 }
 .panel-shell main tr { height:var(--panel-table-row-height) }
+.panel-shell main :is(.nv-ledger,.ticket-grid-wrap,.nv-recent) tbody tr {height:auto;min-height:var(--panel-table-row-height)}
 .panel-shell main .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top:var(--panel-section-gap) }
 .panel-shell :is(header,aside) button.h-10,.panel-shell main button:is(.h-10,.h-9) {height:auto;min-height:var(--panel-control-height)}
 .panel-shell main .nv-panel-card span.rounded-xl[class~="p-3"] {display:inline-grid;place-items:center;min-width:var(--panel-icon-size);min-height:var(--panel-icon-size);padding:4px}
@@ -440,3 +440,441 @@
 .nv-sharing :is(iframe,canvas,video,main img,[role=dialog] img,svg[role=img],svg text) {
   visibility: hidden !important;
 }
+
+[data-service-table].service-list { table-layout:fixed; overflow-wrap:anywhere }
+.service-list .service-field { display:none }
+.service-list :is(td,th) { padding:.375rem }
+.service-list td > * { max-width:100% }
+/* In grid mode the panel density height must be a minimum, not a row cap. */
+.panel-shell main [data-service-table] tbody tr { height:auto; min-height:var(--panel-table-row-height) }
+.service-list thead th { text-align:center; padding-inline:.125rem }
+.service-list th:first-child { width:12% }
+.service-list th[data-field="alias"] { width:4.5rem }
+.service-list td .service-id { font-size:.8125rem }
+.service-list th:nth-child(2) { width:3.5rem }
+.service-list th[data-field="id"] { width:6.25rem }
+.service-list th[data-field="price"] { width:6.5rem }
+.service-list th[data-field="ip"] { width:8.5rem }
+.service-list th[data-field="expiry"] { width:8.75rem }
+.service-list th:last-child { width:9rem }
+.service-list .service-name > span { flex-shrink:0 }
+.service-list .service-due bdi { flex:0 1 5rem }
+.service-list .service-due { display:flex; align-items:center; gap:.75rem }
+@container (width >= 1050px) {
+  .service-list:not(.service-wide) th:first-child { width:clamp(146px, calc(100cqw - 930px), 176px) }
+  .service-list:not(.service-wide) .service-due { justify-content:space-between }
+  .service-list:not(.service-wide) th[data-field="id"] { width:6rem }
+  .service-list:not(.service-wide) .service-name { gap:0 }
+  .service-list:not(.service-wide) tbody td { padding-inline:.1875rem }
+  .service-list:not(.service-wide) th[data-field="price"] { width:clamp(104px, calc(100cqw - 980px), 154px) }
+  .service-list:not(.service-wide) th[data-field="expiry"] { width:146px }
+}
+.service-list .service-country { max-width:100%; overflow-wrap:normal; word-break:normal; text-align:center }
+.service-list .service-country > * { flex-shrink:0 }
+.service-list td .service-empty { display:block; text-align:center }
+@container (width >= 1050px) {
+  .service-list[lang="fa"] [data-ip-badge] { padding-inline:.2rem }
+  .service-list[lang="en"]:not(.service-wide) tbody td:has([data-service-ips], [data-service-cost]) { padding-inline:0 }
+  /* Center over the date, excluding the gap and Renew button. */
+  .service-list[lang="en"]:not(.service-wide) th[data-field="expiry"] { padding-right:65px }
+  .service-list[lang="en"]:not(.service-wide) th[data-field="id"] { width:90px }
+  .service-list[lang="en"]:not(.service-wide) .service-id { gap:1px }
+  .service-list[lang="en"]:not(.service-wide) th:first-child { width:clamp(140px, calc(100cqw - 958px), 176px) }
+  .service-list[lang="en"]:not(.service-wide) th[data-field="alias"] { width:36px; padding-inline:0; white-space:nowrap }
+  .service-list[lang="en"]:not(.service-wide) th:nth-child(2) { width:50px }
+  .service-list[lang="en"]:not(.service-wide) th[data-field="country"] { width:108px }
+  .service-list[lang="en"]:not(.service-wide) th[data-field="ip"] { width:146px }
+  .service-list[lang="en"]:not(.service-wide) th[data-field="price"] { width:clamp(96px, calc(100cqw - 1006px), 128px) }
+  .service-list[lang="en"]:not(.service-wide) th:last-child { width:174px }
+  .service-list[lang="en"]:not(.service-wide) .service-due { gap:.375rem }
+  .service-list[lang="en"]:not(.service-wide) .service-due bdi { white-space:nowrap }
+}
+@media (min-width:1440px) {
+  .service-table-frame:has(.service-list[lang="en"]:not(.service-wide)) {
+    width:calc(100% + 20px);
+    max-width:1156px;
+    margin-left:max(-20px, calc(50% - 588px));
+  }
+}
+@container (1050px <= width < 1154px) {
+  .service-list:not(.service-wide) .service-cost-label:has([data-fit-cost]) {
+    display:inline-block;
+    white-space:nowrap;
+    transform-origin: left center;
+  }
+  .service-list[lang="fa"] .service-cost-label:has([data-fit-cost]) { transform-origin:right center }
+}
+@container (width >= 1154px) {
+  .service-list[lang="fa"] .service-cost-label:has([data-fit-cost]) { display:inline-block; white-space:nowrap; transform-origin:right center }
+  .service-list[lang="en"]:not(.service-wide) { --service-cost-width:148px }
+  .service-list[lang="en"]:not(.service-wide) th[data-field="price"] { width:var(--service-cost-width) }
+  .service-list[lang="en"]:not(.service-wide) td > div:has([data-service-cost]) {
+    width:fit-content;
+    transform:translateX(clamp(0px, var(--service-cost-width) - 100%, 12px));
+  }
+  .service-list[lang="en"]:not(.service-wide) td:has([data-service-cost]) {
+    letter-spacing:-.055em;
+    word-spacing:-.7px;
+  }
+}
+.service-list [data-service-ips] { justify-content:center; gap:.125rem; flex-wrap:nowrap }
+.service-list [data-service-ips] button { flex-shrink:0 }
+.service-list [data-service-ips] > bdi { flex:1; text-align:center }
+.service-list [data-service-ips] > [data-ip-badge] { order:1 }
+.service-list [data-service-ips] > button:not([data-ip-badge]) { order:2 }
+.panel-shell main .service-list :is(td:last-child,.service-due) button {
+  min-height:2rem; height:auto; padding:.35rem .45rem; font-size:.8125rem;
+}
+@container (width < 1050px) {
+  .service-list thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  .service-list tbody, .service-list { display:block }
+  .service-list tbody tr { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 11rem),1fr)); align-items:start }
+  .service-list .service-field { display:block }
+}
+@container (width >= 1050px) {
+  .service-list.service-wide thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  .service-list.service-wide, .service-list.service-wide tbody { display:block }
+  .service-list.service-wide tbody tr { display:grid; grid-template-columns:repeat(auto-fit,minmax(10rem,1fr)); align-items:start }
+  .service-list.service-wide .service-field { display:block }
+}
+@container (width < 22rem) {
+  .service-list tbody td { padding-block:.25rem; display:grid; grid-template-columns: minmax(0, 30%) minmax(0, 1fr); align-items:center; gap:.5rem }
+}
+
+@container (width >= 1050px) {
+  .service-list[lang="fa"]:not(.service-wide) th:nth-child(2) { white-space:nowrap; padding-inline:0; text-indent:-22px }
+  .service-list[lang="fa"] [data-service-ips]:has([data-ip-badge]) > bdi { letter-spacing:-.03em }
+}
+@container (width >= 1154px) {
+  .service-list[lang="en"]:not(.service-wide) td > div:has(.usd-whole) {
+    transform:none;
+    white-space:nowrap;
+    font-variant-numeric:tabular-nums;
+  }
+  .service-list[lang="en"]:not(.service-wide) .usd-whole {
+    display:inline-block;
+    min-width:72px;
+    text-align:right;
+  }
+}
+
+.service-country [role=tooltip] { display:none }
+.service-country:is(:hover,:focus) [role=tooltip] { display:block }
+.service-list .service-id { direction:ltr; width:100%; justify-content:space-between; gap:4px }
+.service-list .service-id button { flex:none }
+.service-list .service-name [data-service-mark] { margin-inline:2px }
+.service-list[lang="fa"] .service-name bdi { order:1 }
+@container (width >= 1050px) {
+  .service-list[lang="en"] [data-service-ips] > bdi { flex:0 0 auto; max-width:100%; text-align:center }
+  .service-list[lang="en"] [data-service-ips]::before { content:""; flex:1 1 32px }
+  .service-list[lang="en"] [data-service-ips]::after { content:""; flex:1 1 0px }
+  .service-list[lang="en"] [data-service-ips]:has([data-ip-badge])::before { flex-basis:0 }
+  .service-list[lang="en"] [data-service-ips] > [data-ip-badge] { order:-1 }
+  .service-list[lang="fa"] [data-service-ips] > bdi { text-align:center }
+  .service-list[lang="fa"] [data-service-ips]:not(:has([data-ip-badge])) > bdi { padding-right:1.25rem }
+  .service-list[lang="fa"] [data-service-ips] > [data-ip-badge] { order:-1 }
+  .service-list[lang="en"] td[data-field="alias"] > div { translate:4px }
+  .service-list[lang="en"] .service-cost-label:has(.usd-whole) { position:relative; left:-10px }
+  .service-list[lang="en"] .service-cost-label[data-unit="Toman"] { position:relative; left:-4px }
+}
+
+@container (width >= 1050px) {
+  .service-list[lang="fa"]:not(.service-wide) th[data-field="expiry"] { text-indent:-62px }
+  .service-list[lang="en"]:not(.service-wide) th[data-field="alias"] { text-indent:12px }
+  .service-list[lang="en"]:not(.service-wide) th[data-field="country"] { width:64px }
+  .service-list[lang="en"]:not(.service-wide) th[data-field="id"] { width:100px }
+  .service-list[lang="en"]:not(.service-wide) .service-id { gap:4px }
+  .service-list[lang="en"]:not(.service-wide) th[data-field="ip"] { width:180px }
+  .service-list[lang="en"] [data-service-ips] { padding-inline-end:10px }
+  .service-list[lang="en"] .service-cost-label { word-spacing:-1.9px }
+}
+@container (1050px <= width < 1154px) {
+  .service-list[lang="en"]:not(.service-wide) th[data-field="ip"] { width:146px }
+  .service-list[lang="en"] [data-service-ips] { padding-inline-end:0 }
+  .service-list[lang="en"]:not(.service-wide) th[data-field="price"] { width:clamp(130px, calc(100cqw - 972px), 162px) }
+  .service-list[lang="en"] .service-cost-label { letter-spacing:-.05em }
+  .service-list[lang="en"]:not(.service-wide) td[data-field="price"] > div:has([data-unit="Toman"]) { margin-inline:7px 5px }
+  .service-list[lang="en"]:not(.service-wide) th[data-field="site"] { padding-inline:0; letter-spacing:-.03em }
+  .service-list[lang="en"]:not(.service-wide) .service-cost-label:has(.usd-whole) { left:-2px }
+  .service-list[lang="en"] .usd-whole { display:inline-block; min-width:36px; text-align:right }
+}
+
+@container (width >= 1050px) {
+  .service-list .service-id > bdi { flex:1; text-align:right }
+}
+@media(min-width:1500px) {
+  .service-table-frame:has(.service-list[lang="en"]:not(.service-wide)) { width:100%; max-width:none; margin:0 }
+  .service-table-frame:has(.service-list[lang="fa"]:not(.service-wide)) { max-width:none; margin:0 }
+  .service-list:not(.service-wide) th:last-child { padding-inline:4px }
+  .service-list[lang="en"]:not(.service-wide) { --service-cost-width:156px }
+}
+
+@container (width >= 1154px) {
+  .service-list[lang="en"]:not(.service-wide) th[data-field="ip"] { width:172px }
+  .service-list[lang="en"]:not(.service-wide) th[data-field="price"] { width:calc(var(--service-cost-width) + 8px) }
+  .service-list[lang="en"]:not(.service-wide) td:has([data-service-cost]) { padding-right:8px }
+}
+.nv-navigation .nv-brand img { transform:scale(1.1); object-fit:contain }
+.nv-navigation :is(.nv-nav-item > button,.nv-button) {white-space:nowrap}
+
+@supports (appearance:base-select) {
+  .panel-shell select.nv-os-options {display:flex;align-items:center;justify-content:space-between;gap:4px}
+  .panel-shell select.nv-os-options::picker-icon {flex:none}
+  .nv-os-options, .nv-os-options::picker(select) { appearance:base-select }
+  .nv-os-options option[style] { background-size:16px; background-repeat:no-repeat; background-position:8px center; padding-left:32px }
+}
+
+@container (width > 1168px) {
+  .service-list[lang]:not(.service-wide) th:first-child { width:calc(100cqw - 992px) }
+}
+.nv-navigation nav > a { white-space:nowrap }
+
+.nv-navigation .nv-secondary-links { display:none }
+@media (901px <= width <= 1120px) {
+  .nv-navigation .nv-desktop-nav > a { display:none }
+  .nv-navigation .nv-secondary-links { display:flex; gap:1.25rem; padding-block:.75rem }
+}
+
+.panel-shell :is(article:has([data-service-footer]),.nv-quick-name) [data-service-mark], .nv-quick-name [data-service-mark] { width:20px; height:20px; object-fit:contain }
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes nv-page-in { from { transform:translateX(var(--page-start)); opacity:.45 } }
+  .nv-page-next,.nv-page-prev { animation:nv-page-in .17s ease-out }
+  .nv-page-next { --page-start:10px }
+  .nv-page-prev { --page-start:-10px }
+}
+
+.panel-shell main .nv-filters.nv-services-filter { gap:6px !important }
+@container (width >= 1050px) {
+  .service-list[lang="fa"] th[data-field="expiry"] { text-indent:8px }
+  .service-list[lang="fa"] .service-cost-label:is([data-cycle="Monthly"],[data-unit="USD"]) { position:relative; left:-3px }
+}
+@media(min-width:768px) {
+  .panel-shell [dir="rtl"] [data-host-cost] { padding-right:4px }
+  .panel-shell [dir="rtl"] [data-host-cost="USD"] { padding-right:8px }
+}
+
+.service-list[lang="en"] .service-name > bdi { order:1 }
+.panel-shell [data-service-ips].nv-card-ip { flex-wrap:wrap; justify-content:flex-start; gap:4px }
+.nv-card-ip > bdi { max-width:100% }
+.nv-card-ip > div { flex-basis:100%; justify-content:flex-start }
+.nv-vps-os label { max-width:20rem; min-width:0 }
+.nv-vps-os :is(.nv-os-options,[data-fixed-family]) {height:2.5rem; padding-block:.375rem}
+.nv-vps-os [data-service-mark] { width:20px; height:20px; object-fit:contain; margin-inline-start:2px }
+
+@container (width >= 1050px) {
+  .service-list[lang="en"] td[data-field="country"] .service-country { left:3px }
+}
+@container (width >= 1120px) {
+  .service-list[lang="fa"] .service-cost-label[data-cycle="Monthly"] { left:-8px }
+  .service-list[lang="fa"] .service-cost-label[data-unit="USD"]:not([data-cycle="Hourly"]) { left:-10px }
+}
+
+/* Reserve the hourly label's inset before TableCost measures its available width. */
+@container (width >= 1050px) {
+  .service-list[lang="fa"]:not(.service-wide) td[data-field="price"] > div:has(> .service-cost-label[data-cycle="Hourly"] [data-fit-cost]) {
+    margin-inline:3px;
+  }
+  .service-list[lang="fa"]:not(.service-wide) .service-cost-label[data-cycle="Hourly"]:has([data-fit-cost]) {
+    left:auto;
+    word-spacing:-.06em;
+  }
+}
+@container (width >= 1120px) {
+  .service-list[lang="fa"]:not(.service-wide) td[data-field="price"] > div:has(> .service-cost-label[data-cycle="Hourly"] [data-fit-cost]) {
+    margin-inline-start:8px;
+  }
+
+}
+
+/* Center only Persian USD values, keeping the actual due date and renewal control fixed. */
+.service-list td[data-field="site"] > div {
+  text-align:center;
+}
+.service-list[lang="fa"] .service-due > bdi.text-center { text-align:center; display:block }
+.service-list[lang="fa"]:not(.service-wide) td[data-field="price"] > div:has(> .service-cost-label[data-unit="USD"][data-cycle] [data-fit-cost]) {
+  display:flex;
+  justify-content:center;
+  margin-inline:4px;
+}
+.service-list[lang="fa"]:not(.service-wide) td[data-field="price"] .service-cost-label[data-unit="USD"][data-cycle] {
+  left:auto;
+  flex:none;
+  transform-origin:center;
+}
+
+#panel-main:has([data-server-management]) { scrollbar-gutter:stable }
+
+.panel-shell article:has([data-service-footer]) [data-service-mark],
+.panel-shell strong:has([data-service-mark]) [data-service-mark] {width:20.5px;height:20.5px;object-fit:contain;flex:none}
+.service-list .service-name [data-service-mark] {transform:scale(1.08);object-fit:contain}
+[data-card-location] .nv-card-ip {margin-inline-end:0;max-width:100%}
+.service-list[lang="en"] .service-name:has(bdi[data-name]:is(:focus,:hover)) bdi[data-name] {white-space:normal;overflow-wrap:anywhere}
+@container (width >= 1120px) {
+  .service-list[lang="fa"] .service-cost-label[data-unit="تومان"][data-cycle="Monthly"] {left:-12px}
+}
+
+.ticket-grid-wrap {container-type:inline-size}
+.ticket-grid td {padding:.65rem .5rem}
+.ticket-grid td bdi {white-space:nowrap}
+@container (width < 920px) {
+  .ticket-grid thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .ticket-grid,.ticket-grid tbody,.ticket-grid tr {display:block}
+  .ticket-grid td {display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.4rem .75rem}
+  .ticket-grid td[data-title]::before {content:attr(data-title);flex:none;color:hsl(var(--muted-foreground))}
+}
+
+/* Align only the compact USD metadata, preserving name and action tracks. */
+@container (width >= 1050px) {
+  .service-list[lang="en"]:has([data-unit="USD"]) :is(td,th):nth-child(2) {text-align:center; padding-inline:2px}
+  .service-list[lang="en"]:has([data-unit="USD"]) th[data-field="alias"] {text-indent:6px}
+  .service-list[lang="en"]:has([data-unit="USD"]) td[data-field="alias"] > div {translate:3px; text-align:center}
+  .service-list[lang="en"]:has([data-unit="USD"]) td[data-field="country"] .service-country {left:0}
+  .service-list[lang="en"]:has([data-unit="USD"]) td[data-field="id"] {padding-inline:4px}
+  .service-list[lang="en"]:has([data-unit="USD"]) td[data-field="ip"] > div {text-align:center}
+}
+
+.invoice-document.invoice-v2 .invoice-heading img.nv-proforma-logo {width:clamp(9rem,18vw,13rem);max-width:100%;height:auto;object-fit:contain}
+@media print {
+  .invoice-document.invoice-v2 .invoice-heading img.nv-proforma-logo {width:42mm}
+}
+
+.panel-shell main .service-table-frame:has(.service-seven){margin-block-start:36px}
+@container (width >= 1050px) {
+  .panel-shell main .service-seven[lang] th {width:auto;text-align:center;text-indent:0;overflow-wrap:anywhere;white-space:normal}
+  .panel-shell main .service-seven[lang] th:first-child {width:18%}
+  .panel-shell main .service-seven[lang] th:last-child {width:24%}
+  .panel-shell main .service-seven[lang] th[data-field="ip"] {width:15%}
+  .panel-shell main .service-seven[lang] th[data-field="country"] {width:7.5%}
+  .panel-shell main .service-seven[lang] th[data-field="price"] {width:16%}
+  .panel-shell main .service-seven[lang] th[data-field="expiry"] {width:10%;text-indent:0}
+  .panel-shell main .service-seven[lang] .service-due {justify-content:center}
+  .service-seven td[data-field="site"] {padding-inline:1px}
+  .service-seven td[data-field="site"] bdi {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+  .service-seven td:last-child > div {justify-content:center}
+}
+
+.dark .panel-shell img[data-service-mark="mikrotik"] { filter: brightness(0) invert(1); }
+
+@container (width >= 1050px) {
+ .panel-shell main .service-seven[lang]:has(th[data-field="resources"]) th[data-field="resources"] { width:14% }
+ .panel-shell main .service-seven[lang]:has(th[data-field="resources"]) th:last-child { width:21% }
+ .panel-shell main .service-seven[lang]:has(th[data-field="resources"]) th[data-field="price"] { width:14% }
+ .panel-shell main .service-seven[lang]:has(th[data-field="resources"]) th[data-field="expiry"] { width:9% }
+ .service-seven td[data-field="resources"] { padding-inline:2px; text-align:center }
+}
+
+@supports (appearance:base-select){
+ [data-site-picker],[data-site-picker]::picker(select){appearance:base-select}
+ [data-site-picker] option[style]{background-repeat:no-repeat;background-size:16px;background-position:8px center;padding-left:32px}
+ .dark .nv-vps-os option[value="routeros"]{background-color:#e2e8f0;color:#0f172a}
+}
+.nv-vps-os label{width:100%}
+.nv-vps-os select.nv-os-options{padding-block:.3rem}
+
+.panel-shell select.nv-os-options option::checkmark {display:none}
+.panel-shell select.nv-os-options option:checked {font-weight:700;background-color:hsl(var(--accent))}
+.panel-shell div.nv-ticket-summary > :nth-child(2) {position:relative;inset-inline-start:-6px}
+@container (min-width: 900px) {
+  .panel-shell main .service-seven[lang] td[data-field="price"] > div {display:flex;justify-content:center;margin-inline:0!important}
+  .panel-shell main .service-seven[lang] td[data-field="price"] .service-cost-label {left:auto!important;right:auto!important;justify-content:center}
+}
+
+.nv-site-control{display:flex;align-items:center;margin-top:.5rem;position:relative}
+.nv-site-control [data-site-logo]{position:absolute;inset-inline-start:8px;pointer-events:none;width:21px;height:21px;margin:0}
+.nv-site-control select[data-site-picker]{margin:0;display:flex;align-items:center;justify-content:space-between;min-width:0}
+.nv-site-control:has(img) select[data-site-picker]{padding-inline-start:36px}
+@supports (appearance:base-select){
+ [data-site-picker]::picker(select){background:hsl(var(--card));color:hsl(var(--foreground));border:1px solid hsl(var(--border));border-radius:12px;max-height:min(45vh,280px);overflow:auto}
+ [data-site-picker] option{padding-block:9px}
+ [data-site-picker] option::checkmark{display:none}
+ [dir=rtl] [data-site-picker] option[style]{background-position:right 8px center;padding-right:34px;padding-left:8px}
+}
+
+[data-operation-panel][data-host=true] {padding:10px;background:hsl(var(--card));border-radius:14px}
+[data-operation-panel][data-host=true] section {margin-top:6px;gap:6px}
+[data-operation-panel][data-host=true] section button {min-width:0;gap:5px;line-height:1.35;padding:7px 5px}
+[data-operation-panel][data-host=true] section svg {flex:none}
+
+/* Shared select focus and browser-supported popup surfaces */
+:where(select,[role=combobox],[data-panel-clock] input):focus-visible {
+  outline:2px solid hsl(var(--primary));outline-offset:2px
+}
+[data-panel-clock]>div:focus-within {border-color:hsl(var(--primary));box-shadow:0 0 0 2px hsl(var(--primary)/.2)}
+[data-clock-popover] select {border-color:hsl(var(--primary)/.32);padding-inline:6px;appearance:base-select}
+@supports (appearance:base-select){
+ select::picker(select){border:1px solid hsl(var(--primary)/.3);border-radius:10px;background:hsl(var(--popover));color:hsl(var(--popover-foreground));box-shadow:0 5px 16px #0002}
+ [data-clock-popover] select::picker(select){appearance:base-select;max-height:min(14rem,40vh)}
+ [data-clock-popover] option{padding:5px 10px}
+ .nv-vps-os [dir=rtl] select.nv-os-options option[style]{background-position:right 8px center;padding-right:34px;padding-left:8px}
+}
+.nv-vps-os [dir=rtl] select.nv-os-options {direction:rtl;text-align:right}
+
+.nv-tx-filter>div:has([data-manual-date]) {width:9rem}
+.nv-tx-filter select {max-width:100%}
+.nv-tx-filter input[data-manual-date] {direction:ltr;font-variant-numeric:tabular-nums}
+@media (max-width:600px){
+ .nv-tx-filter {display:grid;grid-template-columns:minmax(0,1fr) 6.25rem}
+ .nv-tx-filter>div:has([data-manual-date]) {width:100%}
+ .nv-tx-filter>input,.nv-tx-filter>select,.nv-tx-filter>p {grid-column:1/-1}
+}
+
+.menu-service-icon [data-site-logo] {margin:0}
+
+.panel-shell [data-panel-clock] input[data-clock]:focus-visible,
+.panel-shell input[data-manual-date]:focus-visible {outline:none;box-shadow:none}
+.panel-shell [data-panel-clock]>div:focus-within,
+.panel-shell div:has(>input[data-manual-date]:focus-visible) {
+  outline:2px solid hsl(var(--ring));outline-offset:1px
+}
+[data-clock-popover] select:focus-visible {outline:2px solid hsl(var(--ring));outline-offset:1px}
+[data-clock-popover] select:focus {border-color:hsl(var(--primary))}
+
+.panel-shell select:focus-visible {outline:2px solid hsl(var(--ring));outline-offset:2px}
+.panel-shell [dir=rtl] select.nv-os-options {direction:rtl;text-align:start}
+@supports (appearance:base-select) {
+ .panel-shell select:not([multiple]):not([size]),.panel-shell select::picker(select){appearance:base-select}
+ .panel-shell select:not([multiple]):not([size]):not([hidden]):not(.hidden){display:inline-flex;align-items:center;justify-content:space-between}
+ .panel-shell select::picker(select){
+   position-try-fallbacks:none;position-area:block-end span-inline-end;max-block-size:min(16rem,42dvh);
+   max-height:min(16rem,42dvh);overflow-y:auto;border:1px solid hsl(var(--border));
+   background:hsl(var(--popover));color:hsl(var(--popover-foreground));border-radius:10px
+ }
+ .panel-shell [data-country-picker] option {padding:7px 10px}
+ .panel-shell [data-country-picker] option[style] {background-position:10px center;background-size:24px 16px;background-repeat:no-repeat;padding-inline-start:42px}
+ .panel-shell [dir=rtl] [data-country-picker] option[style] {background-position:right 10px center}
+ .panel-shell select:not([multiple]) option:checked {
+   background-color:hsl(var(--primary) / .12);
+   color:hsl(var(--foreground));
+ }
+ .panel-shell select:not([multiple]) option::checkmark {
+   color:hsl(var(--primary));font-weight:700;order:1;margin-inline-start:auto;
+ }
+ .panel-shell select:not([multiple]) option:focus:not(:focus-visible),
+ .panel-shell[data-pointer-select] select:not([multiple]) option:checked:focus,
+ .panel-shell[data-pointer-select] select:not([multiple]):focus {outline:none}
+ .panel-shell select:not([multiple]) option:focus-visible {
+   outline:2px solid hsl(var(--ring));outline-offset:-2px;
+ }
+}
+
+[data-calculator][dir=rtl] select.nv-os-options,
+[data-calculator][dir=rtl] select.nv-os-options option {
+  direction: rtl;
+  text-align: right;
+}
+[data-calculator][dir=rtl] select.nv-os-options option[style] {
+  background-position: right 8px center;
+  padding-inline: 34px 8px;
+}
+[data-calculator][dir=rtl] select.nv-os-options::picker-icon { margin-inline: auto 0; }
+
+[data-dashboard-recent] > .nv-recent { align-self: stretch; }
+[data-dashboard-recent] .nv-recent :is(th,td) { padding: .375rem .25rem; }
+
+@font-face{font-family:Inter;src:url('/fonts/inter.woff2') format('woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:Vazirmatn;src:url('/fonts/NovinVazirmatn-v33.003.woff2') format('woff2');font-weight:100 900;font-display:swap}
+.panel-shell:dir(rtl){font-family:Vazirmatn,Tahoma,sans-serif}
+.panel-shell:dir(ltr){font-family:Inter,Vazirmatn,system-ui,sans-serif}
+.panel-shell :is(input,textarea,button,select):not(.font-mono){font-family:inherit}
+.panel-shell :is(h1,h2){font-family:inherit;font-weight:600}
+.panel-shell .text-xs{font-size:.8125rem}

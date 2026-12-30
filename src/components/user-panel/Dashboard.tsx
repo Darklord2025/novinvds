@@ -1,6 +1,14 @@
+import DashboardOrder from "./DashboardOrder";
+import {calendarSources,calendarDay} from "@/lib/panel-calendar";
+import {panelDate} from "@/lib/panel-date";
+import SpendingSummary from "./SpendingSummary";
+import RecentFinance from "./RecentFinance";
+import {ServiceSite} from "./ServiceSite";
+import { ServiceMark } from "./ServiceMark";
+import ServiceOperationsMenu from "./ServiceOperationsMenu";
 import CountryFlag from "@/components/public/CountryFlag";
 import { ServiceCost } from "./ServiceCost";
-import { invoiceServiceNames, statusLabels } from "@/lib/billing";
+
 import MarketRates from "./MarketRates";
 import ReferralReward from "./ReferralReward";
 import DashboardUpdates from "./DashboardUpdates";
@@ -23,7 +31,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 
-import ServiceAddresses from "./ServiceAddresses";
+
 import { accountWallet } from "@/lib/panel-model";
 import {
   matchesServiceFilter,
@@ -33,7 +41,7 @@ import ServiceFilters from "./ServiceFilters";
 import { usePanelData } from "@/contexts/PanelDataContext";
 import {
   ColorStat,
-  UsageDonut,
+
   PanelHeading,
   usePanelCopy,
 } from "./PanelPrimitives";
@@ -45,14 +53,22 @@ export default function Dashboard({
   onResetRequest?: (type: string, id: string) => void;
 }) {
   const { userServices, userDomains } = useServiceCatalog();
-  const { data, preview } = usePanelData();
+  const { data } = usePanelData();
   const { fa, s, n, money } = usePanelCopy();
   const [kind, setKind] = useState<ServiceFilter>("all");
+  const today=calendarDay(new Date().toISOString(),"Asia/Tehran");
+  const upcoming=calendarSources(data).flatMap(item=>{
+    if(item.type!=="service" && item.type!=="domain")return [];
+    const day=calendarDay(item.at,"Asia/Tehran");
+    const left=(Date.parse(day)-Date.parse(today))/86400000;
+    const hosting=item.type==="service"&&data.services.some(v=>"service:"+v.id===item.id&&v.kind==="hosting");
+    return left>=0?[{...item,day,left,hosting}]:[];
+  }).sort((a,b)=>a.left-b.left).slice(0,5);
   const wallet = accountWallet(data);
   const services = userServices.filter((v) => v.kind!=="network" && matchesServiceFilter(v, kind));
   return (
     <div className="space-y-6 min-w-0" dir={fa ? "rtl" : "ltr"}>
-      <DashboardUpdates updates={data.updates || []} />
+      <DashboardUpdates updates={(data.updates || []).filter(item=>!item.id.startsWith("sample-update-"))} />
       <ReferralReward />
       <PanelHeading
         title={s(
@@ -112,7 +128,7 @@ export default function Dashboard({
             </Button>
           </CardHeader>
           <CardContent>
-            <UsageDonut ledger={data.ledger} />
+            <SpendingSummary />
           </CardContent>
         </Card>
         <Card className="rounded-2xl shadow-sm">
@@ -124,9 +140,11 @@ export default function Dashboard({
           <CardContent className="grid grid-cols-2 gap-3">
             {[
               [
-                "/wallet",
-                Wallet,
-                s("مدیریت کیف پول", "Wallet"),
+                "/order-services", Plus, s("سفارش سرویس","Order service"), "text-cyan-600 bg-cyan-500/10"
+              ],
+              ["/servers", Server, s("سرویس‌های من","My services"), "text-indigo-500 bg-indigo-500/10"],
+              [
+                "/wallet-topup", Wallet, s("افزایش موجودی","Top up"),
                 "text-blue-500 bg-blue-500/10",
               ],
               [
@@ -136,9 +154,9 @@ export default function Dashboard({
                 "text-purple-500 bg-purple-500/10",
               ],
               [
-                "/tickets",
+                "/tickets/new",
                 Ticket,
-                s("پشتیبانی", "Support"),
+                s("تیکت جدید","New ticket"),
                 "text-emerald-500 bg-emerald-500/10",
               ],
               [
@@ -153,7 +171,7 @@ export default function Dashboard({
                 <button
                   key={String(path)}
                   onClick={() => onNavigate(String(path))}
-                  className="rounded-xl border p-4 text-start hover:shadow-sm transition-shadow"
+                  className="rounded-xl border p-3 text-start hover:shadow-sm transition-shadow"
                 >
                   <span className={"inline-flex p-2 rounded-lg " + color}>
                     <I size={20} />
@@ -206,15 +224,16 @@ export default function Dashboard({
                 }
               />
               <div className="flex justify-between gap-2">
-                <strong className="text-sm break-words"><CountryFlag code={v.country} size={16}/> {v.name}</strong>
-                <span className="text-xs text-emerald-600 bg-emerald-500/10 px-2 py-1 rounded-full">
-                  {preview ? s("نمونه", "Sample") : ({active:s("فعال","Active"),pending:s("در انتظار","Pending"),expired:s("منقضی","Expired"),expiring:s("در حال انقضا","Expiring"),suspended:s("معلق","Suspended")})[v.status]}
+                <div className="min-w-0"><strong dir={fa?"rtl":"ltr"} className="flex items-center gap-1 text-sm break-words"><CountryFlag code={v.country} size={16}/> <ServiceMark service={v}/><bdi title={v.name} className="line-clamp-2">{v.kind==="multilocation" && /^(سرور مولتی‌لوکیشن|Multi-location( VPS)?)$/i.test(v.name)?s("سرور چند لوکیشنه","Multi-Location"):v.name}</bdi></strong>
+                  <div className="text-sm text-start"><bdi dir="ltr">{v.id}</bdi></div></div>
+                <span className={"self-start whitespace-nowrap text-xs px-2 py-1 rounded-full "+(v.status==="active"?"text-emerald-700 dark:text-emerald-300 bg-emerald-500/10":"bg-muted text-foreground")}>
+                  {({active:s("فعال","Active"),pending:s("در انتظار","Pending"),expired:s("منقضی","Expired"),expiring:s("در حال انقضا","Expiring"),suspended:s("تعلیق‌شده","Suspended")})[v.status]}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                <bdi>{v.id}</bdi> · {v.productName}
+                {v.productName}
               </p>
-              <ServiceAddresses service={v}/>
+              <div className="rounded-xl bg-muted/40 p-3"><ServiceSite service={v}/></div>
               <p className="text-sm font-bold">
                 <ServiceCost service={v}/>
               </p>
@@ -229,6 +248,7 @@ export default function Dashboard({
                   <Settings size={14} />
                   {s("مدیریت", "Manage")}
                 </Button>
+                <ServiceOperationsMenu service={v} inline/>
                 <Button
                   size="sm"
                   variant="outline"
@@ -244,65 +264,32 @@ export default function Dashboard({
         </CardContent>
       </Card>
       <MarketRates />
-      <div className="grid md:grid-cols-2 gap-5">
+      <DashboardOrder>
+        <RecentFinance limit={5}/>
+        <RecentFinance limit={3} openInvoice={id=>onNavigate("/invoices/"+encodeURIComponent(id))}/>
         <Card className="rounded-2xl">
           <CardHeader>
             <CardTitle className="text-base">
-              {s("فاکتورهای اخیر", "Recent invoices")}
+              {s("آخرین درخواست‌های پشتیبانی", "Recent support tickets")} <button type="button" className="ms-2 text-sm text-primary" onClick={()=>onNavigate("/tickets")}>{s("همه تیکت‌ها","All tickets")}</button>
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {data.invoices.slice(0, 3).map((i) => (
-              <button
-                key={i.id}
-                className="flex justify-between w-full gap-2 p-3 rounded-xl bg-muted/40 text-sm"
-                onClick={() => onNavigate("/invoices/" + encodeURIComponent(i.id))}
-              >
-                <span className="min-w-0 text-start [overflow-wrap:anywhere]">
-                  <bdi className="block font-medium">{n(invoiceServiceNames(i))}</bdi>
-                  <bdi className="text-xs text-muted-foreground" dir="ltr">{n(i.id)}</bdi>
-                </span>
-                <span
-                  className={
-                    "shrink-0 " + (i.status === "Paid" ? "text-emerald-700 dark:text-emerald-300"
-                      : i.status === "Cancelled" ? "text-muted-foreground"
-                      : i.status === "Overdue" ? "text-rose-700 dark:text-rose-300"
-                      : "text-amber-800 dark:text-amber-300")
-                  }
-                >
-                  {statusLabels[i.status][fa ? 0 : 1]}
-                </span>
-              </button>
-            ))}
-            {!data.invoices.length && (
-              <p className="text-sm text-muted-foreground">
-                {s(
-                  "هنوز فاکتوری صادر نشده است.",
-                  "No invoices have been issued.",
-                )}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-        <Card className="rounded-2xl">
-          <CardHeader>
-            <CardTitle className="text-base">
-              {s("آخرین درخواست‌های پشتیبانی", "Recent support tickets")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {data.tickets.slice(0, 3).map((t) => (
+          <CardContent className="px-3 [container-type:inline-size]">
+            {!!data.tickets.length && <div className="nv-ticket-summary text-muted-foreground bg-muted/50">{[s("شناسه","ID"),s("موضوع","Subject"),s("تاریخ","Date"),s("ساعت","Time"),s("وضعیت","Status")].map(h=><span key={h}>{h}</span>)}</div>}
+            {data.tickets.slice(0, 5).map((t) => {
+              const last=t.messages.filter(m=>m.at && Number.isFinite(Date.parse(m.at))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0];
+              return (
               <button
                 key={t.id}
-                className="w-full flex justify-between text-sm p-3 bg-muted/40 rounded-xl text-start"
+                className="nv-ticket-summary w-full border-b hover:bg-muted/40"
                 onClick={() => onNavigate("/tickets/" + t.id)}
               >
-                <span>
-                  {n(t.number)} · {t.subject}
-                </span>
-                <ChevronLeft size={17} />
+                <bdi dir="ltr" title={t.id} className="font-semibold break-all">{n(t.number)}</bdi><span className="text-start min-w-0 [overflow-wrap:anywhere]">{t.subject}</span>
+                    <bdi dir="ltr">{last?panelDate(last.at,fa):"—"}</bdi>
+                    <bdi dir="ltr">{last && /[T ]\d{2}:\d{2}/.test(last.at)?new Date(last.at).toLocaleTimeString(fa?"fa-IR":"en-GB",{timeZone:"Asia/Tehran",hour:"2-digit",minute:"2-digit"}):"—"}</bdi>
+                    <span className={"rounded-full px-2 py-1 "+(t.status==="closed"?"bg-muted":t.status==="answered"?"bg-emerald-500/15":"bg-amber-500/15")}>{t.status==="closed"?s("بسته","Closed"):t.status==="answered"?s("پاسخ داده شده","Answered"):s("باز","Open")}</span>
+                <ChevronLeft className={fa?"":"rotate-180"} size={20} />
               </button>
-            ))}
+            )})}
             {!data.tickets.length && (
               <p className="text-sm text-muted-foreground">
                 {s(
@@ -313,7 +300,25 @@ export default function Dashboard({
             )}
           </CardContent>
         </Card>
-      </div>
+        <Card className="rounded-2xl p-4">
+          <h2 className="font-bold mb-3">{s("سررسیدهای پیش‌رو","Upcoming renewals")}</h2>
+          {!!upcoming.length&&<table className="w-full table-fixed text-center text-xs sm:text-sm">
+            <thead className="bg-muted/50 text-muted-foreground"><tr>
+              <th className="py-2 w-[22%]">{s("نوع سرویس","Type")}</th>
+              <th className="w-[30%]">{s("نام یا شناسه","Name or ID")}</th>
+              <th className="w-[28%]">{s("تاریخ سررسید","Due date")}</th>
+              <th>{s("روز باقی‌مانده","Days left")}</th>
+            </tr></thead>
+            <tbody>{upcoming.map(item=><tr key={item.id} className="border-t hover:bg-muted/40">
+              <td className="py-2">{item.type==="domain"?s("دامنه","Domain"):item.hosting?s("میزبانی وب","Web hosting"):s("سرویس","Service")}</td>
+              <td><button type="button" className="text-primary underline-offset-2 hover:underline [overflow-wrap:anywhere]" onClick={()=>onNavigate(item.path)}><bdi>{item.title||item.id.split(":").slice(1).join(":")}</bdi></button></td>
+              <td><bdi dir="ltr" className="whitespace-nowrap tabular-nums">{panelDate(item.day,fa)}</bdi></td>
+              <td className="tabular-nums">{item.left===0?s("امروز","Today"):n(item.left)}</td>
+            </tr>)}</tbody>
+          </table>}
+          {!upcoming.length&&<p className="text-sm text-muted-foreground">{s("سررسید پیش‌رویی ثبت نشده است.","No upcoming due dates.")}</p>}
+        </Card>
+      </DashboardOrder>
     </div>
   );
 }

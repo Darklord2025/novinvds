@@ -149,7 +149,7 @@ export const sidebarItems: SidebarItem[] = [
           },
           {
             id: "order-vps-multilocation",
-            label: "چند لوکیشن",
+            label: "چندلوکیشنه",
             en: "Multi-location VPS",
             icon: "globe",
           },
@@ -208,7 +208,7 @@ export const sidebarItems: SidebarItem[] = [
               ...(
                 [
                   ["eu", "اروپا", "Europe"],
-                  ["na", "آمریکای شمالی", "North America"],
+                  ["na", "قاره آمریکا", "Americas"],
                   ["asia", "آسیا", "Asia"],
                   ["oceania", "اقیانوسیه", "Oceania"],
                 ] as const
@@ -217,7 +217,16 @@ export const sidebarItems: SidebarItem[] = [
                 label: fa,
                 en,
                 icon: "globe",
-                submenu: countries
+                submenu: region==="na"?([
+                  ["north","آمریکای شمالی","North America",["us","ca","mx"]],
+                  ["central","آمریکای مرکزی","Central America",["bz","cr","sv","gt","hn","ni","pa"]],
+                  ["south","آمریکای جنوبی","South America",["ar","bo","br","cl","co","ec","gy","py","pe","sr","uy","ve"]]
+                ] as const).map(([group,label,en,ids])=>({
+                  id:"dedicated-americas-"+group,label,en,icon:"globe",
+                  submenu:countries.filter(c=>(ids as readonly string[]).includes(c.id)).map(c=>({
+                    id:"order-dedicated-country-"+c.id,label:c.fa,en:c.en,icon:"globe"
+                  }))
+                })):countries
                   .filter((c) => c.region === region)
                   .map((c) => ({
                     id: "order-dedicated-country-" + c.id,

@@ -5,7 +5,7 @@ export const bannerSizes = [
   "336x280", "300x250", "250x250", "200x200", "300x600", "160x600",
   "120x600", "1080x1080", "1080x1920", "1200x628",
 ] as const;
-export type BannerCampaign = "cloud" | "dedicated" | "domain";
+export type BannerCampaign = "cloud" | "dedicated" | "domain" | "hosting";
 
 export function marketingBanner({
   size, campaign, fa, variant = "blue", animated = false, logoData = "",
@@ -22,15 +22,19 @@ export function marketingBanner({
     ? ["#e7f0f8", "#f8fafc", "#087e91", "#0a2747", "#3f5d77"]
     : variant === "dark"
       ? ["#061225", "#16344f", "#69e5ed", "#f1f5f9", "#b5c9d9"]
-      : ["#0b2446", "#125775", "#86edf0", "#f8fafc", "#bfd9e6"];
+      : ["#0b2446", "#153953", "#5eead4", "#f8fafc", "#bfd9e6"];
   const copy = {
     cloud: {
-      fa: ["فضا برای ایده‌های بزرگ", "منابع سرور، متناسب با مسیر رشد شما", "سرور مجازی و خدمات ابری", "انتخاب سرور"],
-      en: ["Room for bigger ideas", "Server resources for your next chapter", "Virtual servers & cloud services", "Explore servers"],
+      fa: ["فضا برای ایده‌های بزرگ", "منابع سرور، متناسب با مسیر رشد شما", "سرور مجازی", "انتخاب سرور"],
+      en: ["Room for bigger ideas", "Server resources for your next chapter", "Virtual servers", "Explore servers"],
     },
     dedicated: {
       fa: ["قدرتی که انتخاب می‌کنی", "سخت‌افزار را متناسب با پروژه بررسی کن", "سرور اختصاصی، انتخاب آگاهانه", "بررسی سرور"],
       en: ["Power for your next move", "Explore hardware for your workload", "Dedicated server reference profiles", "Explore hardware"],
+    },
+    hosting: {
+      fa: ["خانه‌ای برای وب‌سایت شما","فضای مناسب سایت خود را انتخاب کنید","میزبانی وب","انتخاب هاست"],
+      en: ["A home for your site","Find the right space for your website","Web hosting","Compare plans"],
     },
     domain: {
       fa: ["برندت را از اینجا آغاز کن", "یک نام برای تمام ایده‌های تو", "ثبت و انتقال دامنه", "انتخاب دامنه"],
@@ -65,8 +69,9 @@ export function marketingBanner({
   const heading = title(copy[0], bodyY, titleFont, fg, true);
   const captionY = bodyY + heading.height + Math.max(5, headline * .22);
   const shortCaption = {
-    cloud: fa ? "سرور مجازی و ابری" : "VPS & cloud",
+    cloud: fa ? "سرور مجازی" : "Virtual servers",
     dedicated: fa ? "سرور اختصاصی" : "Dedicated servers",
+    hosting: fa ? "میزبانی وب" : "Web hosting",
     domain: fa ? "ثبت و انتقال دامنه" : "Domains",
   }[campaign];
   const captionText = horizontal ? (w < 500 ? shortCaption : copy[1]) : copy[2];
@@ -98,16 +103,12 @@ export function marketingBanner({
     ? `<g><rect x="${logoX - 3}" y="${logoY - 3}" width="${logoW + 6}" height="${logoW * .29 + 6}" rx="5" fill="#ffffff" fill-opacity=".96"/><image x="${logoX}" y="${logoY}" width="${logoW}" height="${logoW * .29}" href="${escapeMarkup(logoData)}"/></g>`
     : `<text x="${logoX}" y="${logoY + logoW * .21}" fill="${fg}" font-family="Arial,sans-serif" font-size="${logoW / 7}" font-weight="900">NOVIN VDS</text>`;
   const animations = animated ? `
-    .nv-light{animation:nv-light 1.5s ease-in-out 3}
     .nv-signal{animation:nv-signal 1.5s linear 3}
-    .nv-led{animation:nv-led 1.5s ease-in-out 3}
-    .nv-led-1{animation-delay:.12s}.nv-led-2{animation-delay:.24s}
-    .nv-title{animation:nv-entry .55s ease-out both}
-    @keyframes nv-light{0%,100%{transform:translateX(-${w * .28}px);opacity:0}25%,65%{opacity:.45}85%{transform:translateX(${w * .95}px);opacity:0}}
     @keyframes nv-signal{to{stroke-dashoffset:-50}}
-    @keyframes nv-led{0%,100%{opacity:1}45%{opacity:.15}}
-    @keyframes nv-entry{from{transform:translateY(5px);opacity:.5}}
-    @media(prefers-reduced-motion:reduce){.nv-light,.nv-signal,.nv-led,.nv-title{animation:none}}
+    .nv-title{animation:nv-entry .45s ease-out both}
+    .nv-cta{animation:nv-entry .35s ease-out .48s both}
+    @keyframes nv-entry{from{transform:translateY(4px);opacity:0}}
+    @media(prefers-reduced-motion:reduce){.nv-light,.nv-signal,.nv-led,.nv-title,.nv-cta{animation:none}}
   ` : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeMarkup(copy[0])}">
     <defs>
@@ -122,7 +123,7 @@ export function marketingBanner({
     <rect class="nv-light" x="0" y="0" width="${w * .23}" height="${h}" fill="url(#beam)" opacity="0"/>
     ${logo}
     <g class="nv-title">${heading.svg}${caption}</g>
-    <g><rect x="${ctaX}" y="${ctaY}" width="${ctaW}" height="${ctaH}" rx="${Math.max(4, ctaH * .22)}" fill="${accent}"/>
+    <g class="nv-cta"><rect x="${ctaX}" y="${ctaY}" width="${ctaW}" height="${ctaH}" rx="${Math.max(4, ctaH * .22)}" fill="${accent}"/>
       <text x="${ctaX + ctaW / 2}" y="${ctaY + ctaH * .62}" text-anchor="middle" direction="${fa ? "rtl" : "ltr"}" fill="${light ? "#fff" : "#08263e"}" font-family="Vazirmatn,Tahoma,Arial,sans-serif" font-size="${ctaFont}" font-weight="800">${escapeMarkup(ctaText)} ${fa ? "←" : "→"}</text>
     </g>
 </svg>`;

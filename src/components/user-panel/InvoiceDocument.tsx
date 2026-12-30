@@ -16,13 +16,15 @@ export type InvoiceDocumentData = InvoiceData;
 export const InvoiceDocument: React.FC<{
   invoice: InvoiceData;
   id?: string;
+  displayMoney?: (toman:number)=>string;
+  displayCurrency?: "USD"|"TOMAN";
   language?: "fa" | "en";
-}> = ({ invoice, id, language: override }) => {
+}> = ({ invoice, id, language: override, displayMoney, displayCurrency }) => {
   const { language } = useLanguage();
   const fa = (override ?? language) === "fa",
     s = (f: string, e: string) => (fa ? f : e),
     n = (v: string | number) => localize(v, fa),
-    money = (v: number) => (
+    money = (v: number) => displayMoney ? <bdi className="invoice-money">{displayMoney(inToman(v,invoice.currency))}</bdi> : (
       <span className="invoice-money">
         <bdi dir="ltr">
           {n(
@@ -65,7 +67,7 @@ export const InvoiceDocument: React.FC<{
     >
       <header className="invoice-heading">
         <div>
-          {<BrandLogo />}
+          <BrandLogo className={invoice.proforma || !paid ? "nv-proforma-logo" : ""}/>
           <p>
             {s(
               "راهکارهای میزبانی و زیرساخت ابری",
@@ -173,11 +175,11 @@ export const InvoiceDocument: React.FC<{
         </div>
         <div>
           <dt>{s("سررسید", "Due date")}</dt>
-          <dd>{n(invoice.dueDate || s("تعیین نشده", "Not assigned"))}</dd>
+          <dd>{displayMoney && invoice.dueDate ? <bdi dir="ltr">{panelDate(invoice.dueDate,fa)}</bdi> : n(invoice.dueDate || s("تعیین نشده", "Not assigned"))}</dd>
         </div>
         <div>
           <dt>{s("واحد مبلغ", "Currency")}</dt>
-          <dd>{s("تومان", "Toman")}</dd>
+          <dd>{displayCurrency==="USD"?s("دلار","USD"):s("تومان", "Toman")}</dd>
         </div>
       </dl>
       <section className="invoice-lines">
@@ -223,7 +225,7 @@ export const InvoiceDocument: React.FC<{
         {invoice.softwareSelections.map(selection=><div className="invoice-payment-row" key={selection.cartItemId}>
           <bdi>{findVpsApp(selection.appId)?.name || selection.appId} · {selection.version}</bdi>
           <span>{s("هزینهٔ مجوز","License cost")}</span>
-          <span><bdi>{n(selection.licenseToman.toLocaleString("en-US"))}</bdi> {s("تومان","Toman")}</span>
+          {displayMoney ? <bdi>{displayMoney(selection.licenseToman)}</bdi> : <span><bdi>{n(selection.licenseToman.toLocaleString("en-US"))}</bdi> {s("تومان","Toman")}</span>}
         </div>)}
       </section>}
       <section className="invoice-bottom">
@@ -231,7 +233,7 @@ export const InvoiceDocument: React.FC<{
           <strong>{s("یادداشت صورتحساب", "Invoice notes")}</strong>
           <p>{note}</p>
           {invoice.officialNumber && <p>{invoiceNotes.official[copyIndex]}</p>}
-          {invoice.currency === "IRR" && (
+          {!displayMoney && invoice.currency === "IRR" && (
             <p>
               {s(
                 "مبالغ مرجع ریال هستند؛ هر تومان برابر ۱۰ ریال است.",

@@ -1,3 +1,5 @@
+import {searchEdit} from "@/lib/panel-display-text";
+import { panelStamp } from "@/lib/panel-date";
 import BackButton from "./BackButton";
 import { useState } from "react";
 import {
@@ -62,7 +64,7 @@ export default function PanelNotifications({
             {notification.title[fa ? "fa" : "en"]}
           </h1>
           <p className="text-xs text-muted-foreground">
-            {new Date(notification.at).toLocaleString(fa ? "fa-IR" : "en-US")}
+            {panelStamp(new Date(notification.at),fa ? "fa-IR" : "en-US")}
           </p>
           <p className="text-sm leading-9 whitespace-pre-wrap">
             {notification.body[fa ? "fa" : "en"]}
@@ -109,8 +111,8 @@ export default function PanelNotifications({
           className="flex-1 min-w-40"
           aria-label={s("جستجوی اعلان", "Search notifications")}
           placeholder={s("جستجوی اعلان…", "Search notifications…")}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          value={n(query)}
+          onChange={(e) => setQuery(searchEdit(e.currentTarget,n))}
         />
         {[
           ["all", "همه", "All"],
@@ -150,7 +152,7 @@ export default function PanelNotifications({
                 {v.body[fa ? "fa" : "en"]}
               </p>
               <p className="text-xs text-muted-foreground mt-3">
-                {new Date(v.at).toLocaleString(fa ? "fa-IR" : "en-US")}
+                {panelStamp(new Date(v.at),fa ? "fa-IR" : "en-US")}
               </p>
             </div>
             {!v.read && (

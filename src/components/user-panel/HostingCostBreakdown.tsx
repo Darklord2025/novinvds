@@ -5,18 +5,20 @@ import {
 } from "@/data/hostingCatalog";
 import { usePanelCopy } from "./PanelPrimitives";
 export default function HostingCostBreakdown({
+  calculator=false,
   resources,
   location,
   hours = 730,
   months = 1,
 }: {
+  calculator?:boolean;
   resources: HostingResources;
   location: HostingLocation;
   hours?: number;
   months?: number;
 }) {
   const { s, n, original, money:display } = usePanelCopy();
-  const money=location==="ir"?original:display;
+  const money=!calculator&&location==="ir"?original:display;
   const lines = hostingCostLines(resources, location, hours);
   const subtotal = lines.reduce((sum, line) => sum + line.total * months, 0),
     tax = Math.round(subtotal * 0.1);
@@ -40,24 +42,24 @@ export default function HostingCostBreakdown({
           <thead>
             <tr className="text-start text-muted-foreground">
               <th className="text-start p-2">{s("منبع", "Resource")}</th>
-              <th className="text-end p-2">{s("مقدار", "Quantity")}</th>
-              <th className="text-end p-2">
+              <th className="text-center p-2">{s("مقدار", "Quantity")}</th>
+              <th className="text-center p-2">
                 {s("نرخ واحد در دوره", "Unit rate for term")}
               </th>
-              <th className="text-end p-2">{s("مبلغ", "Amount")}</th>
+              <th className="text-center p-2">{s("مبلغ", "Amount")}</th>
             </tr>
           </thead>
           <tbody>
             {lines.map((line) => (
               <tr key={line.key} className="border-t border-blue-500/10">
                 <td className="p-2">{labels[line.key]}</td>
-                <td className="p-2 text-end tabular-nums">
+                <td className="p-2 text-center tabular-nums whitespace-nowrap">
                   {n(line.quantity)}
                 </td>
-                <td className="p-2 text-end tabular-nums whitespace-nowrap">
+                <td className="p-2 text-center tabular-nums whitespace-nowrap">
                   {money(line.unitPrice * months)}
                 </td>
-                <td className="p-2 text-end tabular-nums whitespace-nowrap">
+                <td className="p-2 text-center tabular-nums whitespace-nowrap">
                   {money(line.total * months)}
                 </td>
               </tr>
@@ -74,9 +76,9 @@ export default function HostingCostBreakdown({
           {s("مالیات ۱۰٪", "10% VAT")}
           <strong className="block mt-2 tabular-nums">{money(tax)}</strong>
         </p>
-        <p>
+        <p className={calculator?"text-right":undefined}>
           {s("مجموع با مالیات", "Total including VAT")}
-          <strong className="block mt-2 text-blue-600 tabular-nums">
+          <strong className="block mt-2 text-blue-600 tabular-nums whitespace-nowrap">
             {money(subtotal + tax)}
           </strong>
         </p>

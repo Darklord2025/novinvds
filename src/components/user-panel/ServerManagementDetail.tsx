@@ -64,7 +64,7 @@ export default function ServerManagementDetail({serverId,onBack,onRenew}:{
   };
   const panel="space-y-3 rounded-2xl border bg-card p-4 sm:p-5";
 
-  return <div className="min-w-0 space-y-3" dir={fa?"rtl":"ltr"}>
+  return <div data-server-management className="min-w-0 space-y-3" dir={fa?"rtl":"ltr"}>
     <header className="flex flex-wrap items-center gap-3">
       {back}
       <div className="min-w-0">

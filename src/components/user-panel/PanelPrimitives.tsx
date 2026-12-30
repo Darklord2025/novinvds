@@ -1,5 +1,5 @@
 import { useDisplayCurrency } from "@/contexts/DisplayCurrencyContext";
-import { formatDisplayAmount } from "@/lib/display-currency";
+import { rateMessage, formatDisplayAmount } from "@/lib/display-currency";
 import React from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { localize } from "@/lib/billing";
@@ -10,13 +10,18 @@ import {
 } from "@/lib/panel-model";
 export function usePanelCopy() {
   const { language } = useLanguage();
-  const {currency,rate}=useDisplayCurrency();
-  const money=(v:number)=>formatDisplayAmount(v,currency,rate,language==="fa");
+  const {currency,rate,loading}=useDisplayCurrency();
+  const money=(v:number)=>currency==="USD"&&!rate ? rateMessage(language==="fa",loading) : formatDisplayAmount(v,currency,rate,language==="fa");
   const original=(v:number)=>formatDisplayAmount(v,"TOMAN",null,language==="fa");
   return {
     fa: language === "fa",
     s: (fa: string, en: string) => (language === "fa" ? fa : en),
     n: (v: string | number) => localize(v, language === "fa"),
+    orderMoney:money,
+    displayUSD:currency==="USD",
+    orderNote:currency==="USD" && rate
+      ? (language==="fa"?"معادل نمایشی؛ پرداخت به تومان":"Display equivalent only. Payment in Toman.")
+      : "",
     original, money, displayUnit:currency==="USD"&&rate?"USD":language==="fa"?"تومان":"Toman",
     rawMoney:(v:number)=>currency==="USD"&&rate?money(v)+" · "+original(v):original(v),
   };

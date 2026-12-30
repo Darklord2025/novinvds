@@ -1,4 +1,5 @@
-import { datacentersFor, countries } from "@/data/datacenters";
+import {SiteMark,siteAsset} from "./ServiceMark";
+import { datacentersFor } from "@/data/datacenters";
 import { usePanelCopy } from "./PanelPrimitives";
 export default function DatacenterPicker({
   country,
@@ -10,27 +11,27 @@ export default function DatacenterPicker({
   onChange: (id: string) => void;
 }) {
   const { s } = usePanelCopy();
-  const c = countries.find((c) => c.id === country);
+  const options=datacentersFor(country);
   return (
     <section className="rounded-2xl border border-blue-500/20 bg-blue-500/5 p-5 space-y-3">
       <label className="text-sm font-semibold block">
-        {s("دیتاسنتر انتخابی", "Preferred datacenter")} —{" "}
-        {s(c?.fa || "", c?.en || "")}
+        {s("دیتاسنتر انتخابی", "Preferred datacenter")}
+        <span className="nv-site-control"><SiteMark id={value}/>
         <select
           aria-label={s("دیتاسنتر انتخابی", "Preferred datacenter")}
-          value={value}
+          data-site-picker disabled={!options.length} value={value}
           onChange={(e) => onChange(e.target.value)}
           className="mt-3 block w-full border bg-card rounded-xl p-3"
         >
           <option value="">
-            {s("دیتاسنتر را انتخاب کنید", "Select a datacenter")}
+            {!country?s("ابتدا کشور را انتخاب کنید","Select country first"):!options.length?s("دیتاسنتری موجود نیست","No datacenters"):s("دیتاسنتر را انتخاب کنید", "Select a datacenter")}
           </option>
-          {datacentersFor(country).map((dc) => (
-            <option value={dc.id} key={dc.id}>
+          {options.map((dc) => (
+            <option style={siteAsset(dc.id)?{backgroundImage:"url("+siteAsset(dc.id)+")"}:undefined} value={dc.id} key={dc.id}>
               {s(dc.fa, dc.en)}
             </option>
           ))}
-        </select>
+        </select></span>
       </label>
       <p className="text-xs text-muted-foreground leading-6">
         {s(

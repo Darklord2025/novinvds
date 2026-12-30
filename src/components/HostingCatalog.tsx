@@ -1,3 +1,5 @@
+import CountryOptions from "@/components/user-panel/CountryOptions";
+import CountryFlag from "@/components/public/CountryFlag";
 import DollarEstimate from "./user-panel/DollarEstimate";
 import HostingFixedOptions from "./user-panel/HostingFixedOptions";
 import HostingFixedSummary from "./user-panel/HostingFixedSummary";
@@ -80,7 +82,7 @@ export default function HostingCatalog({
     initialCategory.includes("country-") || initialCategory.endsWith("-ir");
   const configurator =
     configurationOnly || /custom|usage|trial/.test(initialCategory);
-  const [country, setCountry] = useState(
+  const [country, setCountry] = useState(configurationOnly ? "" :
     locationLocked
       ? initialCountry
       : countries.some((c) => c.id === params.get("country"))
@@ -90,7 +92,7 @@ export default function HostingCatalog({
   const [datacenter, setDatacenter] = useState(
     params.get("datacenterId") || params.get("datacenter") || "",
   );
-  const money = country==="ir"?original:displayMoney;
+  const money = !configurationOnly && country==="ir"?original:displayMoney;
   const region: HostingLocation = country === "ir" ? "ir" : "eu";
 
   const [period, setPeriod] = useState<"monthly" | "yearly">(params.get("billing") === "yearly" ? "yearly" : "monthly");
@@ -362,26 +364,31 @@ export default function HostingCatalog({
         {!locationLocked && (
           <label className="block text-sm font-semibold">
             {s("کشور محل میزبانی", "Hosting country")}
-            <select
+            <span className="relative block mt-2">
+              {country && <span aria-hidden="true" className="absolute inset-y-0 start-3 flex items-center pointer-events-none"><CountryFlag code={country} size={16}/></span>}
+              <CountryOptions><select style={{paddingInlineStart:country?44:undefined}}
               aria-label={s("کشور محل میزبانی", "Hosting country")}
-              className="mt-2 block w-full rounded-xl border bg-card p-3"
+              className="block w-full rounded-xl border bg-card p-3"
               value={country}
               onChange={(e) => {
                 setCountry(e.target.value);
                 setDatacenter("");
               }}
             >
+              {configurationOnly && <option value="">{s("کشور را انتخاب کنید","Select a country")}</option>}
               {countries.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {s(c.fa, c.en)}
+                  {s(c.fa, configurationOnly?c.en+" ("+c.id.toUpperCase()+")":c.en)}
                 </option>
               ))}
-            </select>
+            </select></CountryOptions>
+            </span>
           </label>
         )}
+        {(!configurationOnly || country) && <>
         {locationLocked && (
           <p className="text-sm font-semibold">
-            {s("کشور محل میزبانی", "Hosting country")}:{" "}
+            {s("کشور محل میزبانی", "Hosting country")}: <CountryFlag code={country} size={16}/>{" "}
             {s(
               countries.find((c) => c.id === country)!.fa,
               countries.find((c) => c.id === country)!.en,
@@ -482,7 +489,7 @@ export default function HostingCatalog({
           </label>
         )}
         {custom && !trial && valid && (
-          <HostingCostBreakdown
+          <HostingCostBreakdown calculator={configurationOnly}
             resources={current}
             location={region}
             hours={billing === "usage" ? hours : 730}
@@ -520,10 +527,10 @@ export default function HostingCatalog({
               : s("منابع را در محدوده مجاز وارد کنید.", "Choose resources within the allowed limits.")}
           </p>
         )}
-        {!trial && <DollarEstimate primaryConverted country={country} toman={amount}/>}
+        {!configurationOnly && !trial && <DollarEstimate primaryConverted country={country} toman={amount}/>}
         {fixed && <HostingFixedSummary plan={preset} region={region} months={months} addons={addons} />}
         <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-5">
-          {!fixed && <div>
+          {!fixed && <div className={configurationOnly?"text-right w-full":undefined}>
             <strong className="text-2xl">
               {trial ? s("رایگان", "Free") : money(amount)}
             </strong>
@@ -568,6 +575,7 @@ export default function HostingCatalog({
             {s("مشاهده سبد خرید", "View cart")}
           </Button>
         )}
+        </>}
       </section>
     </div>
   );

@@ -91,6 +91,8 @@ export default function Sidebar({
   const toggle = (id: string) =>
     setExpanded((v) => toggleSidebarBranch(items, v, id));
   function row(item: SidebarItem, depth = 0) {
+    if(item.id.startsWith("dedicated-americas-")&&!item.submenu?.length)
+      return <p key={item.id} className="px-2 py-1 text-xs text-muted-foreground">{fa?item.label:item.en} — {s("بدون لوکیشن","No locations")}</p>;
     const Icon = iconMap[item.icon as keyof typeof iconMap] || Circle;
     const open = expanded.includes(item.id);
     const select = () => {
@@ -117,7 +119,7 @@ export default function Sidebar({
             style={{ paddingInlineStart: 12 + depth * 10 }}
           >
             <ServiceMenuIcon id={item.id} icon={Icon} size={depth ? 16 : 18} />
-            <span>
+            <span className={depth===0?"whitespace-nowrap":undefined}>
               {fa ? item.label : item.en || translateLegacy(item.label)}
             </span>
             {item.id==="cart" && count>0 && <span aria-live="polite" aria-label={s("اقلام سبد خرید","Cart items")+" "+n(count)} className="ms-auto rounded-full bg-background text-foreground px-2 text-xs tabular-nums">{n(count)}</span>}
@@ -150,10 +152,10 @@ export default function Sidebar({
   const content = (
     <>
       <div className="p-5 border-b shrink-0">
-        <Link to="/">
-          <BrandLogo />
+        <Link to="/" className="flex items-center justify-center h-12">
+          <BrandLogo className="!h-16 !w-full !max-w-full object-contain object-center scale-[1.14]" />
         </Link>
-        <p className="text-xs text-muted-foreground mt-3">
+        <p className="text-base leading-5 text-muted-foreground mt-2">
           {s("خدمات ابری، با کنترل شما", "Cloud services, in your control")}
         </p>
       </div>

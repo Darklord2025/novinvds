@@ -8,7 +8,7 @@ export default function BrandLogo({
 }) {
   return (
     <img
-      src={compact ? "/brand/favicon.png" : "/brand/novinvds-logo.png"}
+      src={compact ? "/brand/favicon.png" : "/brand/campaign-logo.webp"}
       alt="NovinVDS"
       width={compact ? 80 : 200}
       height={compact ? 80 : 48}

@@ -1,5 +1,6 @@
+import {cartRows,cartGroup} from "@/contexts/CartContext";
 import CountryFlag from "@/components/public/CountryFlag";
-import { useServicePrice, lineCountry, foreignCart } from "@/hooks/useServicePrice";
+import { lineCountry } from "@/hooks/useServicePrice";
 import {SettlementSummary} from "./DebtOverview";
 import { usePanelCopy } from "./PanelPrimitives";
 import { usePanelData } from "@/contexts/PanelDataContext";
@@ -47,8 +48,7 @@ const CartPage: React.FC<CartPageProps> = ({
   onBrowseServices,
 }) => {
   const { items, count, removeItem, updateQuantity, reward, setReward } = useCart();
-  const servicePrice=useServicePrice();
-  const { money, s, n, fa } = usePanelCopy();
+  const { orderMoney:money, orderNote, original, displayUSD, s, n, fa } = usePanelCopy();
   const { action,data } = usePanelData();
   const [discountMessage, setDiscountMessage] = useState("");
 
@@ -192,7 +192,7 @@ const CartPage: React.FC<CartPageProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Cart Items */}
               <div className="lg:col-span-2 space-y-4">
-                {items.map(row=>draftLabels(row,fa)).map((item) => (
+                {cartRows(items).map(row=>draftLabels(row,fa)).map((item) => (
                   <Card
                     key={item.id}
                     className="min-w-0 max-w-full [overflow-wrap:anywhere] hover:shadow-md transition-shadow"
@@ -236,6 +236,7 @@ const CartPage: React.FC<CartPageProps> = ({
                                 }).map(([key,v])=>typeof v==="string"||typeof v==="number"?<div key={key} className="flex flex-wrap gap-2"><dt>{key}</dt><dd className="min-w-0"><bdi>{v}</bdi></dd></div>:null)}
                               </dl>
                             </details>}
+                            {item.meta?.serverIdentity && <div dir="ltr" className="break-all text-sm">{items.filter(row=>cartGroup(row)===cartGroup(item)).map(row=>row.meta?.serverIdentity.hostname).join(", ")}</div>}
                             {item.specs && (
                               <div className="flex flex-wrap gap-2">
                                 {item.specs.map((spec, idx) => (
@@ -256,7 +257,7 @@ const CartPage: React.FC<CartPageProps> = ({
                           {/* Quantity */}
                           <div className="flex items-center gap-2">
                             <button
-                              disabled={!!item.meta?.serverIdentity || item.quantity <= 1}
+                              disabled={item.quantity <= 1}
                               aria-label={
                                 s("کاهش تعداد ", "Decrease quantity ") +
                                 item.name
@@ -270,7 +271,7 @@ const CartPage: React.FC<CartPageProps> = ({
                               {n(item.quantity)}
                             </span>
                             <button
-                              disabled={!!item.meta?.serverIdentity}
+                              disabled={!!item.meta?.serverIdentity && items.length>=100}
                               aria-label={
                                 s("افزایش تعداد ", "Increase quantity ") +
                                 item.name
@@ -285,7 +286,7 @@ const CartPage: React.FC<CartPageProps> = ({
                           {/* Price */}
                           <div className="text-center">
                             <p className="font-bold text-lg">
-                              {servicePrice(item.price * item.quantity,lineCountry(item))}
+                              {money(item.price * item.quantity)}{orderNote && <small className="block text-muted-foreground">{orderNote}</small>}
                             </p>
                           </div>
 
@@ -392,13 +393,13 @@ const CartPage: React.FC<CartPageProps> = ({
 
                     <div className="flex justify-between font-bold text-lg">
                       <span>
-                        {quoteOnly
-                          ? s("برآورد با مالیات:", "Estimate incl. tax:")
+                        {displayUSD ? s("معادل با مالیات","Equivalent incl. tax") : quoteOnly ? s("برآورد با مالیات:", "Estimate incl. tax:")
                           : s("مبلغ قابل پرداخت:", "Amount payable:")}
                       </span>
-                      <span className="text-primary">{foreignCart(items)?servicePrice(total,lineCountry(items[0])):money(total)}</span>
+                      <span className="text-primary">{money(total)}</span>
                     </div>
 
+                    {displayUSD && <div className="text-sm space-y-1">{orderNote && <p>{orderNote}</p>}<strong>{quoteOnly?s("برآورد تومانی با مالیات","Toman estimate incl. tax"):s("مبلغ قابل پرداخت","Amount payable")} · {original(total)}</strong></div>}
                     <SettlementSummary order={total}/>
                       <Button disabled={data.credit?.restricted || items.some(row=>row.meta?.demo===true)} onClick={onCheckout}
                       className="w-full py-6 bg-gradient-to-r from-primary to-indigo-600 hover:from-primary/90 hover:to-indigo-700"

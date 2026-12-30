@@ -33,6 +33,7 @@ export type FundingDestination = {
   instructions?: { fa?: string; en?: string };
 };
 export type FundingRequestDetail = {
+  receiptSubmittedAt?:string;
   id: string;
   status: string;
   method: FundingMethod;

@@ -1,9 +1,14 @@
+import {ServiceSite} from "./ServiceSite";
+import {Popover, PopoverContent, PopoverTrigger} from "@/components/ui/popover";
+import {ListFilter} from "lucide-react";
+import {SectionSearch,searchTerm,serviceMatch} from "./SectionSearch";
+import { ServiceMark } from "./ServiceMark";
 import ServiceExplorer from "./ServiceExplorer";
 import {locationCountries,publicRegions} from "@/data/publicGeography";
 import CountryFlag from "@/components/public/CountryFlag";
 import {searchText} from "@/lib/localized-number";
 import ServiceOperationsMenu from "./ServiceOperationsMenu";
-import { ServiceCost, serviceDueDate } from "./ServiceCost";
+import { ServiceCost, serviceDateLabel, serviceDueDate, servicePeriod } from "./ServiceCost";
 import BackButton from "./BackButton";
 import { lazy, Suspense, useState, useLayoutEffect } from "react";
 import { usePanelData, useServiceCatalog } from "@/contexts/PanelDataContext";
@@ -26,10 +31,10 @@ import {
   serviceFilters, type ServiceFilter,
 } from "@/lib/service-filters";
 import ServiceFilters from "./ServiceFilters";
-import ServiceAddresses from "./ServiceAddresses";
+
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+
 const colors:Record<string,string>={blue:"bg-blue-500",green:"bg-emerald-500",amber:"bg-amber-500",rose:"bg-rose-500",violet:"bg-violet-500"};
 const OperationsCenter=lazy(()=>import("./OperationsCenter"));
 interface Props {
@@ -50,7 +55,7 @@ export default function WHMCSServicesPage({
 }: Props) {
   const [history,setHistory]=useState(false);
   const { userServices, preview } = useServiceCatalog(),
-    { fa, s, n } = usePanelCopy();
+    { fa, s, n, displayUnit } = usePanelCopy();
   const [kind, setKind] = useState<ServiceFilter>(
       initialKind === "cloud" ? "daily" : initialKind,
     ),
@@ -66,7 +71,7 @@ export default function WHMCSServicesPage({
     ["pin",s("پین‌شده","Pinned")],
   ];
   function options(v:typeof userServices[number]):Record<string,string[]>{
-    return {region:[locationCountries.find(c=>c.id===v.country?.toLowerCase())?.region??""],cycle:[v.billingCycle],expiry:[v.expiry],
+    return {region:[v.region?.trim() || (locationCountries.find(c=>c.id===v.country?.toLowerCase())?.region??"")],cycle:[v.billingCycle],expiry:[v.expiry],
       project:[v.panelLabel?.project??""],tags:v.panelLabel?.tags??[],pin:v.panelLabel?.pinned?["yes"]:[]};
   }
   const {data}=usePanelData();
@@ -99,8 +104,8 @@ export default function WHMCSServicesPage({
     main?.addEventListener("scrollend",save);
     return ()=>{save();main?.removeEventListener("scrollend",save)};
   },[filterKey,storageReady,kind,query,country,dc,status,favorite,extra]);
-  const countries=Array.from(new Set(userServices.flatMap(v=>v.country?[v.country]:[])));
-  const sites=Array.from(new Set(userServices.flatMap(v=>(!country||v.country===country)&&v.datacenterId?[v.datacenterId]:[])));
+  const countries=Array.from(new Set(userServices.flatMap(v=>v.country?.trim()?[v.country.trim().toLowerCase()]:[])));
+  const sites=Array.from(new Set(userServices.flatMap(v=>(!country||v.country?.trim().toLowerCase()===country)&&v.datacenterId?[v.datacenterId]:[])));
   const regions=new Intl.DisplayNames(fa?"fa":"en",{type:"region"});
   const states: Record<string, string> = {
     active: s("فعال", "Active"),
@@ -113,10 +118,10 @@ export default function WHMCSServicesPage({
     (v) =>
       matchesServiceFilter(v, kind) &&
       (status === "all" || status === v.status) &&
-      (!country || v.country===country) && (!dc || v.datacenterId===dc) &&
+      (!country || v.country?.trim().toLowerCase()===country) && (!dc || v.datacenterId===dc) &&
       (!favorite || v.panelLabel?.favorite) &&
       Object.entries(extra).every(([k,x])=>!x||options(v)[k]?.includes(x)) &&
-      searchText([v.panelLabel?.project,...(v.panelLabel?.tags??[]),v.id,v.name,v.productName,v.panelLabel?.alias,v.ip,...(v.ips||[])].join(" ")).includes(searchText(query)),
+      (serviceMatch(v.id,query)||searchText([v.panelLabel?.project,...(v.panelLabel?.tags??[]),v.id,v.name,v.productName,v.panelLabel?.alias,v.ip,...(v.ips||[])].join(" ")).includes(searchTerm(query))),
   );
   return (
     <div className="space-y-6" dir={fa ? "rtl" : "ltr"}>
@@ -168,12 +173,12 @@ export default function WHMCSServicesPage({
         {history && <Suspense fallback={<span role="status">…</span>}><OperationsCenter/></Suspense>}
       </details>
       <ServiceFilters value={kind} onChange={setKind} />
-      <div className="nv-filters flex flex-wrap items-center gap-3">
-        <Input
-          className="flex-1 min-w-40"
+      <div className="nv-filters nv-services-filter flex flex-wrap items-center gap-2">
+        <SectionSearch choices={filtered.slice(0,5).map(v=>({value:v.id,label:v.name+" · "+v.id}))}
+          className="min-w-40 flex-[1_1_11rem] max-w-xs"
           placeholder={s("جستجوی سرویس…", "Search services…")}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          change={setQuery}
         />
         {country&&<CountryFlag code={country} size={16}/>}{!!countries.length && <select className="rounded-xl border p-3 bg-card max-w-full" aria-label={s("کشور","Country")} value={country} onChange={e=>{setCountry(e.target.value);setDc("")}}>
           <option value="">{s("همه کشورها","All countries")}</option>
@@ -183,7 +188,7 @@ export default function WHMCSServicesPage({
           <option value="">{s("همه دیتاسنترها","All datacenters")}</option>
           {sites.map(id=><option key={id} value={id}>{id}</option>)}
         </select>}
-        <Button variant={favorite?"default":"outline"} aria-pressed={favorite} onClick={()=>setFavorite(v=>!v)}>★ {s("علاقه‌مندی‌ها","Favorites")}</Button>
+
         <select
           className="rounded-xl border p-3 bg-card"
           value={status}
@@ -197,21 +202,23 @@ export default function WHMCSServicesPage({
             </option>
           ))}
         </select>
-        <Button variant="ghost" onClick={()=>{setKind("all");setExtra({});setQuery("");setDc("");setCountry("");setFavorite(false);setStatus("all")}}>{s("پاک‌کردن فیلترها","Clear filters")}</Button>
-      </div>
-      <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground">{s("فیلترهای بیشتر","More filters")} ({n(Object.values(extra).filter(Boolean).length)})</summary>
-        <div className="nv-filters flex flex-wrap gap-2 mt-2">{filters.map(([k,label])=>{
+        <Popover><PopoverTrigger asChild><Button variant="outline" aria-label={s("فیلترهای بیشتر","More filters")}><ListFilter size={16}/>{Object.values(extra).filter(Boolean).length||null}</Button></PopoverTrigger>
+        <PopoverContent dir={fa?"rtl":"ltr"} className="max-h-[70vh] overflow-auto">
+<div className="nv-filters grid gap-2 mt-2">{filters.map(([k,label])=>{
           const values=[...new Set(userServices.flatMap(v=>options(v)[k]).filter(Boolean))];
           if(!values.length&&!extra[k])return null;
           return <select key={k} className="max-w-full rounded-xl border bg-card px-2" aria-label={label} value={extra[k]??""}
             onChange={e=>setExtra({...extra,[k]:e.target.value})}>
             <option value="">{label}</option>
             {values.map(x=><option key={x} value={x}>{k==="cycle"?cycleLabel(x as typeof userServices[number]["billingCycle"],fa):
-              k==="region"?publicRegions.find(r=>r.id===x)?.title[fa?0:1]??x:k==="pin"?s("فقط پین‌شده","Pinned only"):k==="expiry"?n(x):x}</option>)}
+              k==="region"?publicRegions.find(r=>r.id===x)?.title[fa?0:1]??x:k==="pin"?s("فقط پین‌شده","Pinned only"):k==="expiry"?serviceDateLabel(x,fa):x}</option>)}
           </select>
         })}</div>
-      </details>
+      </PopoverContent></Popover>
+        <div className="ms-auto flex flex-wrap items-center gap-1">
+                <Button variant={favorite?"default":"outline"} aria-pressed={favorite} onClick={()=>setFavorite(v=>!v)}>★ {s("علاقه‌مندی‌ها","Favorites")}</Button>
+        <Button variant="ghost" onClick={()=>{setKind("all");setExtra({});setQuery("");setDc("");setCountry("");setFavorite(false);setStatus("all")}}>{s("پاک‌کردن فیلترها","Clear filters")}</Button></div>
+      </div>
       <ServiceExplorer list={filtered} states={states} onManage={onManageService} onRenew={onRenewService}
         filterKey={JSON.stringify([query,kind,country,dc,status,favorite,extra])} renderCard={(v,visible,actions,details) => (
           <article
@@ -232,8 +239,8 @@ export default function WHMCSServicesPage({
               <div className="flex-1 min-w-0">
                 <h2 className="font-bold text-sm break-words">{v.panelLabel?.favorite && <span className="text-amber-500">★ </span>}
                   {v.panelLabel?.color && <span className={"inline-block rounded-full size-2 me-1 "+colors[v.panelLabel.color]}/>}
-                  {visible("alias")&&v.panelLabel?.alias && <><bdi>{v.panelLabel.alias}</bdi> · </>}<bdi>{v.name}</bdi></h2>
-                {visible("id")&&<p className="text-xs text-muted-foreground mt-2" dir="ltr">
+                  {visible("alias")&&v.panelLabel?.alias && <><bdi>{n(v.panelLabel.alias)}</bdi> · </>}<span dir={fa?"rtl":"ltr"} className="inline-flex max-w-full items-center gap-1"><ServiceMark service={v}/><bdi className="line-clamp-2" title={v.name}>{v.name}</bdi></span></h2>
+                {visible("id")&&<p className={"text-sm text-muted-foreground mt-2 "+(fa?"text-right":"text-left")} dir="ltr">
                   {v.id}
                 </p>}
               </div>
@@ -245,17 +252,17 @@ export default function WHMCSServicesPage({
             <p className="text-xs text-muted-foreground">
               <bdi>{v.productName}</bdi> · {categoryLabel(v.kind, fa)}
             </p>
-            {(visible("ip")||visible("expiry"))&&<div className="text-xs bg-muted/40 p-3 rounded-xl space-y-2">
-              {visible("ip")&&<ServiceAddresses service={v}/>}
+            <div className="text-xs bg-muted/40 p-3 rounded-xl space-y-2">
+              <ServiceSite service={v} showIP={visible("ip")}/>
               {visible("expiry")&&<p>
-                {s("سررسید", "Due date")}: {n(serviceDueDate(v))}
+                {s("سررسید", "Due date")}: {serviceDueDate(v,fa)}
               </p>}
-            </div>}
+            </div>
             {details}
-            {visible("price")&&<p className="font-bold text-sm">
+            {visible("price")&&<p className="font-bold text-sm" data-host-cost={v.kind==="hosting"?displayUnit:undefined}>
               <ServiceCost service={v}/>{" "}
               <span className="font-normal text-xs text-muted-foreground">
-                / {cycleLabel(v.billingCycle, fa)}
+                {servicePeriod(v.billingCycle,cycleLabel(v.billingCycle, fa),fa && displayUnit==="USD")}
               </span>
             </p>}
 
@@ -267,7 +274,7 @@ export default function WHMCSServicesPage({
                 <Settings size={15} />
                 {s("مدیریت", "Manage")}
               </Button>
-              <ServiceOperationsMenu service={v}/>
+              <ServiceOperationsMenu service={v} inline/>
               <Button
                 variant="outline"
                 className="gap-1 px-2"

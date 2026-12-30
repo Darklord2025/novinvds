@@ -1,3 +1,5 @@
+import {Lock as PortLock} from "lucide-react";
+import {searchEdit} from "@/lib/panel-display-text";
 import { useState } from "react";
 import { Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -85,7 +87,7 @@ export default function VpsAppCatalog({os,resources,selected,onSelect,serviceId,
         : verifiedTarget ? s("نسخه، مجوز، هزینه و سازگاری برای هر برنامه در استعلام بررسی می‌شوند.","Each quote checks version, license, cost and compatibility.")
           : s("نصب و گزارش عملیات پس از اتصال و تأیید ارائه‌دهنده در دسترس خواهند بود.","Installation and operation history require a verified provider connection.")}</p>
       <div className="flex flex-wrap gap-2">
-        <Input className="max-w-sm" aria-label={s("جست‌وجوی نرم‌افزار","Search software")} value={query} onChange={event=>setQuery(event.target.value)}/>
+        <Input className="max-w-sm" aria-label={s("جست‌وجوی نرم‌افزار","Search software")} value={n(query)} onChange={event=>setQuery(searchEdit(event.currentTarget,n))}/>
         <select className="rounded-lg border bg-background p-2 text-sm" value={platform} onChange={event=>setPlatform(event.target.value)}
           aria-label={s("سیستم‌عامل مرجع","Reference operating system")}>
           <option value="">{s("همهٔ سیستم‌عامل‌ها","All operating systems")}</option>
@@ -115,9 +117,9 @@ export default function VpsAppCatalog({os,resources,selected,onSelect,serviceId,
           return <li key={app.id} className="min-w-0 rounded-xl border bg-muted/20 p-3 text-sm space-y-2">
             <div><h3 className="font-semibold">{app.name}</h3><p className="text-muted-foreground">{app.publisher} · {names[app.category]}</p></div>
             <p className="text-xs">{requirements(app)}</p>
-            <p className="text-xs">{s("پروفایل مرجع","Reference profile")} · <bdi>Ubuntu 24.04 LTS / Debian 12</bdi></p>
+            <p className="text-xs">{s("پروفایل مرجع","Reference profile")} · {["Ubuntu 24.04 LTS","Debian 12"].map(label=><bdi key={label} dir="ltr" className="inline-block rounded-md border bg-background px-2 py-1 m-0.5 font-medium">{label}</bdi>)}</p>
             <p className="text-xs">{app.method==="container"?s("نصب از تصویر کانتینر","Container image"):s("بستهٔ سیستم‌عامل","System package")} · <bdi>{app.ports==="Application dependent"?s("پورت وابسته به برنامه","Application ports vary"):
-              app.ports==="Outbound to backup destination"?s("اتصال خروجی به مقصد پشتیبان","Outbound to backup destination"):app.ports}</bdi></p>
+              app.ports==="Outbound to backup destination"?s("اتصال خروجی به مقصد پشتیبان","Outbound to backup destination"):app.ports.split(", ").map(port=><span key={port} className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 m-0.5"><bdi dir="ltr">{port.replace(" (private)","")}</bdi>{port.endsWith("(private)")&&<><PortLock size={12}/>{s("خصوصی","Private")}</>}</span>)}</bdi></p>
             <p className="text-xs text-muted-foreground">{status==="compatible"?s("سازگار با شرایط مرجع","Meets reference requirements"):
               status==="resources"?s("منابع کافی نیست","Insufficient reference resources"):status==="os"?s("سیستم‌عامل خارج از پروفایل مرجع","OS outside reference profile"):
               s("سازگاری دستگاه تأیید نشده","Device compatibility unverified")}</p>
@@ -145,7 +147,7 @@ export default function VpsAppCatalog({os,resources,selected,onSelect,serviceId,
             <div><dt className="font-medium">{s("نسخهٔ قابل نصب","Installable version")}</dt>
               <dd>{s("نسخهٔ نصب‌شدنی را ارائه‌دهنده در استعلام معتبر مشخص می‌کند.","An eligible provider quote confirms the installable version.")}</dd></div>
             <div><dt className="font-medium">{s("حداقل منابع مرجع","Reference minimum requirements")}</dt><dd>{requirements(details)}</dd></div>
-            <div><dt className="font-medium">{s("سیستم‌عامل‌های مرجع","Reference operating systems")}</dt><dd><bdi>Ubuntu 24.04 LTS / Debian 12</bdi></dd></div>
+            <div><dt className="font-medium">{s("سیستم‌عامل‌های مرجع","Reference operating systems")}</dt><dd>{["Ubuntu 24.04 LTS","Debian 12"].map(label=><bdi key={label} dir="ltr" className="inline-block rounded-md border bg-background px-2 py-1 m-0.5 font-medium">{label}</bdi>)}</dd></div>
             <div><dt className="font-medium">{s("مسیر نصب","Installation route")}</dt><dd>{route(details)}</dd></div>
           </dl>
           <a href={details.docs} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">{s("راهنمای رسمی","Official guide")}</a>

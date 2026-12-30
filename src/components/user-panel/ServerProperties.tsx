@@ -1,3 +1,4 @@
+import {displayText,textEdit} from "@/lib/panel-display-text";
 import { useEffect, useId, useRef, useState } from "react";
 import { usePanelData } from "@/contexts/PanelDataContext";
 import { Button } from "@/components/ui/button";
@@ -7,7 +8,7 @@ import { serviceColors, blankServerProperties, maxServerTags, serverProperties, 
 
 export default function ServerProperties({serviceId}:{serviceId:string}) {
   const {action}=usePanelData();
-  const {s,n}=usePanelCopy();
+  const {s,n,fa}=usePanelCopy();
   const descriptionId=useId();
   const actionRef=useRef(action);
   actionRef.current=action;
@@ -61,8 +62,8 @@ export default function ServerProperties({serviceId}:{serviceId:string}) {
     <p className="text-sm text-muted-foreground">{s("توضیحات و برچسب‌ها در حساب نوین وی‌دی‌اس ذخیره می‌شوند.","Notes and tags are saved in your NOVIN VDS account.")}</p>
     {fields && <form className="space-y-4" onSubmit={event=>{event.preventDefault();void save();}}>
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <label>{s("نام مستعار","Alias")}<Input value={fields.alias??""} maxLength={32} disabled={busy}
-          onChange={e=>{setFields({...fields,alias:e.target.value});setMessage("")}}/></label>
+        <label>{s("نام مستعار","Alias")}<Input value={displayText(fields.alias??"",fa)} maxLength={32} disabled={busy}
+          onChange={e=>{setFields({...fields,alias:textEdit(fields.alias??"",fa,e.currentTarget)});setMessage("")}}/></label>
         <label className="grid gap-1">{s("رنگ برچسب","Label color")}
           <select className="p-2 rounded-md border bg-background" disabled={busy} value={fields.color??""}
             onChange={e=>{setFields({...fields,color:e.target.value});setMessage("")}}>

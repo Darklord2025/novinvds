@@ -1,3 +1,4 @@
+import { panelStamp } from "@/lib/panel-date";
 import Naming from "./CloneNaming";
 import {cloneNaming} from "../../../supabase/functions/_shared/device-changes";
 import {destructiveChange} from "../../../supabase/functions/_shared/device-changes";
@@ -84,7 +85,7 @@ export function DeviceRuntime({details}:{details:ReturnType<typeof useDeviceDeta
         <p>{device.uptimeSeconds==null?s("در دسترس نیست","Unavailable"):
           s(n(Math.floor(device.uptimeSeconds/60))+" دقیقه",n(Math.floor(device.uptimeSeconds/60))+" minutes")}</p></div>
       <div><p className="text-muted-foreground">{s("زمان دریافت","Observed at")}</p>
-        <time dateTime={device.observedAt}>{new Date(device.observedAt).toLocaleString(fa?"fa-IR":"en-US")}</time></div>
+        <time dateTime={device.observedAt}>{panelStamp(new Date(device.observedAt),fa?"fa-IR":"en-US")}</time></div>
       <div><p className="text-muted-foreground">{s("شناسه دیتاسنتر","Datacenter ID")}</p><bdi>{device.datacenterId}</bdi></div>
       {device.region && <div><p className="text-muted-foreground">{s("منطقه","Region")}</p><bdi>{device.region}</bdi></div>}
       {device.displayName && <div className="min-w-0"><p className="text-muted-foreground">{s("نام نمایشی ماشین","Server display name")}</p>
@@ -169,7 +170,7 @@ export function DeviceMonitoring({device}:{device?:DeviceDetails}) {
     .sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
   const samples=all.filter(row=>Date.parse(row.at)>=now-hours*3600000);
   const latest=all[0];
-  const format=(at:string)=>new Date(at).toLocaleString(fa?"fa-IR":"en-US");
+  const format=(at:string)=>panelStamp(new Date(at),fa?"fa-IR":"en-US");
   const percentage=(v:number)=>n(Math.round(v*10)/10)+(fa?"٪":"%");
   const update=(values:number[])=>{
     setThresholds(values);
@@ -224,7 +225,7 @@ export function DeviceMonitoring({device}:{device?:DeviceDetails}) {
         <th scope="col" className="p-2 text-start">{s("ارسال شبکه (بایت)","Sent (bytes)")}</th>
       </tr></thead>
       <tbody>{samples.map((sample,index)=><tr key={index} className="border-b">
-        <td className="p-2"><time dateTime={sample.at}>{new Date(sample.at).toLocaleString(fa?"fa-IR":"en-US")}</time></td>
+        <td className="p-2"><time dateTime={sample.at}>{panelStamp(new Date(sample.at),fa?"fa-IR":"en-US")}</time></td>
         <td className="p-2"><bdi>{n(sample.cpuPercent)}{fa?"٪":"%"}</bdi></td>
         <td className="p-2"><bdi>{n(sample.memoryPercent)}{fa?"٪":"%"}</bdi></td>
         <td className="p-2"><bdi>{sample.receivedBytes==null?"—":n(sample.receivedBytes)}</bdi></td>
@@ -326,7 +327,7 @@ export function DeviceAction({serviceId,request,label,deviceIdentity,disabled=fa
         {quote.cloneName&&<p>{s("نام مقصد","Destination name")} · <bdi>{quote.cloneName}</bdi></p>}
         {"resourceId" in quote.request && <p className="text-sm">{s("شناسهٔ منبع","Resource ID")} · <bdi>{quote.request.resourceId}</bdi></p>}
         {"sizeGiB" in quote.request && <p className="text-sm">{s("ظرفیت جدید","New capacity")} · <bdi>{quote.request.sizeGiB.toLocaleString(fa?"fa-IR":"en-US")} GiB</bdi></p>}
-        <p className="text-sm">{s("اعتبار تا","Valid until")} · {new Date(quote.expiresAt).toLocaleString(fa?"fa-IR":"en-US")}</p>
+        <p className="text-sm">{s("اعتبار تا","Valid until")} · {panelStamp(new Date(quote.expiresAt),fa?"fa-IR":"en-US")}</p>
         {quote.impact && <section className="space-y-2 text-sm"><p>{quote.impact.effect[fa?"fa":"en"]}</p>
           <p>{s("منابع حفظ‌شده","Retained resources")} · {quote.impact.retained.join(" · ") || "—"}</p>
           <p>{s("منابع حذف‌شده","Removed resources")} · {quote.impact.removed.join(" · ") || "—"}</p></section>}
@@ -401,7 +402,7 @@ export function DevicePowerSchedules({device,serviceId}:{device?:DeviceDetails;s
   const describe=(option:typeof plans.options[number])=>[
     option.action==="disable"?s("غیرفعال‌سازی","Disable"):deviceOperationName(option.action,fa),
     option.label[fa?"fa":"en"],
-    ...(option.nextAt?[new Date(option.nextAt).toLocaleString(fa?"fa-IR":"en-US")]:[])
+    ...(option.nextAt?[panelStamp(new Date(option.nextAt),fa?"fa-IR":"en-US")]:[])
   ].join(" · ");
   const option=plans.options.find(row=>row.id===selected);
   return <section className="grid gap-2 rounded-xl border p-3 text-sm">
@@ -438,7 +439,7 @@ export function OperationProgress({serviceId,requestId}:{serviceId:string;reques
     {!!job?.deviceHistory?.length && <details>
       <summary className="cursor-pointer text-sm">{s("تاریخچهٔ وضعیت درخواست","Request status history")}</summary>
       <ol className="space-y-1 pt-1 text-xs">{job.deviceHistory.map(({status,at},index)=><li key={index}>
-        {names[status]??status} · <time dateTime={at}>{new Date(at).toLocaleString(fa?"fa-IR":"en-US")}</time>
+        {names[status]??status} · <time dateTime={at}>{panelStamp(new Date(at),fa?"fa-IR":"en-US")}</time>
       </li>)}</ol>
     </details>}
     {canReadProgress && <Button size="sm" variant="outline" disabled={loading} onClick={()=>{
@@ -449,7 +450,7 @@ export function OperationProgress({serviceId,requestId}:{serviceId:string;reques
     {progress && <>
       {progress.percent!==null && <p>{s("پیشرفت","Progress")} · <bdi>{n(progress.percent)}{fa?"٪":"%"}</bdi></p>}
       <ol className="space-y-1">{progress.events.map((event,index)=><li key={index}>
-        {names[event.code]} · <time dateTime={event.at}>{new Date(event.at).toLocaleString(fa?"fa-IR":"en-US")}</time>
+        {names[event.code]} · <time dateTime={event.at}>{panelStamp(new Date(event.at),fa?"fa-IR":"en-US")}</time>
       </li>)}</ol>
     </>}
   </div>;

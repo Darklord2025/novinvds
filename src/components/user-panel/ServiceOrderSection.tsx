@@ -45,7 +45,7 @@ export default function ServiceOrderSection({
       links: [
         ["vps", "پیکربندی سرور", "Configure server"],
         ["vps-hourly", "ساعتی", "Hourly"],
-        ["vps-multilocation", "چند لوکیشن", "Multi-location"],
+        ["vps-multilocation", "چند لوکیشنه", "Multi-Location"],
       ],
     },
     {

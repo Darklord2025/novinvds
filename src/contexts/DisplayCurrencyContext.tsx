@@ -57,14 +57,14 @@ export function DisplayCurrencyProvider({children}:{children:ReactNode}){
   useEffect(()=>{try{localStorage.setItem("novin.displayCurrency",currency)}catch{}},[currency]);
   const [snapshot,setSnapshot]=useState<MarketSnapshot|null>(null);
   const [at,setAt]=useState(Date.now);
-  const [loading,setLoading]=useState(false),[error,setError]=useState(false);
+  const [loading,setLoading]=useState(true),[error,setError]=useState(false);
   const tick=useRef(0);
   const update=useCallback(async(force=false)=>{
     const seq=++tick.current;
-    setAt(Date.now());setLoading(true);
+    setAt(Date.now());setError(false);setLoading(true);
     try{
       const data=await getMarketRates(force);
-      if(seq===tick.current){setSnapshot(data);setError(false)}
+      if(seq===tick.current){if(referenceUsdRate(data)) setSnapshot(data);setError(!referenceUsdRate(data))}
     }catch{if(seq===tick.current)setError(true)}
     finally{if(seq===tick.current){setAt(Date.now());setLoading(false)}}
   },[]);
@@ -75,6 +75,13 @@ export function DisplayCurrencyProvider({children}:{children:ReactNode}){
     document.addEventListener("visibilitychange",refresh);
     return ()=>{++tick.current;clearInterval(timer);document.removeEventListener("visibilitychange",refresh)};
   },[update]);
+  useEffect(()=>{
+    if(currency!=="USD" || !error || loading) return;
+    const retry=()=>{if(!document.hidden) void update(true)};
+    const timer=setTimeout(retry,15000);
+    window.addEventListener("online",retry);
+    return ()=>{clearTimeout(timer);window.removeEventListener("online",retry)};
+  },[currency,error,loading,update]);
   const rate=referenceUsdRate(snapshot,Math.max(at,Date.now()));
   useEffect(()=>{
     if(!snapshot||!rate)return;

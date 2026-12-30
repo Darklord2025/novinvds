@@ -1,7 +1,7 @@
 export function csvText(headers: string[], rows: (string | number)[][]) {
   const cell = (v: string | number) => {
     let text = String(v);
-    if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+    if (typeof v==="string" && /^(?:[\t\r\n]|\s*[=+@-])/.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   };
   return (
@@ -82,5 +82,5 @@ export function printReport(
   };
   const fallback = win.setTimeout(requestPrint, 2500);
   logo.onload = logo.onerror = requestPrint;
-  logo.src = location.origin + "/brand/novinvds-logo.png";
+  logo.src = location.origin + "/brand/campaign-logo.webp";
 }

@@ -19,6 +19,10 @@ export interface UnifiedService {
   // cpu/ram/disk/bandwidth are sample usage percentages, never capacities.
   ips?: string[];
   os?: string;
+  kernelVersion?: string;
+  panelVersion?: string;
+  cms?: string;
+  cmsVersion?: string;
   panel?: string;
   availableAddonIds?:string[];
   location?: string;
@@ -35,7 +39,7 @@ export interface UnifiedService {
   currency: 'IRR';
   billingCycle: 'Monthly' | 'Quarterly' | 'Annually' | 'Hourly' | 'Daily' | 'OneTime';
   hourlyCost?: string;
-  hostingPlanId?:string;country?:string;datacenterId?:string;billingPeriodStart?:string;billingPeriodEnd?:string;
+  hostingPlanId?:string;country?:string;region?:string;datacenterId?:string;billingPeriodStart?:string;billingPeriodEnd?:string;
 }
 
 export interface UnifiedDomain {

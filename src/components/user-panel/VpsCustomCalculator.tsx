@@ -1,6 +1,7 @@
-import { useServicePrice } from "@/hooks/useServicePrice";
-import DollarEstimate from "./DollarEstimate";
-import {vpsLocationCountry} from "@/data/publicGeography";
+import CountryOptions from "@/components/user-panel/CountryOptions";
+import CountryFlag from "@/components/public/CountryFlag";
+import {SiteMark,siteAsset} from "./ServiceMark";
+import {locationCountries,vpsLocationCountry} from "@/data/publicGeography";
 import { useState } from "react";
 import {
   customVpsEstimate,
@@ -17,13 +18,14 @@ import {
   osLabel,
   type OsSelection,
 } from "@/data/operatingSystems";
-import OperatingSystemPicker from "./OperatingSystemPicker";
+import OperatingSystemPicker, {PanelEstimate} from "./OperatingSystemPicker";
 import { usePanelCopy } from "./PanelPrimitives";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 export default function VpsCustomCalculator() {
-  const servicePrice=useServicePrice();
-  const { s, n, rawMoney:money, fa } = usePanelCopy(),
+  const [country,setCountry]=useState("");
+  const available=locations.filter(l=>vpsLocationCountry(l.id)===country);
+  const { s, n, money, fa } = usePanelCopy(),
     { addItem } = useCart();
   const [resources, setResources] = useState({
       cpu: 2,
@@ -126,23 +128,35 @@ export default function VpsCustomCalculator() {
             ))}
           </div>
           <label className="block text-sm space-y-2">
+            {s("کشور","Country")}
+            <span className="relative block mt-2">
+              {country && <span aria-hidden="true" className="absolute inset-y-0 start-3 flex items-center pointer-events-none"><CountryFlag code={country} size={16}/></span>}
+              <CountryOptions><select style={{paddingInlineStart:country?44:undefined}} className="w-full block border bg-background rounded-xl p-3" value={country}
+              onChange={e=>{setCountry(e.target.value); setLocationId("");}}>
+              <option value="">{s("کشور را انتخاب کنید","Select country")}</option>
+              {locationCountries.filter(c=>locations.some(l=>vpsLocationCountry(l.id)===c.id)).map(c=>
+                <option key={c.id} value={c.id}>{fa?c.fa:c.en+" ("+c.id.toUpperCase()+")"}</option>)}
+            </select></CountryOptions>
+            </span>
+          </label>
+          <label className="block text-sm space-y-2">
             {s("دیتاسنتر سرور مجازی", "VPS datacenter")}
+            <span className="nv-site-control"><SiteMark id={locationId}/>
             <select
               aria-label={s("دیتاسنتر سرور مجازی", "VPS datacenter")}
               className="w-full block border bg-background rounded-xl p-3"
-              value={locationId}
+              data-site-picker disabled={!available.length} value={locationId}
               onChange={(e) => setLocationId(e.target.value)}
             >
               <option value="">
-                {s("دیتاسنتر را انتخاب کنید", "Select a datacenter")}
+                {!country?s("ابتدا کشور را انتخاب کنید","Select country first"):!available.length?s("دیتاسنتری موجود نیست","No datacenters"):s("دیتاسنتر را انتخاب کنید", "Select a datacenter")}
               </option>
-              {locations.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.flag} {fa ? l.name : englishText(l.name)} —{" "}
+              {available.map((l) => (
+                <option style={siteAsset(l.id)?{backgroundImage:"url("+siteAsset(l.id)+")"}:undefined} key={l.id} value={l.id}>
                   {fa ? l.datacenter : englishText(l.datacenter)}
                 </option>
               ))}
-            </select>
+            </select></span>
           </label>
           <label className="block text-sm space-y-2">
             {s("دوره پرداخت", "Billing term")}
@@ -160,23 +174,24 @@ export default function VpsCustomCalculator() {
             </select>
           </label>
         </section>
-      <OperatingSystemPicker
+      <div className="nv-vps-os"><OperatingSystemPicker
         value={os}
         onChange={setOs}
         panel={panel}
         onPanelChange={setPanel}
-      />
+      /></div>
         <aside className="rounded-2xl border border-blue-500/20 bg-blue-500/5 p-5 space-y-4">
           <h2 className="font-bold">{s("محاسبه هزینه", "Cost estimate")}</h2>
+          <PanelEstimate os={os} panel={panel}/>
           {lines.map((l, i) => (
             <div key={i} className="text-sm border-b pb-3 space-y-2">
               <p>{l.name}</p>
-              <div className="flex justify-between gap-3 tabular-nums">
-                <small>
-                  {n(l.quantity)} × {servicePrice(l.rate,dc && vpsLocationCountry(dc.id))}
+              <div className="flex flex-wrap justify-between gap-3 tabular-nums">
+                <small className="text-sm">
+                  {n(l.quantity)} × {money(l.rate)}
                 </small>
-                <strong className="whitespace-nowrap">
-                  {servicePrice(l.quantity * l.rate,dc && vpsLocationCountry(dc.id))}
+                <strong className="break-words">
+                  {money(l.quantity * l.rate)}
                 </strong>
               </div>
             </div>
@@ -191,16 +206,15 @@ export default function VpsCustomCalculator() {
             <>
               <p className="flex flex-wrap justify-between gap-2 text-sm">
                 {s("جمع دوره انتخابی", "Selected term subtotal")}
-                <strong className="tabular-nums">{servicePrice(subtotal,dc && vpsLocationCountry(dc.id))}</strong>
+                <strong className="tabular-nums">{money(subtotal)}</strong>
               </p>
               <p className="flex flex-wrap justify-between gap-2 text-sm">
                 {s("مالیات ۱۰٪", "10% VAT")}
-                <strong>{servicePrice(tax,dc && vpsLocationCountry(dc.id))}</strong>
+                <strong>{money(tax)}</strong>
               </p>
-              <p className="font-bold text-blue-700 dark:text-blue-300">
-                {s("مجموع", "Total")}: {servicePrice(subtotal + tax,dc && vpsLocationCountry(dc.id),true)}
+              <p className={(fa?"flex justify-between ":"text-right ")+"font-bold text-blue-700 dark:text-blue-300"}>
+                <span>{s("مجموع", "Total")}</span>{" "}<bdi>{money(subtotal + tax)}</bdi>
               </p>
-              <DollarEstimate primaryConverted country={dc && vpsLocationCountry(dc.id)} toman={subtotal+tax}/>
             </>
           ) : (
             <p role="alert">
